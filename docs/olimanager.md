@@ -247,7 +247,7 @@ pagine seguono i livelli:
 
 - `/olimanager/<olimpiade>`: le edizioni dell'olimpiade, dalla più recente,
   indicate con l'anno scolastico (l'edizione 2027 è «2026/2027»,
-  `schoolYearLabel`);
+  `schoolYearLabel`), con i ruoli dell'utente (vedi sotto);
 - `/olimanager/<olimpiade>/<edizione>`: la rubrica dell'edizione, con l'elenco
   dei distretti;
 - `/olimanager/<olimpiade>/<edizione>/<distretto>`: il dettaglio di un
@@ -279,6 +279,23 @@ I dati sono letti al momento da Olimanager (query `olimanagerAddressBook`,
 `app/lib/olimanagerAddressBook.ts`) con la sessione OAuth dell'utente, che deve
 avere lo scope `api`; non vengono salvati in Olifogli. Ogni consultazione
 registra l'evento `olimanager.address_book_viewed` nei log applicativi.
+
+### I ruoli dell'utente
+
+La pagina delle edizioni mostra i ruoli che Olimanager attribuisce
+all'utente (query `olimanagerMyRoles`, `app/lib/olimanagerRoles.ts`):
+
+- **OA** (amministratore dell'olimpiade, `olympiads.admin`, eventualmente in
+  sola lettura) e **CD**/**RD** (`olympiads.myZoneAdmins`, CD se `isPrimary`)
+  appartengono all'olimpiade, non a un'edizione: Olimanager non ne conserva la
+  storia. Compaiono quindi in una riga sopra la tabella, valida per tutte le
+  edizioni;
+- **RI** (`schools.mySubscriptions`: iscrizioni di cui l'utente è referente)
+  appartiene all'edizione e compare nella colonna «I tuoi ruoli», con scuola,
+  città e codice meccanografico; le iscrizioni non valide sono indicate come
+  tali.
+
+Queste query richiedono solo il login: ognuno legge i propri ruoli.
 
 ### Cosa vede ciascun utente
 

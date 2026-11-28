@@ -494,6 +494,31 @@ type OlimanagerAddressBookDistrict {
   warnings: [String!]!
 }
 
+"""Ruoli dell'utente in un'olimpiade secondo Olimanager."""
+type OlimanagerMyRoles {
+  """Amministratore dell'olimpiade (OA)."""
+  olympiadAdmin: Boolean!
+  olympiadAdminReadOnly: Boolean!
+  """Distretti di cui l'utente è CD (primary) o RD; valgono per l'olimpiade, non per un'edizione."""
+  districts: [OlimanagerMyDistrict!]!
+  """Scuole di cui l'utente è referente (RI), per edizione."""
+  schools: [OlimanagerMySchool!]!
+}
+
+type OlimanagerMyDistrict {
+  id: Int!
+  name: String!
+  primary: Boolean!
+}
+
+type OlimanagerMySchool {
+  editionId: String!
+  code: String!
+  name: String!
+  city: String!
+  valid: Boolean!
+}
+
 type OlimanagerAddressBook {
   districts: [OlimanagerAddressBookDistrict!]!
   """Avvisi generali, non legati a un distretto."""
@@ -511,6 +536,8 @@ type Query {
   olimanagerOlympiads: [OlimanagerSheetOlympiad!]!
   """Rubrica di CD, RD e RI di un'edizione, letta da Olimanager con i permessi dell'utente."""
   olimanagerAddressBook(olympiadId: String!, editionId: String!): OlimanagerAddressBook!
+  """Ruoli OA, CD, RD e RI dell'utente in un'olimpiade, letti da Olimanager."""
+  olimanagerMyRoles(olympiadId: String!): OlimanagerMyRoles!
   olifogliWorkerStatus: OlifogliWorkerStatus!
   """Stato dei worker archiomr, uno per tipo (oliscan, olisheet)."""
   omrWorkerStatus: [OmrWorkerStatus!]!

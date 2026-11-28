@@ -198,6 +198,7 @@ function resolvers({ isAdmin = true, isSupervisor = false, loadAddressBook = asy
   const user = { _id: 'u1', email: 'docente@example.org', isAdmin, isSupervisor };
   const lib = load('app/graphql/resolvers/olimanagerAddressBook.ts', {
     '@/app/lib/olimanagerAddressBook': { loadAddressBook },
+    '@/app/lib/olimanagerRoles': { loadMyRoles: async (req, olympiadId) => ({ olympiadId }) },
     '@/app/lib/olimanagerVenueSheets': { venueSheetChoices: async () => choices },
     '@/app/lib/appLog': { appLog: (...args) => logs.push(args) },
     '@/app/lib/mongodb': {
@@ -258,4 +259,6 @@ test('every user may open olympiads and address book; others see only their shee
   assert.equal((await supervisor.lib.olimanagerAddressBook(null, { olympiadId: 'oli', editionId: 'ed' }, context)).hideEmpty, true);
   assert.deepEqual(plain(supervisor.finds[0][0]), { 'commonData.olimanager_contest_id': { $in: ['31'] } });
   await assert.rejects(user.lib.olimanagerOlympiads(null, {}, {}), /Sessione HTTP/);
+  assert.deepEqual(plain(await user.lib.olimanagerMyRoles(null, { olympiadId: 'oli' }, context)), { olympiadId: 'oli' });
+  await assert.rejects(user.lib.olimanagerMyRoles(null, { olympiadId: 'oli' }, {}), /Sessione HTTP/);
 });

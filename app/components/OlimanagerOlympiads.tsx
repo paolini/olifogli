@@ -2,7 +2,7 @@
 import { gql } from '@apollo/client'
 import { useEffect } from 'react'
 import Link from 'next/link'
-import { useOlimanagerOlympiadsQuery } from '../graphql/generated'
+import { useOlimanagerMyRolesQuery, useOlimanagerOlympiadsQuery, type OlimanagerMyRolesQuery } from '../graphql/generated'
 import { useBreadcrumbs } from './BreadcrumbsProvider'
 import { OlimanagerLogin } from './LoginForm'
 import Error from './Error'
@@ -15,6 +15,18 @@ import Loading from './Loading'
 const OLYMPIADS = gql`
     query OlimanagerOlympiads {
         olimanagerOlympiads { id name editions { id name year } }
+    }
+`
+
+// The user's roles: OA, CD and RD belong to the olympiad (Olimanager keeps no
+// history), RI to an edition.
+const MY_ROLES = gql`
+    query OlimanagerMyRoles($olympiadId: String!) {
+        olimanagerMyRoles(olympiadId: $olympiadId) {
+            olympiadAdmin olympiadAdminReadOnly
+            districts { id name primary }
+            schools { editionId code name city valid }
+        }
     }
 `
 
@@ -60,6 +72,8 @@ function OlympiadsTable() {
 // The editions of an olympiad, latest first.
 export function OlimanagerEditions({ olympiadId }: { olympiadId: string }) {
     const { data, loading, error } = useOlympiads()
+    const roles = useOlimanagerMyRolesQuery({ variables: { olympiadId } })
+    const myRoles = roles.data?.olimanagerMyRoles
     const { setBreadcrumbs } = useBreadcrumbs()
     const olympiad = data?.olimanagerOlympiads.find(o => o.id === olympiadId)
     const olympiadName = olympiad?.name
@@ -74,16 +88,36 @@ export function OlimanagerEditions({ olympiadId }: { olympiadId: string }) {
     const editions = [...olympiad.editions].sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
     return <div className="p-2 space-y-3">
         <p>Scegli l’edizione per la rubrica di coordinatori distrettuali (CD), responsabili di distretto (RD) e referenti di istituto (RI), con i fogli Olifogli dell’edizione.</p>
+        <Error error={roles.error} />
+        {myRoles && <OlympiadRoles roles={myRoles} />}
         <table className="table-auto">
             <thead><tr className="border-b">
                 <th className="text-left p-2 pr-8">Anno scolastico</th>
-                <th className="text-left p-2">Nome</th>
+                <th className="text-left p-2 pr-8">Nome</th>
+                <th className="text-left p-2">I tuoi ruoli</th>
             </tr></thead>
-            <tbody>{editions.map(edition => <tr key={edition.id}>
+            <tbody>{editions.map(edition => <tr key={edition.id} className="align-top">
                 <td className="p-2 pr-8"><Link href={editionHref(olympiad.id, edition.id)} className="text-blue-600 hover:text-blue-800">{schoolYearLabel(edition)}</Link></td>
-                <td className="p-2 text-gray-600">{edition.name}</td>
+                <td className="p-2 pr-8 text-gray-600">{edition.name}</td>
+                <td className="p-2">{myRoles?.schools.filter(s => s.editionId === edition.id).map(school =>
+                    <div key={`${school.code}-${school.name}`}>
+                        RI di {school.name}{school.city && `, ${school.city}`} {school.code && <span className="font-mono text-gray-600">{school.code}</span>}
+                        {!school.valid && <span className="text-gray-600"> (iscrizione non valida)</span>}
+                    </div>)}</td>
             </tr>)}</tbody>
         </table>
         {!editions.length && <p>Nessuna edizione.</p>}
     </div>
+}
+
+type MyRoles = OlimanagerMyRolesQuery['olimanagerMyRoles']
+
+// Roles that hold for the whole olympiad, so for every edition.
+function OlympiadRoles({ roles }: { roles: MyRoles }) {
+    const labels = [
+        ...(roles.olympiadAdmin ? [roles.olympiadAdminReadOnly ? 'OA (sola lettura)' : 'OA'] : []),
+        ...roles.districts.map(d => `${d.primary ? 'CD' : 'RD'} di ${d.name}`),
+    ]
+    if (!labels.length) return null
+    return <p>I tuoi ruoli in questa olimpiade, validi per tutte le edizioni: {labels.join(', ')}.</p>
 }

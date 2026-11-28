@@ -561,6 +561,34 @@ export type OlimanagerJobItem = {
   status: Scalars['String']['output'];
 };
 
+export type OlimanagerMyDistrict = {
+  __typename?: 'OlimanagerMyDistrict';
+  id: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
+  primary: Scalars['Boolean']['output'];
+};
+
+/** Ruoli dell'utente in un'olimpiade secondo Olimanager. */
+export type OlimanagerMyRoles = {
+  __typename?: 'OlimanagerMyRoles';
+  /** Distretti di cui l'utente è CD (primary) o RD; valgono per l'olimpiade, non per un'edizione. */
+  districts: Array<OlimanagerMyDistrict>;
+  /** Amministratore dell'olimpiade (OA). */
+  olympiadAdmin: Scalars['Boolean']['output'];
+  olympiadAdminReadOnly: Scalars['Boolean']['output'];
+  /** Scuole di cui l'utente è referente (RI), per edizione. */
+  schools: Array<OlimanagerMySchool>;
+};
+
+export type OlimanagerMySchool = {
+  __typename?: 'OlimanagerMySchool';
+  city: Scalars['String']['output'];
+  code: Scalars['String']['output'];
+  editionId: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  valid: Scalars['Boolean']['output'];
+};
+
 export type OlimanagerResultDifference = {
   __typename?: 'OlimanagerResultDifference';
   field: Scalars['String']['output'];
@@ -675,6 +703,8 @@ export type Query = {
   olimanagerImport?: Maybe<OlimanagerImport>;
   olimanagerJobItems: Array<OlimanagerJobItem>;
   olimanagerJobs: Array<OlimanagerJob>;
+  /** Ruoli OA, CD, RD e RI dell'utente in un'olimpiade, letti da Olimanager. */
+  olimanagerMyRoles: OlimanagerMyRoles;
   /** Olimpiadi ed edizioni di Olimanager, per ogni utente autenticato con lo scope api. */
   olimanagerOlympiads: Array<OlimanagerSheetOlympiad>;
   olimanagerVenueSheetChoices: Array<OlimanagerSheetOlympiad>;
@@ -738,6 +768,11 @@ export type QueryOlimanagerJobItemsArgs = {
 
 export type QueryOlimanagerJobsArgs = {
   sheetIds?: InputMaybe<Array<Scalars['ObjectId']['input']>>;
+};
+
+
+export type QueryOlimanagerMyRolesArgs = {
+  olympiadId: Scalars['String']['input'];
 };
 
 
@@ -1214,6 +1249,13 @@ export type OlimanagerOlympiadsQueryVariables = Exact<{ [key: string]: never; }>
 
 
 export type OlimanagerOlympiadsQuery = { __typename?: 'Query', olimanagerOlympiads: Array<{ __typename?: 'OlimanagerSheetOlympiad', id: string, name: string, editions: Array<{ __typename?: 'OlimanagerSheetEdition', id: string, name: string, year?: number | null }> }> };
+
+export type OlimanagerMyRolesQueryVariables = Exact<{
+  olympiadId: Scalars['String']['input'];
+}>;
+
+
+export type OlimanagerMyRolesQuery = { __typename?: 'Query', olimanagerMyRoles: { __typename?: 'OlimanagerMyRoles', olympiadAdmin: boolean, olympiadAdminReadOnly: boolean, districts: Array<{ __typename?: 'OlimanagerMyDistrict', id: number, name: string, primary: boolean }>, schools: Array<{ __typename?: 'OlimanagerMySchool', editionId: string, code: string, name: string, city: string, valid: boolean }> } };
 
 export type OlimanagerImportQueryVariables = Exact<{
   workbookId: Scalars['ObjectId']['input'];
@@ -2258,6 +2300,59 @@ export type OlimanagerOlympiadsQueryHookResult = ReturnType<typeof useOlimanager
 export type OlimanagerOlympiadsLazyQueryHookResult = ReturnType<typeof useOlimanagerOlympiadsLazyQuery>;
 export type OlimanagerOlympiadsSuspenseQueryHookResult = ReturnType<typeof useOlimanagerOlympiadsSuspenseQuery>;
 export type OlimanagerOlympiadsQueryResult = Apollo.QueryResult<OlimanagerOlympiadsQuery, OlimanagerOlympiadsQueryVariables>;
+export const OlimanagerMyRolesDocument = gql`
+    query OlimanagerMyRoles($olympiadId: String!) {
+  olimanagerMyRoles(olympiadId: $olympiadId) {
+    olympiadAdmin
+    olympiadAdminReadOnly
+    districts {
+      id
+      name
+      primary
+    }
+    schools {
+      editionId
+      code
+      name
+      city
+      valid
+    }
+  }
+}
+    `;
+
+/**
+ * __useOlimanagerMyRolesQuery__
+ *
+ * To run a query within a React component, call `useOlimanagerMyRolesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useOlimanagerMyRolesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useOlimanagerMyRolesQuery({
+ *   variables: {
+ *      olympiadId: // value for 'olympiadId'
+ *   },
+ * });
+ */
+export function useOlimanagerMyRolesQuery(baseOptions: Apollo.QueryHookOptions<OlimanagerMyRolesQuery, OlimanagerMyRolesQueryVariables> & ({ variables: OlimanagerMyRolesQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<OlimanagerMyRolesQuery, OlimanagerMyRolesQueryVariables>(OlimanagerMyRolesDocument, options);
+      }
+export function useOlimanagerMyRolesLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<OlimanagerMyRolesQuery, OlimanagerMyRolesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<OlimanagerMyRolesQuery, OlimanagerMyRolesQueryVariables>(OlimanagerMyRolesDocument, options);
+        }
+export function useOlimanagerMyRolesSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<OlimanagerMyRolesQuery, OlimanagerMyRolesQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<OlimanagerMyRolesQuery, OlimanagerMyRolesQueryVariables>(OlimanagerMyRolesDocument, options);
+        }
+export type OlimanagerMyRolesQueryHookResult = ReturnType<typeof useOlimanagerMyRolesQuery>;
+export type OlimanagerMyRolesLazyQueryHookResult = ReturnType<typeof useOlimanagerMyRolesLazyQuery>;
+export type OlimanagerMyRolesSuspenseQueryHookResult = ReturnType<typeof useOlimanagerMyRolesSuspenseQuery>;
+export type OlimanagerMyRolesQueryResult = Apollo.QueryResult<OlimanagerMyRolesQuery, OlimanagerMyRolesQueryVariables>;
 export const OlimanagerImportDocument = gql`
     query OlimanagerImport($workbookId: ObjectId!) {
   olimanagerImport(workbookId: $workbookId) {
@@ -5194,6 +5289,9 @@ export type ResolversTypes = {
   OlimanagerImportSheet: ResolverTypeWrapper<Omit<OlimanagerImportSheet, 'sheetId'> & { sheetId: ResolversTypes['ObjectId'] }>;
   OlimanagerJob: ResolverTypeWrapper<Omit<OlimanagerJob, '_id' | 'createdBy' | 'rowIds' | 'sheetIds'> & { _id: ResolversTypes['ObjectId'], createdBy: ResolversTypes['ObjectId'], rowIds: Array<ResolversTypes['ObjectId']>, sheetIds: Array<ResolversTypes['ObjectId']> }>;
   OlimanagerJobItem: ResolverTypeWrapper<Omit<OlimanagerJobItem, '_id' | 'jobId' | 'rowId' | 'sheetId'> & { _id: ResolversTypes['ObjectId'], jobId: ResolversTypes['ObjectId'], rowId: ResolversTypes['ObjectId'], sheetId?: Maybe<ResolversTypes['ObjectId']> }>;
+  OlimanagerMyDistrict: ResolverTypeWrapper<OlimanagerMyDistrict>;
+  OlimanagerMyRoles: ResolverTypeWrapper<OlimanagerMyRoles>;
+  OlimanagerMySchool: ResolverTypeWrapper<OlimanagerMySchool>;
   OlimanagerResultDifference: ResolverTypeWrapper<OlimanagerResultDifference>;
   OlimanagerRowData: ResolverTypeWrapper<OlimanagerRowData>;
   OlimanagerSheetContest: ResolverTypeWrapper<OlimanagerSheetContest>;
@@ -5269,6 +5367,9 @@ export type ResolversParentTypes = {
   OlimanagerImportSheet: Omit<OlimanagerImportSheet, 'sheetId'> & { sheetId: ResolversParentTypes['ObjectId'] };
   OlimanagerJob: Omit<OlimanagerJob, '_id' | 'createdBy' | 'rowIds' | 'sheetIds'> & { _id: ResolversParentTypes['ObjectId'], createdBy: ResolversParentTypes['ObjectId'], rowIds: Array<ResolversParentTypes['ObjectId']>, sheetIds: Array<ResolversParentTypes['ObjectId']> };
   OlimanagerJobItem: Omit<OlimanagerJobItem, '_id' | 'jobId' | 'rowId' | 'sheetId'> & { _id: ResolversParentTypes['ObjectId'], jobId: ResolversParentTypes['ObjectId'], rowId: ResolversParentTypes['ObjectId'], sheetId?: Maybe<ResolversParentTypes['ObjectId']> };
+  OlimanagerMyDistrict: OlimanagerMyDistrict;
+  OlimanagerMyRoles: OlimanagerMyRoles;
+  OlimanagerMySchool: OlimanagerMySchool;
   OlimanagerResultDifference: OlimanagerResultDifference;
   OlimanagerRowData: OlimanagerRowData;
   OlimanagerSheetContest: OlimanagerSheetContest;
@@ -5574,6 +5675,30 @@ export type OlimanagerJobItemResolvers<ContextType = any, ParentType extends Res
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
+export type OlimanagerMyDistrictResolvers<ContextType = any, ParentType extends ResolversParentTypes['OlimanagerMyDistrict'] = ResolversParentTypes['OlimanagerMyDistrict']> = {
+  id?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  primary?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type OlimanagerMyRolesResolvers<ContextType = any, ParentType extends ResolversParentTypes['OlimanagerMyRoles'] = ResolversParentTypes['OlimanagerMyRoles']> = {
+  districts?: Resolver<Array<ResolversTypes['OlimanagerMyDistrict']>, ParentType, ContextType>;
+  olympiadAdmin?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  olympiadAdminReadOnly?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  schools?: Resolver<Array<ResolversTypes['OlimanagerMySchool']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type OlimanagerMySchoolResolvers<ContextType = any, ParentType extends ResolversParentTypes['OlimanagerMySchool'] = ResolversParentTypes['OlimanagerMySchool']> = {
+  city?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  code?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  editionId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  valid?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
 export type OlimanagerResultDifferenceResolvers<ContextType = any, ParentType extends ResolversParentTypes['OlimanagerResultDifference'] = ResolversParentTypes['OlimanagerResultDifference']> = {
   field?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   localValue?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -5674,6 +5799,7 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   olimanagerImport?: Resolver<Maybe<ResolversTypes['OlimanagerImport']>, ParentType, ContextType, RequireFields<QueryOlimanagerImportArgs, 'workbookId'>>;
   olimanagerJobItems?: Resolver<Array<ResolversTypes['OlimanagerJobItem']>, ParentType, ContextType, RequireFields<QueryOlimanagerJobItemsArgs, 'jobId'>>;
   olimanagerJobs?: Resolver<Array<ResolversTypes['OlimanagerJob']>, ParentType, ContextType, Partial<QueryOlimanagerJobsArgs>>;
+  olimanagerMyRoles?: Resolver<ResolversTypes['OlimanagerMyRoles'], ParentType, ContextType, RequireFields<QueryOlimanagerMyRolesArgs, 'olympiadId'>>;
   olimanagerOlympiads?: Resolver<Array<ResolversTypes['OlimanagerSheetOlympiad']>, ParentType, ContextType>;
   olimanagerVenueSheetChoices?: Resolver<Array<ResolversTypes['OlimanagerSheetOlympiad']>, ParentType, ContextType>;
   omrWorkerStatus?: Resolver<Array<ResolversTypes['OmrWorkerStatus']>, ParentType, ContextType>;
@@ -5955,6 +6081,9 @@ export type Resolvers<ContextType = any> = {
   OlimanagerImportSheet?: OlimanagerImportSheetResolvers<ContextType>;
   OlimanagerJob?: OlimanagerJobResolvers<ContextType>;
   OlimanagerJobItem?: OlimanagerJobItemResolvers<ContextType>;
+  OlimanagerMyDistrict?: OlimanagerMyDistrictResolvers<ContextType>;
+  OlimanagerMyRoles?: OlimanagerMyRolesResolvers<ContextType>;
+  OlimanagerMySchool?: OlimanagerMySchoolResolvers<ContextType>;
   OlimanagerResultDifference?: OlimanagerResultDifferenceResolvers<ContextType>;
   OlimanagerRowData?: OlimanagerRowDataResolvers<ContextType>;
   OlimanagerSheetContest?: OlimanagerSheetContestResolvers<ContextType>;

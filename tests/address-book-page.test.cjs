@@ -24,9 +24,10 @@ const olympiads = [{ id: 'olimat', name: 'Olimpiadi della Matematica', editions:
   { id: 'olimat26', name: 'Olimpiadi della Matematica 2026', year: 2026 },
   { id: 'olimat27', name: 'Olimpiadi della Matematica 2027', year: 2027 },
 ] }];
+const noRoles = { olympiadAdmin: false, olympiadAdminReadOnly: false, districts: [], schools: [] };
 const district = (id, name) => ({ id, name, coordinators: [], admins: [], schools: [], sheets: [], warnings: [] });
 
-async function mount(t, render, { districts = [district(3, 'Pisa'), district(4, 'Roma')], addressBookError, olympiadsError, profile = { isAdmin: true, isSupervisor: false } } = {}) {
+async function mount(t, render, { districts = [district(3, 'Pisa'), district(4, 'Roma')], addressBookError, olympiadsError, profile = { isAdmin: true, isSupervisor: false }, myRoles = noRoles } = {}) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://olifogli.invalid/' });
   const saved = new Map();
   for (const [key, value] of Object.entries({
@@ -38,7 +39,7 @@ async function mount(t, render, { districts = [district(3, 'Pisa'), district(4, 
   }
   const { createRoot } = require('react-dom/client');
   const base = { react: React, 'react/jsx-runtime': require('react/jsx-runtime') };
-  const calls = { addressBook: [], olympiads: [], breadcrumbs: [] };
+  const calls = { addressBook: [], olympiads: [], myRoles: [], breadcrumbs: [] };
   const crumbs = transpile('app/components/BreadcrumbsProvider.tsx', base);
   const shared = {
     ...base,
@@ -49,6 +50,10 @@ async function mount(t, render, { districts = [district(3, 'Pisa'), district(4, 
         calls.olympiads.push(options);
         if (options.skip) return { loading: false };
         return olympiadsError ? { loading: false, error: olympiadsError } : { loading: false, data: { olimanagerOlympiads: olympiads } };
+      },
+      useOlimanagerMyRolesQuery: options => {
+        calls.myRoles.push(options);
+        return { loading: false, data: { olimanagerMyRoles: myRoles } };
       },
       useOlimanagerAddressBookQuery: options => {
         calls.addressBook.push(options);
@@ -130,6 +135,27 @@ test('the editions page lists the editions by school year, latest first, with th
   const page = await mount(t, ({ OlimanagerEditions }) => React.createElement(OlimanagerEditions, { olympiadId: 'olimat' }));
   assert.deepEqual(page.links(), [['2026/2027', '/olimanager/olimat/olimat27'], ['2025/2026', '/olimanager/olimat/olimat26']]);
   assert.deepEqual(page.lastCrumbs(), [{ label: 'olimat', title: 'Olimpiadi della Matematica' }]);
+});
+
+test('the editions page shows the olympiad roles and the RI schools of each edition', async t => {
+  const page = await mount(t, ({ OlimanagerEditions }) => React.createElement(OlimanagerEditions, { olympiadId: 'olimat' }), { myRoles: {
+    olympiadAdmin: true, olympiadAdminReadOnly: false,
+    districts: [{ id: 1, name: 'Lucca', primary: true }, { id: 2, name: 'Pisa', primary: false }],
+    schools: [
+      { editionId: 'olimat26', code: 'PIPS01', name: 'Liceo A', city: 'Pisa', valid: true },
+      { editionId: 'olimat27', code: 'PIPS02', name: 'Liceo B', city: 'Pisa', valid: false },
+    ],
+  } });
+  assert.deepEqual(JSON.parse(JSON.stringify(page.calls.myRoles.at(-1).variables)), { olympiadId: 'olimat' });
+  assert.match(page.document.body.textContent, /validi per tutte le edizioni: OA, CD di Lucca, RD di Pisa\./);
+  const roles = [...page.document.querySelectorAll('tbody tr')].map(row => row.cells[2].textContent);
+  assert.deepEqual(roles, ['RI di Liceo B, Pisa PIPS02 (iscrizione non valida)', 'RI di Liceo A, Pisa PIPS01']);
+});
+
+test('without roles the editions page shows no roles', async t => {
+  const page = await mount(t, ({ OlimanagerEditions }) => React.createElement(OlimanagerEditions, { olympiadId: 'olimat' }));
+  assert.doesNotMatch(page.document.body.textContent, /validi per tutte le edizioni/);
+  assert.deepEqual([...page.document.querySelectorAll('tbody tr')].map(row => row.cells[2].textContent), ['', '']);
 });
 
 test('an unknown olympiad shows an error', async t => {

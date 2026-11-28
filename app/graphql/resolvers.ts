@@ -3,7 +3,7 @@ import omrWorkerStatus from './resolvers/omrWorkerStatus'
 import { workerFiles, workerFileGroupFiles, deleteWorkerFiles, deleteWorkerFileGroup } from './resolvers/workerFiles'
 import { appLogs, appLogAddedSubscription } from './resolvers/appLogs'
 import { olimanagerVenueSheetChoices, prepareOlimanagerVenueSheets } from './resolvers/olimanagerVenueSheets'
-import { olimanagerAddressBook, olimanagerOlympiads } from './resolvers/olimanagerAddressBook'
+import { olimanagerAddressBook, olimanagerMyRoles, olimanagerOlympiads } from './resolvers/olimanagerAddressBook'
 import olimanagerJobsSubscription from './resolvers/olimanagerJobsSubscription'
 import { olimanagerImport, requestOlimanagerImport, confirmOlimanagerImport, cancelOlimanagerImport } from './resolvers/olimanagerImport'
 import { requestOlimanagerCheck, requestOlimanagerMatch, requestOlimanagerResults, resumeOlimanagerCheck, olimanagerJobs, olimanagerActiveJobs, olimanagerJobItems } from './resolvers/olimanagerJobs'
@@ -76,6 +76,7 @@ export const resolvers: Resolvers = {
     olimanagerVenueSheetChoices,
     olimanagerAddressBook,
     olimanagerOlympiads,
+    olimanagerMyRoles,
     olifogliWorkerStatus,
     omrWorkerStatus,
     olimanagerJobs,

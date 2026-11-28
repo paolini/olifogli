@@ -1,4 +1,5 @@
 import { loadAddressBook } from '@/app/lib/olimanagerAddressBook'
+import { loadMyRoles } from '@/app/lib/olimanagerRoles'
 import { venueSheetChoices } from '@/app/lib/olimanagerVenueSheets'
 import { appLog } from '@/app/lib/appLog'
 import { getSheetsCollection } from '@/app/lib/mongodb'
@@ -14,6 +15,12 @@ export async function olimanagerOlympiads(_: unknown, __: unknown, context: Cont
     await get_authenticated_user(context)
     if (!context.req) throw new Error('Sessione HTTP richiesta.')
     return venueSheetChoices(context.req)
+}
+
+export async function olimanagerMyRoles(_: unknown, args: { olympiadId: string }, context: Context) {
+    await get_authenticated_user(context)
+    if (!context.req) throw new Error('Sessione HTTP richiesta.')
+    return loadMyRoles(context.req, args.olympiadId)
 }
 
 export async function olimanagerAddressBook(_: unknown, args: { olympiadId: string, editionId: string }, context: Context) {
