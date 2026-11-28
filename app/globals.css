@@ -292,6 +292,35 @@ table:not(.my-table):not(.commondata) th,
 table:not(.my-table):not(.commondata) td {
   text-align: center;
 }
+/* Column header icons (sort, filter, hide): over the header on mouse over,
+   taking no width, so columns stay narrow. Inline on devices without a mouse. */
+th.column-header {
+  overflow: visible; /* the icons may be wider than a narrow column */
+}
+th.column-header .column-icons {
+  display: none;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 2px 4px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background-color: var(--background);
+  z-index: 1;
+}
+th.column-header:hover .column-icons {
+  display: flex;
+}
+@media (hover: none) {
+  th.column-header .column-icons {
+    display: flex;
+    position: static;
+    justify-content: center;
+    border: none;
+    padding: 0;
+  }
+}
+
 table:not(.my-table):not(.commondata) td.long,
 table:not(.my-table):not(.commondata) th.long {
   text-align: left;

@@ -71,7 +71,17 @@ celle con testo lungo (nomi, scuole, email, nomi di file, messaggi) hanno la
 classe `long` e restano a sinistra (`app/globals.css`). I codici, compresi i
 codici meccanografici, usano lo stesso font del resto. Le tabelle con
 ordinamento, filtri e «Mostra più» usano `DataTable`
-(`app/components/DataTable.tsx`), con l'opzione `long` sulle colonne.
+(`app/components/DataTable.tsx`), con l'opzione `long` sulle colonne. Le icone
+di ordinamento, filtro e «nascondi la colonna» compaiono al passaggio del mouse
+sull'intestazione (le icone attive restano accanto al titolo); sopra la tabella
+un pulsante «N colonne nascoste» apre l'elenco delle colonne nascoste, dove un
+clic le riapre. Nascondere una
+colonna toglie il suo filtro e il suo ordinamento. Le colonne nascoste sono
+ricordate nel browser (`localStorage`, opzione `storageKey`), a partire da
+quelle nascoste di default (`defaultHidden`: nella tabella dei fogli di un
+raccoglitore il contest Olimanager e i contatori tranne righe e valide,
+`DEFAULT_HIDDEN_COLUMNS` in `Sheets.tsx`). La tabella dei fogli tiene invece
+filtri e ordinamento nell'URL.
 
 ## Dati
 

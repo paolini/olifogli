@@ -78,5 +78,5 @@ export default function Users() {
             </select>
             : roleOf(user) },
     ]
-    return <DataTable rows={usersData?.users || []} columns={columns} rowKey={u => u._id.toString()} unit="utenti" />
+    return <DataTable rows={usersData?.users || []} columns={columns} rowKey={u => u._id.toString()} unit="utenti" storageKey="users" />
 }

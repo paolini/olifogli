@@ -17,6 +17,7 @@ import SheetsFilter, { filterSheets } from './SheetsFilter';
 import { myTimestamp, pluralize } from '../lib/util';
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery';
 import { unparseCsv } from '../lib/csv'
+import { SHEET_CONTEST_KEY } from '../lib/olimanagerVenueSheetConfig'
 
 const DELETE_WORKBOOK = gql`
     mutation DeleteWorkbook($_id: ObjectId!) {
@@ -53,6 +54,9 @@ const DECRYPT_SHEETS = gql`
         decryptSheets(sheetIds: $sheetIds, password: $password)
     }
 `
+
+// Columns hidden until the user shows them (counters, configuration).
+const DEFAULT_HIDDEN_COLUMNS = [SHEET_CONTEST_KEY, '##anomalies', '##nScanJobs', '##nScanSheetJobs', '##nSyncedRows', '__updatedAt']
 
 export default function Sheets({ sheets, profile, workbookId, refetch, adminActions }: { 
     sheets: GetSheetsQuery['sheets'], 
@@ -121,17 +125,20 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
         ...(profile?.isAdmin ? [{ ...number('##nSyncedRows', 'sincronizzate', sheet => sheet.nSyncedRows), render: (sheet: Sheet) => sheet.nSyncedRows ?? '?' }] : []),
         { key: '__updatedAt', header: 'aggiornato', value: sheet => sheet.updatedAt ? new Date(sheet.updatedAt).getTime() : null,
             render: sheet => sheet.updatedAt ? myTimestamp(sheet.updatedAt) : '' },
-        { key: '__stato', header: 'stato', value: stateOf, render: sheet => <span className="flex">
+        // Only the icon; the state in words is its tooltip, and what the filter matches.
+        { key: '__stato', header: 'stato', value: stateOf, render: sheet => <span className="inline-flex" title={stateOf(sheet)} aria-label={stateOf(sheet)}>
             {sheet.locked
-                ? <><Lock size={16} className="text-red-600" />&nbsp;finalizzato</>
+                ? <Lock size={16} className="text-red-600" />
                 : sheet.closed
-                    ? <><Archive size={16} className="text-orange-500" />&nbsp;chiuso</>
-                    : <><Unlock size={16} className="text-green-600" />&nbsp;aperto</>}
+                    ? <Archive size={16} className="text-orange-500" />
+                    : <Unlock size={16} className="text-green-600" />}
         </span> },
     ]
     const table = useDataTable(stateFilteredSheets, tableColumns, {
         sort: [sort as SortState, setSort as Dispatch<SetStateAction<SortState>>],
         filters: [columnFilters, setColumnFilters],
+        storageKey: 'workbook.sheets',
+        defaultHidden: DEFAULT_HIDDEN_COLUMNS,
     })
     const filteredSheets = table.filtered
     const displayedSheets = table.shown

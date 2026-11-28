@@ -510,7 +510,7 @@ function Schools({ folderId }: { folderId: string }) {
     return <section className="space-y-2">
         <h3 className="font-bold">Scuole{data && ` (${schools})`}</h3>
         <ErrorElement error={error} />
-        {data && <DataTable rows={data.documentSchools} columns={columns} rowKey={s => s.schoolCode ?? ADMINS} unit="scuole"
+        {data && <DataTable rows={data.documentSchools} columns={columns} rowKey={s => s.schoolCode ?? ADMINS} unit="scuole" storageKey="documents.schools"
             empty={<p>Nessuna scuola ha ancora aperto il fascicolo.</p>} />}
     </section>
 }
@@ -534,7 +534,7 @@ function SchoolDownloads({ folderId, schoolCode }: { folderId: string, schoolCod
         <h2 className="text-lg font-bold">Download {schoolCode ? <>della scuola {schoolCode}</> : 'degli amministratori'}</h2>
         {loading && !data && <Loading />}
         <ErrorElement error={error} />
-        {data && <DataTable rows={data.documentDownloads} columns={columns} rowKey={d => String(d._id)} unit="download"
+        {data && <DataTable rows={data.documentDownloads} columns={columns} rowKey={d => String(d._id)} unit="download" storageKey="documents.downloads"
             empty={<p>Nessun download.</p>} />}
     </div>
 }

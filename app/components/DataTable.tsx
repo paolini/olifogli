@@ -1,6 +1,6 @@
 'use client'
-import { Dispatch, ReactNode, SetStateAction, useState } from 'react'
-import { X } from 'lucide-react'
+import { Dispatch, ReactNode, SetStateAction, useEffect, useRef, useState } from 'react'
+import { ChevronDown, Eye, EyeOff, X } from 'lucide-react'
 
 import Button from './Button'
 import SheetsSortIcon from './SheetsSortIcon'
@@ -37,7 +37,7 @@ export function compareValues(a: string | number | null | undefined, b: string |
  * a click on the funnel and stays open while it is not empty; Escape or the X
  * clears it.
  */
-export function ColumnHeader({ header, sortDirection, onSort, filter, onFilter, filterOpen, onToggleFilter, className }: {
+export function ColumnHeader({ header, sortDirection, onSort, filter, onFilter, filterOpen, onToggleFilter, onHide, className }: {
     header: string
     sortDirection?: number
     onSort: () => void
@@ -45,21 +45,30 @@ export function ColumnHeader({ header, sortDirection, onSort, filter, onFilter, 
     onFilter: (value: string) => void
     filterOpen: boolean
     onToggleFilter: () => void
+    // Absent: the column cannot be hidden.
+    onHide?: () => void
     className?: string
 }) {
     const isFiltered = !!filter
     const clear = () => { onFilter(''); if (filterOpen) onToggleFilter() }
-    return <th className={className} style={{ position: 'relative' }}>
-        <span className="flex items-center justify-center gap-2">
+    // The icons take no width: they show over the header on mouse over. Only
+    // the active ones (sort direction, filter) stay next to the title.
+    return <th className={['column-header', className].filter(Boolean).join(' ')} style={{ position: 'relative' }}>
+        <span className="flex items-center justify-center gap-1">
             <span>{header}</span>
-            <span className="flex items-center gap-1">
-                <span style={{ cursor: 'pointer' }} onClick={onSort}>
-                    <SheetsSortIcon direction={sortDirection} />
-                </span>
-                <span style={{ cursor: 'pointer' }} onClick={onToggleFilter}>
-                    <FilterIcon active={isFiltered} />
-                </span>
+            {sortDirection !== undefined && <SheetsSortIcon direction={sortDirection} />}
+            {isFiltered && <FilterIcon active />}
+        </span>
+        <span className="column-icons items-center gap-1">
+            <span style={{ cursor: 'pointer' }} title="Ordina" onClick={onSort}>
+                <SheetsSortIcon direction={sortDirection} />
             </span>
+            <span style={{ cursor: 'pointer' }} title="Filtra" onClick={onToggleFilter}>
+                <FilterIcon active={isFiltered} />
+            </span>
+            {onHide && <span style={{ cursor: 'pointer' }} title="Nascondi la colonna" onClick={onHide}>
+                <EyeOff size={16} color="#888" />
+            </span>}
         </span>
         {(isFiltered || filterOpen) && (
             <div className="flex items-center gap-1">
@@ -92,6 +101,37 @@ export function MoreRows({ shown, total, unit, onMore, onLess }: {
     </div>
 }
 
+// A single button «3 colonne nascoste ▾» opening the list of the hidden
+// columns: a click on one shows it again. Nothing when no column is hidden.
+export function HiddenColumns<T>({ table }: { table: DataTableState<T> }) {
+    const [open, setOpen] = useState(false)
+    const ref = useRef<HTMLSpanElement>(null)
+    useEffect(() => {
+        if (!open) return
+        const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+        const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+        document.addEventListener('mousedown', close)
+        document.addEventListener('keydown', escape)
+        return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', escape) }
+    }, [open])
+    const hidden = table.columns.filter(c => table.hidden.includes(c.key))
+    if (!hidden.length) return null
+    return <span ref={ref} className="relative inline-block text-sm">
+        <button className="inline-flex items-center gap-1 px-2 py-0.5 border rounded text-gray-700 hover:bg-gray-100"
+            aria-expanded={open} onClick={() => setOpen(o => !o)}>
+            <EyeOff size={14} /> {hidden.length === 1 ? '1 colonna nascosta' : `${hidden.length} colonne nascoste`} <ChevronDown size={14} />
+        </button>
+        {open && <div className="absolute left-0 z-10 mt-1 min-w-48 p-1 border rounded shadow" style={{ backgroundColor: 'var(--background)' }}>
+            {hidden.map(column => <button key={column.key} className="flex w-full items-center gap-2 px-2 py-1 text-left rounded hover:bg-gray-100"
+                title="Mostra la colonna" onClick={() => { table.show(column.key); if (hidden.length === 1) setOpen(false) }}>
+                <Eye size={14} /> {column.header}
+            </button>)}
+            {hidden.length > 1 && <button className="w-full px-2 py-1 mt-1 border-t text-left underline"
+                onClick={() => { table.showAll(); setOpen(false) }}>mostra tutte</button>}
+        </div>}
+    </span>
+}
+
 export type Column<T> = {
     key: string
     header: string
@@ -107,22 +147,60 @@ export type Column<T> = {
     headerContent?: ReactNode
     // The first click sorts descending (numbers: largest first).
     descendingFirst?: boolean
+    // false: the column cannot be hidden.
+    hideable?: boolean
 }
 
 export const INITIAL_ROWS = 20
 
 type Filters = Record<string, string>
 
+// Hidden columns remembered in this browser, per table (storageKey); the
+// defaults until the user changes them.
+function useStoredList(storageKey: string | undefined, defaults: string[]): [string[], Dispatch<SetStateAction<string[]>>] {
+    const key = storageKey && `olifogli.hiddenColumns.${storageKey}`
+    const [list, setList] = useState<string[]>(() => {
+        if (!key || typeof window === 'undefined') return defaults
+        try {
+            const stored = window.localStorage.getItem(key)
+            if (stored === null) return defaults
+            const value = JSON.parse(stored)
+            return Array.isArray(value) ? value.filter(v => typeof v === 'string') : defaults
+        } catch { return defaults }
+    })
+    const set: Dispatch<SetStateAction<string[]>> = next => setList(current => {
+        const value = typeof next === 'function' ? next(current) : next
+        if (key) try { window.localStorage.setItem(key, JSON.stringify(value)) } catch { /* private mode */ }
+        return value
+    })
+    return [list, set]
+}
+
 export function useDataTable<T>(rows: T[], columns: Column<T>[], controlled: {
     sort?: [SortState, Dispatch<SetStateAction<SortState>>]
     filters?: [Filters, Dispatch<SetStateAction<Filters>>]
+    hidden?: [string[], Dispatch<SetStateAction<string[]>>]
+    // Remembers the hidden columns in this browser (when not controlled).
+    storageKey?: string
+    // Columns hidden until the user shows them.
+    defaultHidden?: string[]
 } = {}) {
     const ownSort = useState<SortState>(null)
     const ownFilters = useState<Filters>({})
+    const ownHidden = useStoredList(controlled.hidden ? undefined : controlled.storageKey, controlled.defaultHidden ?? [])
     const [sort, setSort] = controlled.sort ?? ownSort
     const [filters, setFilters] = controlled.filters ?? ownFilters
+    const [hidden, setHidden] = controlled.hidden ?? ownHidden
     const [filterOpen, setFilterOpen] = useState<string | null>(null)
     const [limit, setLimit] = useState(INITIAL_ROWS)
+    // Hiding a column drops its filter and sort: the table must not stay
+    // filtered or sorted by something that cannot be seen.
+    const hide = (key: string) => {
+        setHidden(h => h.includes(key) ? h : [...h, key])
+        if (filters[key]) setFilters(f => ({ ...f, [key]: '' }))
+        if (sort?.field === key) setSort(null)
+        if (filterOpen === key) setFilterOpen(null)
+    }
 
     let filtered = rows
     for (const column of columns) {
@@ -133,7 +211,10 @@ export function useDataTable<T>(rows: T[], columns: Column<T>[], controlled: {
     if (sort && sortColumn) filtered = [...filtered].sort((a, b) => compareValues(sortColumn.value(a), sortColumn.value(b)) * sort.direction)
 
     return {
-        rows, columns, filtered, shown: filtered.slice(0, limit), limit,
+        rows, columns, filtered, shown: filtered.slice(0, limit), limit, hidden,
+        visibleColumns: columns.filter(c => !hidden.includes(c.key)),
+        show: (key: string) => setHidden(h => h.filter(k => k !== key)),
+        showAll: () => setHidden([]),
         more: () => setLimit(l => l * 10),
         less: () => setLimit(INITIAL_ROWS),
         headerProps: (column: Column<T>) => ({
@@ -145,6 +226,7 @@ export function useDataTable<T>(rows: T[], columns: Column<T>[], controlled: {
             onFilter: (value: string) => { setFilters(f => ({ ...f, [column.key]: value })); setLimit(INITIAL_ROWS) },
             filterOpen: filterOpen === column.key,
             onToggleFilter: () => setFilterOpen(open => open === column.key ? null : column.key),
+            onHide: column.hideable === false ? undefined : () => hide(column.key),
         }),
     }
 }
@@ -156,7 +238,7 @@ function cellClass<T>(column: Column<T>, row: T) {
     return [className, column.long && 'long'].filter(Boolean).join(' ') || undefined
 }
 
-export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtra, lead }: {
+export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtra, lead, hiddenColumnsAbove = true }: {
     table: DataTableState<T>
     rowKey: (row: T) => string
     // Plural noun of the rows, masculine: «12 / 340 download mostrati».
@@ -166,16 +248,19 @@ export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtr
     rowExtra?: (row: T) => ReactNode
     // A first column outside the sortable ones (e.g. selection checkboxes).
     lead?: { header: ReactNode, cell: (row: T) => ReactNode }
+    // false: the caller shows <HiddenColumns> elsewhere (e.g. next to its filters).
+    hiddenColumnsAbove?: boolean
 }) {
     if (!table.rows.length) return <>{empty ?? null}</>
     return <>
+        {hiddenColumnsAbove && table.hidden.length > 0 && <div className="mb-1"><HiddenColumns table={table} /></div>}
         <table>
-            <thead><tr>{lead && <th>{lead.header}</th>}{table.columns.map(column => column.sortable === false
+            <thead><tr>{lead && <th>{lead.header}</th>}{table.visibleColumns.map(column => column.sortable === false
                 ? <th key={column.key} className={column.long ? 'long' : undefined}>{column.headerContent ?? column.header}</th>
                 : <ColumnHeader key={column.key} {...table.headerProps(column)} />)}</tr></thead>
             <tbody>{table.shown.map(row => <tr key={rowKey(row)}>
                 {lead && <td>{lead.cell(row)}</td>}
-                {table.columns.map(column => <td key={column.key} className={cellClass(column, row)}>
+                {table.visibleColumns.map(column => <td key={column.key} className={cellClass(column, row)}>
                     {column.render ? column.render(row) : column.value(row) ?? ''}
                 </td>)}
                 {rowExtra?.(row)}
@@ -186,15 +271,17 @@ export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtr
     </>
 }
 
-export default function DataTable<T>({ rows, columns, ...props }: {
+export default function DataTable<T>({ rows, columns, storageKey, ...props }: {
     rows: T[]
     columns: Column<T>[]
+    // Remembers the hidden columns in this browser.
+    storageKey?: string
     rowKey: (row: T) => string
     unit?: string
     empty?: ReactNode
     rowExtra?: (row: T) => ReactNode
     lead?: { header: ReactNode, cell: (row: T) => ReactNode }
 }) {
-    const table = useDataTable(rows, columns)
+    const table = useDataTable(rows, columns, { storageKey })
     return <DataTableView table={table} {...props} />
 }
