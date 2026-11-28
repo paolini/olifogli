@@ -34,7 +34,9 @@ export async function assignDocumentFile(groupId: ObjectId, schoolCode: string, 
     for (const { _id, n } of await assignments.aggregate<{ _id: ObjectId, n: number }>([
         { $match: { groupId } }, { $group: { _id: '$fileId', n: { $sum: 1 } } },
     ]).toArray()) counts.set(String(_id), n)
-    const file = candidates.find(f => f._id === chooseAlternative(candidates.map(c => c._id), counts))!
+    // Compared as strings: ObjectId instances are not reliably the same object.
+    const chosen = chooseAlternative(candidates.map(c => String(c._id)), counts)
+    const file = candidates.find(f => String(f._id) === chosen)!
     try {
         await assignments.insertOne({
             _id: new ObjectId(), groupId, schoolCode, fileId: file._id, assignedOn: new Date(), assignedTo: userId,
