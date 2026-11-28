@@ -590,9 +590,9 @@ type DocumentFolder {
 """Una scuola che ha aperto il fascicolo o scaricato qualcosa; schoolCode null raccoglie i download degli amministratori."""
 type DocumentSchool {
   schoolCode: String
-  """Assente se il fascicolo non ha varianti"""
+  """Plico; assente se il fascicolo non ha plichi"""
   variant: String
-  """Prima apertura del fascicolo, se la scuola ha una variante"""
+  """Prima apertura del fascicolo, se la scuola ha un plico"""
   assignedOn: Timestamp
   """Email di chi ha aperto il fascicolo, se l'utente esiste ancora"""
   assignedToEmail: String
@@ -618,7 +618,7 @@ type MyDocumentSchool {
   code: String!
   name: String!
   city: String!
-  """Variante assegnata, se la scuola ha già aperto il fascicolo"""
+  """Plico assegnato, se la scuola ha già aperto il fascicolo"""
   variant: String
 }
 
@@ -640,14 +640,14 @@ type MyDocumentFile {
   downloadName: String!
 }
 
-"""Il fascicolo aperto da un RI per una scuola: la variante assegnata e i file da scaricare."""
+"""Il fascicolo aperto da un RI per una scuola: il plico assegnato e i file da scaricare."""
 type OpenedDocumentFolder {
   _id: ObjectId!
   title: String!
   closesAt: Timestamp
   schoolCode: String!
   schoolName: String!
-  """null se il fascicolo non ha varianti"""
+  """Plico; null se il fascicolo non ha plichi"""
   variant: String
   files: [MyDocumentFile!]!
 }
@@ -679,7 +679,7 @@ type Query {
   documentFolders: [DocumentFolder!]!
   """Solo amministratori."""
   documentFolder(_id: ObjectId!): DocumentFolder
-  """Solo amministratori: le scuole che hanno aperto il fascicolo o scaricato, con variante e numero di download."""
+  """Solo amministratori: le scuole che hanno aperto il fascicolo o scaricato, con plico e numero di download."""
   documentSchools(folderId: ObjectId!): [DocumentSchool!]!
   """Solo amministratori: download di una scuola (schoolCode null: degli amministratori), dal più recente."""
   documentDownloads(folderId: ObjectId!, schoolCode: String): [DocumentDownload!]!
@@ -744,13 +744,13 @@ type Mutation {
   updateDocumentFolder(_id: ObjectId!, title: String!, rules: [DocumentRuleInput!]!, opensAt: Timestamp, closesAt: Timestamp): DocumentFolder!
   """Solo amministratori: solo se nessuna scuola ha ancora aperto il fascicolo."""
   deleteDocumentFolder(_id: ObjectId!): Boolean!
-  """Solo amministratori: cambia nome scaricato e variante di un file."""
+  """Solo amministratori: cambia nome scaricato e plico di un file."""
   updateDocumentFile(_id: ObjectId!, downloadName: String!, variant: String!): DocumentFile!
-  """Solo amministratori: imposta la variante dei file indicati (vuota: per tutte le scuole)."""
+  """Solo amministratori: imposta il plico dei file indicati (vuoto: per tutte le scuole)."""
   setDocumentFilesVariant(fileIds: [ObjectId!]!, variant: String!): Boolean!
   """Solo amministratori."""
   deleteDocumentFile(_id: ObjectId!): Boolean!
-  """RI: apre il fascicolo per una sua scuola; alla prima apertura assegna la variante."""
+  """RI: apre il fascicolo per una sua scuola; alla prima apertura assegna il plico."""
   openDocumentFolder(folderId: ObjectId!, schoolCode: String!): OpenedDocumentFolder!
 
   updateUserRole(userId: ID!, isAdmin: Boolean!, isSupervisor: Boolean!): User

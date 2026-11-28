@@ -39,7 +39,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ file
     }
     if (!schoolCodes.includes(schoolCode)) return new NextResponse('Non autorizzato.', { status: 403 })
     if (file.variant && file.variant !== await assignFolderVariant(folder, schoolCode, user._id)) {
-        return new NextResponse('Questo file appartiene a una variante diversa da quella della scuola.', { status: 403 })
+        return new NextResponse('Questo file appartiene a un plico diverso da quello della scuola.', { status: 403 })
     }
 
     let content: Buffer

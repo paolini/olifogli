@@ -158,14 +158,14 @@ export type DocumentRuleInput = {
 /** Una scuola che ha aperto il fascicolo o scaricato qualcosa; schoolCode null raccoglie i download degli amministratori. */
 export type DocumentSchool = {
   __typename?: 'DocumentSchool';
-  /** Prima apertura del fascicolo, se la scuola ha una variante */
+  /** Prima apertura del fascicolo, se la scuola ha un plico */
   assignedOn?: Maybe<Scalars['Timestamp']['output']>;
   /** Email di chi ha aperto il fascicolo, se l'utente esiste ancora */
   assignedToEmail?: Maybe<Scalars['String']['output']>;
   lastDownloadAt?: Maybe<Scalars['Timestamp']['output']>;
   nDownloads: Scalars['Int']['output'];
   schoolCode?: Maybe<Scalars['String']['output']>;
-  /** Assente se il fascicolo non ha varianti */
+  /** Plico; assente se il fascicolo non ha plichi */
   variant?: Maybe<Scalars['String']['output']>;
 };
 
@@ -240,7 +240,7 @@ export type Mutation = {
   olimanagerBulkUpdateResults: Scalars['Boolean']['output'];
   olimanagerCreateParticipant: Array<OlimanagerCreateResult>;
   olimanagerUpdateExtraFields: Array<OlimanagerUpdateExtraFieldsResult>;
-  /** RI: apre il fascicolo per una sua scuola; alla prima apertura assegna la variante. */
+  /** RI: apre il fascicolo per una sua scuola; alla prima apertura assegna il plico. */
   openDocumentFolder: OpenedDocumentFolder;
   openSheet?: Maybe<Scalars['Boolean']['output']>;
   patchRow?: Maybe<Row>;
@@ -254,10 +254,10 @@ export type Mutation = {
   requestOlimanagerResults: OlimanagerJob;
   requestScanSheetGeneration?: Maybe<Scalars['Boolean']['output']>;
   resumeOlimanagerCheck: OlimanagerJob;
-  /** Solo amministratori: imposta la variante dei file indicati (vuota: per tutte le scuole). */
+  /** Solo amministratori: imposta il plico dei file indicati (vuoto: per tutte le scuole). */
   setDocumentFilesVariant: Scalars['Boolean']['output'];
   unlockSheet?: Maybe<Scalars['Boolean']['output']>;
-  /** Solo amministratori: cambia nome scaricato e variante di un file. */
+  /** Solo amministratori: cambia nome scaricato e plico di un file. */
   updateDocumentFile: DocumentFile;
   /** Solo amministratori: sostituisce titolo, regole e date (null: nessuna data). */
   updateDocumentFolder: DocumentFolder;
@@ -594,7 +594,7 @@ export type MyDocumentSchool = {
   city: Scalars['String']['output'];
   code: Scalars['String']['output'];
   name: Scalars['String']['output'];
-  /** Variante assegnata, se la scuola ha già aperto il fascicolo */
+  /** Plico assegnato, se la scuola ha già aperto il fascicolo */
   variant?: Maybe<Scalars['String']['output']>;
 };
 
@@ -848,7 +848,7 @@ export type OmrWorkerStatus = {
   type: Scalars['String']['output'];
 };
 
-/** Il fascicolo aperto da un RI per una scuola: la variante assegnata e i file da scaricare. */
+/** Il fascicolo aperto da un RI per una scuola: il plico assegnato e i file da scaricare. */
 export type OpenedDocumentFolder = {
   __typename?: 'OpenedDocumentFolder';
   _id: Scalars['ObjectId']['output'];
@@ -857,7 +857,7 @@ export type OpenedDocumentFolder = {
   schoolCode: Scalars['String']['output'];
   schoolName: Scalars['String']['output'];
   title: Scalars['String']['output'];
-  /** null se il fascicolo non ha varianti */
+  /** Plico; null se il fascicolo non ha plichi */
   variant?: Maybe<Scalars['String']['output']>;
 };
 
@@ -884,7 +884,7 @@ export type Query = {
   documentFolder?: Maybe<DocumentFolder>;
   /** Solo amministratori: fascicoli di documenti di gara, dal più recente. */
   documentFolders: Array<DocumentFolder>;
-  /** Solo amministratori: le scuole che hanno aperto il fascicolo o scaricato, con variante e numero di download. */
+  /** Solo amministratori: le scuole che hanno aperto il fascicolo o scaricato, con plico e numero di download. */
   documentSchools: Array<DocumentSchool>;
   getSetting?: Maybe<Setting>;
   hello?: Maybe<Scalars['String']['output']>;

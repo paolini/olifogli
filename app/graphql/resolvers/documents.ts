@@ -72,7 +72,7 @@ async function checkFileUnused(file: DocumentFile, action: string) {
     if (downloaded) throw new ForbiddenError(`«${file.downloadName}» è già stato scaricato da una scuola: non si può ${action}`)
     const assigned = file.variant && await (await getDocumentAssignmentsCollection())
         .countDocuments({ folderId: file.folderId, variant: file.variant }, { limit: 1 })
-    if (assigned) throw new ForbiddenError(`la variante «${file.variant}» è già assegnata a una scuola: non si può ${action} «${file.downloadName}»`)
+    if (assigned) throw new ForbiddenError(`il plico «${file.variant}» è già assegnato a una scuola: non si può ${action} «${file.downloadName}»`)
 }
 
 export async function documentFolders(_: unknown, __: unknown, context: Context) {
@@ -258,7 +258,7 @@ export async function updateDocumentFile(_: unknown, args: { _id: ObjectId, down
     const file = await findFile(args._id)
     const downloadName = required(args.downloadName, 'nome del file scaricato')
     const variant = normalizeVariant(args.variant)
-    if (variant !== file.variant) await checkFileUnused(file, 'cambiare la variante di')
+    if (variant !== file.variant) await checkFileUnused(file, 'cambiare il plico di')
     const files = await getDocumentFilesCollection()
     await files.updateOne({ _id: file._id }, { $set: { downloadName, variant, updatedBy: user.email, updatedOn: new Date() } })
     appLog('documents.file_updated', { folderId: file.folderId.toString(), fileId: file._id.toString(), variant }, { userId: user._id })
@@ -273,7 +273,7 @@ export async function setDocumentFilesVariant(_: unknown, args: { fileIds: Objec
     const variant = normalizeVariant(args.variant)
     const files = await (await getDocumentFilesCollection()).find({ _id: { $in: args.fileIds } }).toArray()
     if (files.length !== args.fileIds.length) throw new UserInputError('file inesistente')
-    for (const file of files) if (file.variant !== variant) await checkFileUnused(file, 'cambiare la variante di')
+    for (const file of files) if (file.variant !== variant) await checkFileUnused(file, 'cambiare il plico di')
     await (await getDocumentFilesCollection()).updateMany({ _id: { $in: args.fileIds } }, { $set: { variant, updatedBy: user.email, updatedOn: new Date() } })
     appLog('documents.files_variant_set', { files: files.length, variant }, { userId: user._id })
     return true

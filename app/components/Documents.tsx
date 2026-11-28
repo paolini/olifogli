@@ -169,28 +169,25 @@ export function HomeDocuments({ ready }: { ready: boolean }) {
     </div>
 }
 
-function availability(folder: MyFolder) {
-    if (!folder.open) return `dal ${formatDate(folder.opensAt)}${folder.closesAt ? ` al ${formatDate(folder.closesAt)}` : ''}`
-    return folder.closesAt ? `fino al ${formatDate(folder.closesAt)}` : 'disponibile'
-}
-
-// One row per folder and school; the school opens the folder once it is open.
+// One row per folder and school. When the folder is open, «Apri» opens it
+// for the school (the files to download are there).
 function FolderList({ folders }: { folders: MyFolder[] }) {
     return <table className="table-auto">
         <thead><tr className="border-b">
             <th className="text-left p-2 pr-8">Fascicolo</th>
+            <th className="text-left p-2 pr-8">Codice</th>
             <th className="text-left p-2 pr-8">Scuola</th>
             <th className="text-left p-2">Disponibilità</th>
         </tr></thead>
         <tbody>{folders.flatMap(folder => folder.schools.map(school => <tr key={`${folder._id}-${school.code}`}>
             <td className="p-2 pr-8">{folder.title}</td>
-            <td className="p-2 pr-8">
-                {folder.open
-                    ? <Link className={linkClass} href={folderHref(folder._id, school.code)}>{school.name}{school.city && `, ${school.city}`}</Link>
-                    : <>{school.name}{school.city && `, ${school.city}`}</>}
-                {' '}<span className="font-mono text-gray-600">{school.code}</span>
+            <td className="p-2 pr-8">{school.code}</td>
+            <td className="p-2 pr-8">{school.name}{school.city && `, ${school.city}`}</td>
+            <td className="p-2">{folder.open
+                ? <><Link className={linkClass} href={folderHref(folder._id, school.code)}>Apri</Link>
+                    {folder.closesAt && <span className="text-gray-600"> fino al {formatDate(folder.closesAt)}</span>}</>
+                : <span className="text-gray-600">dal {formatDate(folder.opensAt)}{folder.closesAt && ` al ${formatDate(folder.closesAt)}`}</span>}
             </td>
-            <td className={`p-2 ${folder.open ? '' : 'text-gray-600'}`}>{availability(folder)}</td>
         </tr>))}</tbody>
     </table>
 }
@@ -208,12 +205,19 @@ function OpenedFolder({ folderId, schoolCode }: { folderId: string, schoolCode: 
         <ErrorElement error={error} />
         {folder && <>
             <h2 className="text-lg font-bold">{folder.title}</h2>
-            <p>{folder.schoolName} <span className="font-mono text-gray-600">{folder.schoolCode}</span></p>
+            <p>{folder.schoolCode} {folder.schoolName}</p>
             {folder.closesAt && <p className="text-gray-600">Disponibile fino al {formatDate(folder.closesAt)}.</p>}
             {!folder.files.length && <p>Nessun file.</p>}
-            <ul className="list-disc pl-6">{folder.files.map(file => <li key={String(file._id)}>
-                <a className={linkClass} href={`/documents/download/${String(file._id)}/${encodeURIComponent(folder.schoolCode)}`}>{file.downloadName}</a>
-            </li>)}</ul>
+            {folder.files.length > 0 && <table className="table-auto">
+                <thead><tr className="border-b">
+                    <th className="text-left p-2 pr-8">File</th>
+                    <th className="text-left p-2"></th>
+                </tr></thead>
+                <tbody>{folder.files.map(file => <tr key={String(file._id)}>
+                    <td className="p-2 pr-8">{file.downloadName}</td>
+                    <td className="p-2"><a className={linkClass} href={`/documents/download/${String(file._id)}/${encodeURIComponent(folder.schoolCode)}`}>Scarica</a></td>
+                </tr>)}</tbody>
+            </table>}
         </>}
     </div>
 }
@@ -230,7 +234,7 @@ function FoldersAdmin() {
                 <th className="text-left p-2 pr-6">Edizione</th>
                 <th className="text-left p-2 pr-6">Stato</th>
                 <th className="text-right p-2 pr-6">File</th>
-                <th className="text-right p-2 pr-6">Varianti</th>
+                <th className="text-right p-2 pr-6">Plichi</th>
                 <th className="text-right p-2 pr-6">Scuole</th>
                 <th className="text-right p-2">Download</th>
             </tr></thead>
@@ -377,26 +381,26 @@ function Upload({ folderId, variants, onUploaded }: { folderId: unknown, variant
         <div className="flex flex-wrap gap-2 items-center">
             <input key={inputKey} type="file" accept="application/pdf" multiple disabled={uploading}
                 onChange={e => setFiles(Array.from(e.target.files || []))} />
-            <label>variante <input className="border p-1 w-24" list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></label>
+            <label>plico <input className="border p-1 w-24" list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></label>
             <datalist id="document-variants">{variants.map(v => <option key={v} value={v} />)}</datalist>
             {/* Not async: Button would keep itself disabled if the promise were rejected. */}
             <Button disabled={uploading || !files.length} onClick={() => { void upload() }}>Carica</Button>
             {uploading ? <Loading /> : !files.length && <span className="text-gray-600">scegli uno o più PDF</span>}
         </div>
-        <p className="text-gray-600">I file caricati insieme ricevono la variante indicata; senza variante vanno a tutte le scuole. Si può cambiare dopo.</p>
+        <p className="text-gray-600">I file caricati insieme vanno nel plico indicato; senza plico vanno a tutte le scuole. Si può cambiare dopo.</p>
     </section>
 }
 
 function Variants({ folder }: { folder: Folder }) {
-    if (!folder.variants.length) return <p className="text-gray-600">Nessuna variante: tutte le scuole ricevono tutti i file.</p>
+    if (!folder.variants.length) return <p className="text-gray-600">Nessun plico: tutte le scuole ricevono tutti i file.</p>
     const counts = new Set(folder.variants.map(v => v.nFiles))
     return <section className="space-y-2">
-        <h3 className="font-bold">Varianti ({folder.variants.length})</h3>
-        <p className="text-gray-600">Alla prima apertura del fascicolo una scuola riceve la variante assegnata a meno scuole, a parità a caso, e da allora sempre quella.</p>
-        {counts.size > 1 && <p className="text-yellow-700">Attenzione: le varianti non hanno tutte lo stesso numero di file.</p>}
+        <h3 className="font-bold">Plichi ({folder.variants.length})</h3>
+        <p className="text-gray-600">Alla prima apertura del fascicolo una scuola riceve il plico assegnato a meno scuole, a parità a caso, e da allora sempre quello.</p>
+        {counts.size > 1 && <p className="text-yellow-700">Attenzione: i plichi non hanno tutti lo stesso numero di file.</p>}
         <table className="table-auto">
             <thead><tr className="border-b">
-                <th className="text-left p-2 pr-6">Variante</th>
+                <th className="text-left p-2 pr-6">Plico</th>
                 <th className="text-right p-2 pr-6">File</th>
                 <th className="text-right p-2">Scuole</th>
             </tr></thead>
@@ -422,9 +426,9 @@ function Files({ folder, refetch }: { folder: Folder, refetch: () => unknown }) 
                 <thead><tr className="border-b">
                     <th className="p-2"><input type="checkbox" checked={selected.length === files.length}
                         onChange={e => setSelected(e.target.checked ? files.map(f => String(f._id)) : [])} /></th>
-                    <th className="text-left p-2 pr-4">Variante</th>
-                    <th className="text-left p-2 pr-4">Nome scaricato</th>
-                    <th className="text-left p-2 pr-4">Nome caricato</th>
+                    <th className="text-left p-2 pr-4">Plico</th>
+                    <th className="text-left p-2 pr-4">Nome file caricato</th>
+                    <th className="text-left p-2 pr-4">Nome file scaricato</th>
                     <th className="text-right p-2 pr-4">Dimensione</th>
                     <th className="text-right p-2 pr-4">Download</th>
                     <th></th>
@@ -435,13 +439,13 @@ function Files({ folder, refetch }: { folder: Folder, refetch: () => unknown }) 
             </table>
             <div className="flex flex-wrap gap-2 items-center">
                 <span>Ai file selezionati:</span>
-                <label>variante <input className="border p-1 w-24" list="document-variants" value={bulkVariant} onChange={e => setBulkVariant(e.target.value)} /></label>
+                <label>plico <input className="border p-1 w-24" list="document-variants" value={bulkVariant} onChange={e => setBulkVariant(e.target.value)} /></label>
                 <Button disabled={!selected.length} onClick={async () => {
                     const result = await setVariant({ variables: { fileIds: selected.map(id => new ObjectId(id)), variant: bulkVariant } })
                     if (result.data?.setDocumentFilesVariant) setSelected([])
                     await refetch()
                 }}>Imposta</Button>
-                <span className="text-gray-600">vuota: per tutte le scuole</span>
+                <span className="text-gray-600">vuoto: per tutte le scuole</span>
             </div>
         </>}
     </section>
@@ -458,8 +462,8 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
         <tr className="align-top">
             <td className="p-2"><input type="checkbox" checked={selected} onChange={e => onSelect(e.target.checked)} /></td>
             <td className="p-2 pr-4"><input className={`border p-1 w-20 font-mono ${unsaved(variant !== file.variant)}`} list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></td>
-            <td className="p-2 pr-4"><input className={`border p-1 w-72 ${unsaved(downloadName !== file.downloadName)}`} value={downloadName} onChange={e => setDownloadName(e.target.value)} /></td>
             <td className="p-2 pr-4"><a className={linkClass} href={`/documents/files/${String(file._id)}`} title={`caricato il ${formatDate(file.uploadedOn)} da ${file.uploadedBy}`}>{file.filename}</a></td>
+            <td className="p-2 pr-4"><input className={`border p-1 w-72 ${unsaved(downloadName !== file.downloadName)}`} value={downloadName} onChange={e => setDownloadName(e.target.value)} /></td>
             <td className="p-2 pr-4 text-right">{formatSize(file.size)}</td>
             <td className="p-2 pr-4 text-right">{file.nDownloads}</td>
             <td className="p-2 space-x-2 whitespace-nowrap">
@@ -486,7 +490,7 @@ function Schools({ folderId }: { folderId: string }) {
     const columns: Column<School>[] = [
         { key: 'school', header: 'Scuola', value: s => s.schoolCode ?? 'amministratori',
             render: s => <Link className={`${linkClass} ${s.schoolCode ? 'font-mono' : ''}`} href={downloadsHref(folderId, s.schoolCode ?? null)}>{s.schoolCode ?? 'amministratori'}</Link> },
-        { key: 'variant', header: 'Variante', value: s => s.variant ?? '', className: 'font-mono' },
+        { key: 'variant', header: 'Plico', value: s => s.variant ?? '', className: 'font-mono' },
         { key: 'assignedOn', header: 'Prima apertura', value: s => time(s.assignedOn), render: s => s.assignedOn ? formatDate(s.assignedOn) : '' },
         { key: 'user', header: 'Aperto da', value: s => s.assignedToEmail ?? '', className: 'text-gray-600' },
         { key: 'nDownloads', header: 'Download', value: s => s.nDownloads, className: 'text-right' },
@@ -508,7 +512,7 @@ function SchoolDownloads({ folderId, schoolCode }: { folderId: string, schoolCod
     const columns: Column<Download>[] = [
         { key: 'at', header: 'Quando', value: d => new Date(d.at).getTime(), render: d => formatDate(d.at) },
         { key: 'file', header: 'File', value: d => d.filename, render: d => d.filename || <span className="text-gray-600">(cancellato)</span> },
-        { key: 'variant', header: 'Variante', value: d => d.variant, render: d => <span className="font-mono">{d.variant || '—'}</span> },
+        { key: 'variant', header: 'Plico', value: d => d.variant, render: d => <span className="font-mono">{d.variant || '—'}</span> },
         { key: 'user', header: 'Utente', value: d => `${d.userName ?? ''} ${d.userEmail ?? ''}`.trim(), className: 'text-gray-600' },
         { key: 'sha256', header: 'Versione', value: d => d.sha256.slice(0, 8), className: 'font-mono text-gray-600' },
     ]
