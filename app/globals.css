@@ -156,6 +156,11 @@ h2 {
   font-weight: bold;
 }
 
+/* Barra superiore: grigia, oppure SERVER_BACKGROUND_COLOR se configurato */
+.navbar {
+  background-color: var(--server-background);
+}
+
 /* Tab navigation styles */
 .tab-container {
   display: flex;

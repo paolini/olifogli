@@ -3,7 +3,6 @@ import React, { createContext, useContext, ReactNode } from 'react';
 
 interface Config {
   serverName: string;
-  serverBackgroundColor?: string;
   appInstance?: string;
   olimanagerUrl?: string;
 }
@@ -17,14 +16,13 @@ export const useConfig = () => useContext(ConfigContext);
 export const ConfigProvider = ({ 
   children, 
   serverName, 
-  serverBackgroundColor, 
   appInstance,
   olimanagerUrl
 }: { 
   children: ReactNode 
 } & Config) => {
   return (
-    <ConfigContext.Provider value={{ serverName, serverBackgroundColor, appInstance, olimanagerUrl }}>
+    <ConfigContext.Provider value={{ serverName, appInstance, olimanagerUrl }}>
       {children}
     </ConfigContext.Provider>
   );

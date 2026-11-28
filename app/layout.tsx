@@ -37,7 +37,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         style={serverBackgroundColor ? { '--server-background': serverBackgroundColor } as React.CSSProperties : undefined}
       >
-          <ConfigProvider serverName={serverName} serverBackgroundColor={serverBackgroundColor} appInstance={appInstance} olimanagerUrl={process.env.OLIMANAGER_URL}>
+          <ConfigProvider serverName={serverName} appInstance={appInstance} olimanagerUrl={process.env.OLIMANAGER_URL}>
             <SessionProviderWrapper>
               {children}
             </SessionProviderWrapper>

@@ -11,13 +11,13 @@ import { useConfig } from '@/app/components/ConfigProvider'
 const version = packageJson.version
 
 export default function Navbar() {
-  const { serverName, serverBackgroundColor, appInstance } = useConfig();
+  const { serverName, appInstance } = useConfig();
   const profile = useProfile();
   const linkClass = "text-gray-700 hover:text-blue-500";
   const { breadcrumbs } = useBreadcrumbs();
   
   return (
-    <nav className="navbar" style={{ backgroundColor: serverBackgroundColor }}>
+    <nav className="navbar">
       <div className="flex justify-between items-center p-2">
         <div className="flex items-center gap-2" title={`${appInstance}`}>
           <Link href="/" className="mx-2 text-2xl font-bold hover:text-blue-600">
