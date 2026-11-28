@@ -1,14 +1,15 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { gql } from '@apollo/client'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ObjectId } from 'bson'
 
 import {
-    useMyDocumentsQuery, useDocumentFilesQuery, useDocumentGroupQuery, useDocumentAssignmentsQuery, useDocumentDownloadsQuery,
-    useUpdateDocumentFileMutation, useGroupDocumentFilesMutation, useUngroupDocumentFileMutation, useDeleteDocumentFileMutation,
-    type DocumentFilesQuery,
+    useMyDocumentFoldersQuery, useOpenDocumentFolderMutation, useDocumentFoldersQuery, useDocumentFolderQuery,
+    useDocumentAssignmentsQuery, useDocumentDownloadsQuery, useAddDocumentFolderMutation, useUpdateDocumentFolderMutation,
+    useDeleteDocumentFolderMutation, useUpdateDocumentFileMutation, useSetDocumentFilesVariantMutation, useDeleteDocumentFileMutation,
+    type DocumentFolderQuery,
 } from '../graphql/generated'
 import Button from './Button'
 import ErrorElement from './Error'
@@ -17,65 +18,87 @@ import { useOlympiads, editionLabel } from './OlimanagerOlympiads'
 import { myTimestamp, pluralize } from '../lib/util'
 import useProfile from '../lib/useProfile'
 
+// Competition documents (docs/documenti.md): folders of files with variants.
+// RI open the folders of their schools (the first opening assigns the school
+// a variant) and download the files of that variant; administrators create
+// folders, upload files, set variants, names, rules and dates, and see
+// assignments and downloads.
+//
 // Mutations report errors through their result (onError), never by
 // rejecting: Button keeps itself disabled after a rejected click handler.
 
-// Competition documents (docs/documenti.md): RI download the open documents
-// for their schools; administrators upload files, make some of them
-// alternatives, set title, rules and dates, and see assignments and downloads.
-
-const MY_DOCUMENTS = gql`
-    query MyDocuments {
-        myDocuments { _id title olympiadId editionId closesAt schools { code name city filename } }
+const MY_FOLDERS = gql`
+    query MyDocumentFolders {
+        myDocumentFolders { _id title olympiadId editionId closesAt schools { code name city variant } }
     }
 `
-const FILE_FIELDS = gql`
-    fragment DocumentFileFields on DocumentFile {
-        _id olympiadId editionId title groupId rules { kind } opensAt closesAt open
-        filename size sha256 uploadedBy uploadedOn nAssignments nDownloads
+const OPEN_FOLDER = gql`
+    mutation OpenDocumentFolder($folderId: ObjectId!, $schoolCode: String!) {
+        openDocumentFolder(folderId: $folderId, schoolCode: $schoolCode) {
+            _id title closesAt schoolCode schoolName variant files { _id downloadName }
+        }
     }
 `
-const DOCUMENT_FILES = gql`
-    query DocumentFiles { documentFiles { ...DocumentFileFields } }
-    ${FILE_FIELDS}
-`
-const DOCUMENT_GROUP = gql`
-    query DocumentGroup($fileId: ObjectId!) { documentGroup(fileId: $fileId) { ...DocumentFileFields } }
-    ${FILE_FIELDS}
-`
-const DOCUMENT_ASSIGNMENTS = gql`
-    query DocumentAssignments($groupId: ObjectId!) {
-        documentAssignments(groupId: $groupId) { schoolCode fileId filename assignedOn assignedToEmail }
+const FOLDER_FIELDS = gql`
+    fragment DocumentFolderFields on DocumentFolder {
+        _id title olympiadId editionId rules { kind } opensAt closesAt open createdBy createdOn updatedOn
+        files { _id filename downloadName variant size sha256 uploadedBy uploadedOn nDownloads }
+        variants { name nFiles nSchools }
+        nSchools nDownloads
     }
 `
-const DOCUMENT_DOWNLOADS = gql`
-    query DocumentDownloads($fileIds: [ObjectId!]!) {
-        documentDownloads(fileIds: $fileIds) { _id fileId filename sha256 schoolCode userEmail userName at }
+const FOLDERS = gql`
+    query DocumentFolders { documentFolders { ...DocumentFolderFields } }
+    ${FOLDER_FIELDS}
+`
+const FOLDER = gql`
+    query DocumentFolder($_id: ObjectId!) { documentFolder(_id: $_id) { ...DocumentFolderFields } }
+    ${FOLDER_FIELDS}
+`
+const ASSIGNMENTS = gql`
+    query DocumentAssignments($folderId: ObjectId!) {
+        documentAssignments(folderId: $folderId) { schoolCode variant assignedOn assignedToEmail }
     }
+`
+const DOWNLOADS = gql`
+    query DocumentDownloads($folderId: ObjectId!) {
+        documentDownloads(folderId: $folderId) { _id fileId filename variant sha256 schoolCode userEmail userName at }
+    }
+`
+const ADD_FOLDER = gql`
+    mutation AddDocumentFolder($title: String!, $olympiadId: String!, $editionId: String!) {
+        addDocumentFolder(title: $title, olympiadId: $olympiadId, editionId: $editionId) { _id }
+    }
+`
+const UPDATE_FOLDER = gql`
+    mutation UpdateDocumentFolder($_id: ObjectId!, $title: String!, $rules: [DocumentRuleInput!]!, $opensAt: Timestamp, $closesAt: Timestamp) {
+        updateDocumentFolder(_id: $_id, title: $title, rules: $rules, opensAt: $opensAt, closesAt: $closesAt) { ...DocumentFolderFields }
+    }
+    ${FOLDER_FIELDS}
+`
+const DELETE_FOLDER = gql`
+    mutation DeleteDocumentFolder($_id: ObjectId!) { deleteDocumentFolder(_id: $_id) }
 `
 const UPDATE_FILE = gql`
-    mutation UpdateDocumentFile($_id: ObjectId!, $title: String!, $rules: [DocumentRuleInput!]!, $opensAt: Timestamp, $closesAt: Timestamp) {
-        updateDocumentFile(_id: $_id, title: $title, rules: $rules, opensAt: $opensAt, closesAt: $closesAt) { ...DocumentFileFields }
+    mutation UpdateDocumentFile($_id: ObjectId!, $downloadName: String!, $variant: String!) {
+        updateDocumentFile(_id: $_id, downloadName: $downloadName, variant: $variant) { _id downloadName variant }
     }
-    ${FILE_FIELDS}
 `
-const GROUP_FILES = gql`
-    mutation GroupDocumentFiles($fileIds: [ObjectId!]!) { groupDocumentFiles(fileIds: $fileIds) { ...DocumentFileFields } }
-    ${FILE_FIELDS}
-`
-const UNGROUP_FILE = gql`
-    mutation UngroupDocumentFile($_id: ObjectId!) { ungroupDocumentFile(_id: $_id) { ...DocumentFileFields } }
-    ${FILE_FIELDS}
+const SET_VARIANT = gql`
+    mutation SetDocumentFilesVariant($fileIds: [ObjectId!]!, $variant: String!) { setDocumentFilesVariant(fileIds: $fileIds, variant: $variant) }
 `
 const DELETE_FILE = gql`
     mutation DeleteDocumentFile($_id: ObjectId!) { deleteDocumentFile(_id: $_id) }
 `
 
-type DocumentFile = DocumentFilesQuery['documentFiles'][number]
+type Folder = NonNullable<DocumentFolderQuery['documentFolder']>
+type FolderFile = Folder['files'][number]
 
 const linkClass = 'text-blue-600 hover:text-blue-800'
 const formatSize = (size: number) => size < 1024 * 1024 ? `${Math.ceil(size / 1024)} kB` : `${(size / 1024 / 1024).toFixed(1)} MB`
 const formatDate = (date: string | Date | null | undefined) => date ? myTimestamp(date) : '—'
+const folderHref = (folderId: unknown, schoolCode?: string) =>
+    `/documents?folder=${String(folderId)}${schoolCode ? `&school=${encodeURIComponent(schoolCode)}` : ''}`
 
 // <input type="datetime-local"> works in local time without a zone.
 function toLocalInput(date: string | Date | null | undefined) {
@@ -86,140 +109,116 @@ function toLocalInput(date: string | Date | null | undefined) {
 }
 const fromLocalInput = (value: string) => value ? new Date(value) : null
 
-function documentState(file: Pick<DocumentFile, 'open' | 'opensAt' | 'rules'>) {
-    if (!file.opensAt) return 'bozza'
-    const state = file.open ? 'aperto' : new Date(file.opensAt) > new Date() ? 'non ancora aperto' : 'chiuso'
-    return file.rules.length ? state : `${state}, solo amministratori`
+function folderState(folder: Pick<Folder, 'open' | 'opensAt' | 'rules'>) {
+    if (!folder.opensAt) return 'bozza'
+    const state = folder.open ? 'aperto' : new Date(folder.opensAt) > new Date() ? 'non ancora aperto' : 'chiuso'
+    return folder.rules.length ? state : `${state}, solo amministratori`
 }
 
 export default function Documents() {
     const profile = useProfile()
     const params = useSearchParams()
-    const fileId = params.get('file')
+    const folderId = params.get('folder')
+    const school = params.get('school')
     if (profile === undefined) return <Loading />
-    if (profile?.isAdmin && fileId) return <DocumentAdmin fileId={fileId} />
+    if (folderId && school) return <OpenedFolder folderId={folderId} schoolCode={school} />
+    if (folderId && profile?.isAdmin) return <FolderAdmin folderId={folderId} />
     return <div className="p-2 space-y-6">
-        <MyDocuments />
-        {profile?.isAdmin && <DocumentsAdmin />}
+        <MyFolders />
+        {profile?.isAdmin && <FoldersAdmin />}
     </div>
 }
 
-function MyDocuments() {
-    const { data, loading, error } = useMyDocumentsQuery({ fetchPolicy: 'cache-and-network' })
+function MyFolders() {
+    const { data, loading, error } = useMyDocumentFoldersQuery({ fetchPolicy: 'cache-and-network' })
     return <section className="space-y-2">
         <h2 className="text-lg font-bold">I tuoi documenti</h2>
         {loading && !data && <Loading />}
         <ErrorElement error={error} />
-        {data && !data.myDocuments.length && <p>Non ci sono documenti da scaricare per le tue scuole.</p>}
-        {data?.myDocuments.map(doc => <div key={String(doc._id)} className="space-y-1">
-            <h3 className="font-bold">{doc.title}</h3>
-            {doc.closesAt && <p className="text-gray-600">Scaricabile fino al {formatDate(doc.closesAt)}.</p>}
-            <ul className="list-disc pl-6">{doc.schools.map(school => <li key={school.code}>
-                {school.name}{school.city && `, ${school.city}`} <span className="font-mono text-gray-600">{school.code}</span>{' '}
-                <a className={linkClass} href={`/documents/download/${String(doc._id)}/${encodeURIComponent(school.code)}`}>scarica</a>
-                {school.filename && <span className="text-gray-600"> (già scaricato: {school.filename})</span>}
+        {data && !data.myDocumentFolders.length && <p>Non ci sono documenti da scaricare per le tue scuole.</p>}
+        {data?.myDocumentFolders.map(folder => <div key={String(folder._id)} className="space-y-1">
+            <h3 className="font-bold">{folder.title}</h3>
+            {folder.closesAt && <p className="text-gray-600">Disponibile fino al {formatDate(folder.closesAt)}.</p>}
+            <ul className="list-disc pl-6">{folder.schools.map(school => <li key={school.code}>
+                <Link className={linkClass} href={folderHref(folder._id, school.code)}>
+                    {school.name}{school.city && `, ${school.city}`}
+                </Link> <span className="font-mono text-gray-600">{school.code}</span>
+                {school.variant && <span className="text-gray-600"> (variante {school.variant})</span>}
             </li>)}</ul>
         </div>)}
     </section>
 }
 
-// One entry per group of alternatives or single file, in upload order.
-function documentsOf(files: DocumentFile[]) {
-    const documents = new Map<string, DocumentFile[]>()
-    for (const file of files) {
-        const key = String(file.groupId ?? file._id)
-        documents.set(key, [...(documents.get(key) || []), file])
-    }
-    return [...documents.entries()].map(([key, files]) => ({ key, files, first: files[0] }))
+// Opening the folder assigns the school its variant (the first time).
+function OpenedFolder({ folderId, schoolCode }: { folderId: string, schoolCode: string }) {
+    const [openFolder, { data, error, loading }] = useOpenDocumentFolderMutation({ onError: () => {} })
+    useEffect(() => {
+        openFolder({ variables: { folderId: new ObjectId(folderId), schoolCode } })
+    }, [openFolder, folderId, schoolCode])
+    const folder = data?.openDocumentFolder
+    return <div className="p-2 space-y-3">
+        <p><Link className={linkClass} href="/documents">← tutti i documenti</Link></p>
+        {loading && <Loading />}
+        <ErrorElement error={error} />
+        {folder && <>
+            <h2 className="text-lg font-bold">{folder.title}</h2>
+            <p>{folder.schoolName} <span className="font-mono text-gray-600">{folder.schoolCode}</span>
+                {folder.variant && <> · la tua scuola ha la <b>variante {folder.variant}</b></>}</p>
+            {folder.closesAt && <p className="text-gray-600">Disponibile fino al {formatDate(folder.closesAt)}.</p>}
+            {!folder.files.length && <p>Nessun file.</p>}
+            <ul className="list-disc pl-6">{folder.files.map(file => <li key={String(file._id)}>
+                <a className={linkClass} href={`/documents/download/${String(file._id)}/${encodeURIComponent(folder.schoolCode)}`}>{file.downloadName}</a>
+            </li>)}</ul>
+        </>}
+    </div>
 }
 
-function DocumentsAdmin() {
-    const { data, loading, error, refetch } = useDocumentFilesQuery({ fetchPolicy: 'cache-and-network' })
-    const [selected, setSelected] = useState<string[]>([])
-    const [groupFiles, grouping] = useGroupDocumentFilesMutation({ onError: () => {} })
-    const documents = documentsOf(data?.documentFiles || [])
-    const selectedFiles = documents.filter(d => selected.includes(d.key)).flatMap(d => d.files)
+function FoldersAdmin() {
+    const { data, loading, error } = useDocumentFoldersQuery({ fetchPolicy: 'cache-and-network' })
     return <section className="space-y-3">
-        <h2 className="text-lg font-bold">Gestione dei documenti (amministratori)</h2>
-        <Upload onUploaded={() => refetch()} />
+        <h2 className="text-lg font-bold">Fascicoli (amministratori)</h2>
         {loading && !data && <Loading />}
-        <ErrorElement error={error || grouping.error} />
-        {data && documents.length > 0 && <>
-            <table className="table-auto">
-                <thead><tr className="border-b">
-                    <th></th>
-                    <th className="text-left p-2 pr-6">Titolo</th>
-                    <th className="text-left p-2 pr-6">File</th>
-                    <th className="text-left p-2 pr-6">Edizione</th>
-                    <th className="text-left p-2 pr-6">Stato</th>
-                    <th className="text-right p-2 pr-6">Scuole</th>
-                    <th className="text-right p-2">Download</th>
-                </tr></thead>
-                <tbody>{documents.map(({ key, files, first }) => <tr key={key} className="align-top border-b">
-                    <td className="p-2"><input type="checkbox" checked={selected.includes(key)}
-                        onChange={e => setSelected(e.target.checked ? [...selected, key] : selected.filter(k => k !== key))} /></td>
-                    <td className="p-2 pr-6"><Link className={linkClass} href={`/documents?file=${String(first._id)}`}>{first.title}</Link></td>
-                    <td className="p-2 pr-6">
-                        {first.groupId && <div className="text-gray-600">{files.length} alternative</div>}
-                        {files.map(f => <div key={String(f._id)}>{f.filename}</div>)}
-                    </td>
-                    <td className="p-2 pr-6 font-mono text-gray-600">{first.editionId}</td>
-                    <td className="p-2 pr-6">{documentState(first)}</td>
-                    <td className="p-2 pr-6 text-right">{first.groupId ? files.reduce((n, f) => n + f.nAssignments, 0) : '—'}</td>
-                    <td className="p-2 text-right">{files.reduce((n, f) => n + f.nDownloads, 0)}</td>
-                </tr>)}</tbody>
-            </table>
-            <Button disabled={selectedFiles.length < 2} onClick={async () => {
-                const result = await groupFiles({ variables: { fileIds: selectedFiles.map(f => f._id) } })
-                if (!result.errors?.length && result.data) setSelected([])
-                await refetch()
-            }}>Rendi alternative</Button>
-        </>}
-        {data && !documents.length && <p>Nessun documento caricato.</p>}
+        <ErrorElement error={error} />
+        {data && data.documentFolders.length > 0 && <table className="table-auto">
+            <thead><tr className="border-b">
+                <th className="text-left p-2 pr-6">Fascicolo</th>
+                <th className="text-left p-2 pr-6">Edizione</th>
+                <th className="text-left p-2 pr-6">Stato</th>
+                <th className="text-right p-2 pr-6">File</th>
+                <th className="text-right p-2 pr-6">Varianti</th>
+                <th className="text-right p-2 pr-6">Scuole</th>
+                <th className="text-right p-2">Download</th>
+            </tr></thead>
+            <tbody>{data.documentFolders.map(folder => <tr key={String(folder._id)} className="border-b">
+                <td className="p-2 pr-6"><Link className={linkClass} href={folderHref(folder._id)}>{folder.title}</Link></td>
+                <td className="p-2 pr-6 font-mono text-gray-600">{folder.editionId}</td>
+                <td className="p-2 pr-6">{folderState(folder)}</td>
+                <td className="p-2 pr-6 text-right">{folder.files.length}</td>
+                <td className="p-2 pr-6 text-right">{folder.variants.length}</td>
+                <td className="p-2 pr-6 text-right">{folder.nSchools}</td>
+                <td className="p-2 text-right">{folder.nDownloads}</td>
+            </tr>)}</tbody>
+        </table>}
+        {data && !data.documentFolders.length && <p>Nessun fascicolo.</p>}
+        <NewFolder />
     </section>
 }
 
-function Upload({ onUploaded }: { onUploaded: () => unknown }) {
+function NewFolder() {
+    const router = useRouter()
     const olympiads = useOlympiads()
+    const [title, setTitle] = useState('')
     const [olympiadId, setOlympiadId] = useState('')
     const [editionId, setEditionId] = useState('')
-    const [files, setFiles] = useState<File[]>([])
-    const [alternatives, setAlternatives] = useState(false)
-    const [uploading, setUploading] = useState(false)
-    const [uploadError, setUploadError] = useState<string | null>(null)
-    const [inputKey, setInputKey] = useState(0)
+    const [addFolder, { error }] = useAddDocumentFolderMutation({ onError: () => {} })
     const olympiad = olympiads.data?.olimanagerOlympiads.find(o => o.id === olympiadId)
     const editions = [...(olympiad?.editions || [])].sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
-    async function upload() {
-        setUploading(true)
-        setUploadError(null)
-        try {
-            const formData = new FormData()
-            formData.append('olympiadId', olympiadId)
-            formData.append('editionId', editionId)
-            if (alternatives) formData.append('alternatives', '1')
-            for (const file of files) formData.append('file', file)
-            const response = await fetch('/api/documents', { method: 'POST', body: formData })
-            if (!response.ok) {
-                const body = await response.json().catch(() => ({}))
-                setUploadError(body.error || `Caricamento non riuscito (${response.status})`)
-            } else {
-                setFiles([])
-                setAlternatives(false)
-                setInputKey(k => k + 1)
-            }
-        } catch {
-            setUploadError('Caricamento non riuscito')
-        } finally {
-            setUploading(false)
-        }
-        // A failed refetch shows up in the list, not here.
-        try { await onUploaded() } catch { /* shown by the list query */ }
-    }
-    const missing = !olympiadId ? 'scegli l’olimpiade' : !editionId ? 'scegli l’edizione' : !files.length ? 'scegli uno o più PDF' : null
-    return <div className="space-y-2">
-        <ErrorElement error={olympiads.error || uploadError} />
+    const missing = !title.trim() ? 'scrivi il nome' : !olympiadId ? 'scegli l’olimpiade' : !editionId ? 'scegli l’edizione' : null
+    return <div className="space-y-2 border-t pt-2">
+        <h3 className="font-bold">Nuovo fascicolo</h3>
+        <ErrorElement error={olympiads.error || error} />
         <div className="flex flex-wrap gap-2 items-center">
+            <input className="border p-1" placeholder="Nome, es. Gara di Archimede" value={title} onChange={e => setTitle(e.target.value)} />
             <select className="border p-1" value={olympiadId} onChange={e => { setOlympiadId(e.target.value); setEditionId('') }}>
                 <option value="">olimpiade…</option>
                 {olympiads.data?.olimanagerOlympiads.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -228,133 +227,228 @@ function Upload({ onUploaded }: { onUploaded: () => unknown }) {
                 <option value="">edizione…</option>
                 {editions.map(e => <option key={e.id} value={e.id}>{editionLabel(e)} ({e.name})</option>)}
             </select>
-            <input key={inputKey} type="file" accept="application/pdf" multiple disabled={uploading}
-                onChange={e => setFiles(Array.from(e.target.files || []))} />
-            <label className={files.length < 2 ? 'text-gray-400' : ''}>
-                <input type="checkbox" checked={alternatives && files.length > 1} disabled={files.length < 2}
-                    onChange={e => setAlternatives(e.target.checked)} /> sono alternative
-            </label>
-            {/* Not async: Button would keep itself disabled if the promise were rejected. */}
-            <Button disabled={uploading || !!missing} onClick={() => { void upload() }}>Carica</Button>
-            {uploading ? <Loading /> : missing && <span className="text-gray-600">{missing}</span>}
+            <Button disabled={!!missing} onClick={async () => {
+                const result = await addFolder({ variables: { title, olympiadId, editionId } })
+                const id = result.data?.addDocumentFolder._id
+                if (id) router.push(folderHref(id))
+            }}>Crea</Button>
+            {missing && <span className="text-gray-600">{missing}</span>}
         </div>
-        <p className="text-gray-600">I file caricati non hanno data di apertura: li vedono solo gli amministratori finché non la imposti.</p>
     </div>
 }
 
-function DocumentAdmin({ fileId }: { fileId: string }) {
-    const { data, loading, error, refetch } = useDocumentGroupQuery({ variables: { fileId: new ObjectId(fileId) }, fetchPolicy: 'cache-and-network' })
-    const files = data?.documentGroup || []
-    const first = files[0]
+function FolderAdmin({ folderId }: { folderId: string }) {
+    const { data, loading, error, refetch } = useDocumentFolderQuery({ variables: { _id: new ObjectId(folderId) }, fetchPolicy: 'cache-and-network' })
+    const folder = data?.documentFolder
     if (loading && !data) return <Loading />
     return <div className="p-2 space-y-6">
-        <p><Link className={linkClass} href="/documents">← tutti i documenti</Link></p>
+        <p><Link className={linkClass} href="/documents">← tutti i fascicoli</Link></p>
         <ErrorElement error={error} />
-        {data && !first && <ErrorElement error="Documento non trovato." />}
-        {first && <>
-            <DocumentForm key={files.map(f => `${f._id}`).join() + String(first.title) + String(first.opensAt) + String(first.closesAt) + first.rules.length} file={first} />
-            <GroupFiles files={files} refetch={refetch} />
-            {first.groupId && <Assignments groupId={String(first.groupId)} />}
-            <Downloads fileIds={files.map(f => String(f._id))} />
+        {data && !folder && <ErrorElement error="Fascicolo non trovato." />}
+        {folder && <>
+            <FolderForm key={String(folder.updatedOn)} folder={folder} />
+            <Upload folderId={folder._id} variants={folder.variants.map(v => v.name)} onUploaded={() => refetch()} />
+            <Variants folder={folder} />
+            <Files folder={folder} refetch={refetch} />
+            <Assignments folderId={folderId} />
+            <Downloads folderId={folderId} />
         </>}
     </div>
 }
 
-function DocumentForm({ file }: { file: DocumentFile }) {
-    const [title, setTitle] = useState(file.title)
-    const [ri, setRi] = useState(file.rules.some(r => r.kind === 'ri'))
-    const [opensAt, setOpensAt] = useState(toLocalInput(file.opensAt))
-    const [closesAt, setClosesAt] = useState(toLocalInput(file.closesAt))
-    const [updateFile, { error }] = useUpdateDocumentFileMutation({ refetchQueries: [DOCUMENT_GROUP], onError: () => {} })
+function FolderForm({ folder }: { folder: Folder }) {
+    const router = useRouter()
+    const [title, setTitle] = useState(folder.title)
+    const [ri, setRi] = useState(folder.rules.some(r => r.kind === 'ri'))
+    const [opensAt, setOpensAt] = useState(toLocalInput(folder.opensAt))
+    const [closesAt, setClosesAt] = useState(toLocalInput(folder.closesAt))
+    const [updateFolder, { error }] = useUpdateDocumentFolderMutation({ onError: () => {} })
+    const [deleteFolder, deletion] = useDeleteDocumentFolderMutation({ refetchQueries: [FOLDERS], onError: () => {} })
     return <section className="space-y-2">
-        <h2 className="text-lg font-bold">{file.title}</h2>
+        <h2 className="text-lg font-bold">{folder.title}</h2>
         <p className="text-gray-600">
-            Edizione <span className="font-mono">{file.editionId}</span> ({file.olympiadId}) · {documentState(file)}
-            {file.groupId && ' · titolo, regole e date valgono per tutte le alternative'}
+            Edizione <span className="font-mono">{folder.editionId}</span> ({folder.olympiadId}) · {folderState(folder)} · creato da {folder.createdBy} il {formatDate(folder.createdOn)}
         </p>
-        <ErrorElement error={error} />
+        <ErrorElement error={error || deletion.error} />
         <div className="grid grid-cols-[auto_1fr] gap-2 items-center max-w-2xl">
-            <label>Titolo</label>
+            <label>Nome</label>
             <input className="border p-1" value={title} onChange={e => setTitle(e.target.value)} />
-            <label>Chi scarica</label>
+            <label>Chi apre</label>
             <label><input type="checkbox" checked={ri} onChange={e => setRi(e.target.checked)} /> RI di un’iscrizione valida all’edizione (altrimenti solo amministratori)</label>
             <label>Apertura</label>
             <div><input type="datetime-local" className="border p-1" value={opensAt} onChange={e => setOpensAt(e.target.value)} /> <span className="text-gray-600">senza data non è disponibile</span></div>
             <label>Chiusura</label>
             <div><input type="datetime-local" className="border p-1" value={closesAt} onChange={e => setClosesAt(e.target.value)} /> <span className="text-gray-600">senza data non chiude</span></div>
         </div>
-        <Button onClick={async () => {
-            await updateFile({ variables: {
-                _id: file._id, title, rules: ri ? [{ kind: 'ri' }] : [],
-                opensAt: fromLocalInput(opensAt), closesAt: fromLocalInput(closesAt),
-            } })
-        }}>Salva</Button>
+        <div className="flex gap-2">
+            <Button onClick={async () => {
+                await updateFolder({ variables: {
+                    _id: folder._id, title, rules: ri ? [{ kind: 'ri' }] : [],
+                    opensAt: fromLocalInput(opensAt), closesAt: fromLocalInput(closesAt),
+                } })
+            }}>Salva</Button>
+            <Button variant="danger" disabled={folder.nSchools > 0} title={folder.nSchools > 0 ? 'Alcune scuole hanno già aperto il fascicolo' : undefined} onClick={async () => {
+                if (!confirm(`Cancellare il fascicolo «${folder.title}» e i suoi file?`)) return
+                const result = await deleteFolder({ variables: { _id: folder._id } })
+                if (result.data?.deleteDocumentFolder) router.push('/documents')
+            }}>Cancella fascicolo</Button>
+        </div>
     </section>
 }
 
-function GroupFiles({ files, refetch }: { files: DocumentFile[], refetch: () => unknown }) {
-    const router = useRouter()
-    const [deleteFile, deletion] = useDeleteDocumentFileMutation({ refetchQueries: [DOCUMENT_FILES], onError: () => {} })
-    const [ungroupFile, ungrouping] = useUngroupDocumentFileMutation({ refetchQueries: [DOCUMENT_FILES], onError: () => {} })
-    const grouped = !!files[0].groupId
-    // After removing the file shown in the URL, show what is left of the group.
-    const afterRemoval = async (removed: DocumentFile) => {
-        const other = files.find(f => String(f._id) !== String(removed._id))
-        if (other) router.replace(`/documents?file=${String(other._id)}`)
-        else router.push('/documents')
-        await refetch()
+function Upload({ folderId, variants, onUploaded }: { folderId: unknown, variants: string[], onUploaded: () => unknown }) {
+    const [files, setFiles] = useState<File[]>([])
+    const [variant, setVariant] = useState('')
+    const [uploading, setUploading] = useState(false)
+    const [uploadError, setUploadError] = useState<string | null>(null)
+    const [inputKey, setInputKey] = useState(0)
+    async function upload() {
+        setUploading(true)
+        setUploadError(null)
+        try {
+            const formData = new FormData()
+            formData.append('folderId', String(folderId))
+            formData.append('variant', variant)
+            for (const file of files) formData.append('file', file)
+            const response = await fetch('/api/documents', { method: 'POST', body: formData })
+            if (!response.ok) {
+                const body = await response.json().catch(() => ({}))
+                setUploadError(body.error || `Caricamento non riuscito (${response.status})`)
+            } else {
+                setFiles([])
+                setInputKey(k => k + 1)
+            }
+        } catch {
+            setUploadError('Caricamento non riuscito')
+        } finally {
+            setUploading(false)
+        }
+        // A failed refetch shows up in the folder query, not here.
+        try { await onUploaded() } catch { /* shown by the folder query */ }
     }
     return <section className="space-y-2">
-        <h3 className="font-bold">{grouped ? `Alternative (${files.length})` : 'File'}</h3>
-        {grouped && <p className="text-gray-600">Al primo download una scuola riceve l’alternativa assegnata a meno scuole, a parità a caso, e da allora sempre quella.</p>}
-        <ErrorElement error={deletion.error || ungrouping.error} />
+        <h3 className="font-bold">Carica file</h3>
+        <ErrorElement error={uploadError} />
+        <div className="flex flex-wrap gap-2 items-center">
+            <input key={inputKey} type="file" accept="application/pdf" multiple disabled={uploading}
+                onChange={e => setFiles(Array.from(e.target.files || []))} />
+            <label>variante <input className="border p-1 w-24" list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></label>
+            <datalist id="document-variants">{variants.map(v => <option key={v} value={v} />)}</datalist>
+            {/* Not async: Button would keep itself disabled if the promise were rejected. */}
+            <Button disabled={uploading || !files.length} onClick={() => { void upload() }}>Carica</Button>
+            {uploading ? <Loading /> : !files.length && <span className="text-gray-600">scegli uno o più PDF</span>}
+        </div>
+        <p className="text-gray-600">I file caricati insieme ricevono la variante indicata; senza variante vanno a tutte le scuole. Si può cambiare dopo.</p>
+    </section>
+}
+
+function Variants({ folder }: { folder: Folder }) {
+    if (!folder.variants.length) return <p className="text-gray-600">Nessuna variante: tutte le scuole ricevono tutti i file.</p>
+    const counts = new Set(folder.variants.map(v => v.nFiles))
+    return <section className="space-y-2">
+        <h3 className="font-bold">Varianti ({folder.variants.length})</h3>
+        <p className="text-gray-600">Alla prima apertura del fascicolo una scuola riceve la variante assegnata a meno scuole, a parità a caso, e da allora sempre quella.</p>
+        {counts.size > 1 && <p className="text-yellow-700">Attenzione: le varianti non hanno tutte lo stesso numero di file.</p>}
         <table className="table-auto">
             <thead><tr className="border-b">
-                <th className="text-left p-2 pr-6">Nome</th>
-                <th className="text-right p-2 pr-6">Dimensione</th>
-                <th className="text-left p-2 pr-6">Caricato</th>
-                {grouped && <th className="text-right p-2 pr-6">Scuole</th>}
-                <th className="text-right p-2 pr-6">Download</th>
-                <th></th>
+                <th className="text-left p-2 pr-6">Variante</th>
+                <th className="text-right p-2 pr-6">File</th>
+                <th className="text-right p-2">Scuole</th>
             </tr></thead>
-            <tbody>{files.map(file => <tr key={String(file._id)}>
-                <td className="p-2 pr-6"><a className={linkClass} href={`/documents/files/${String(file._id)}`}>{file.filename}</a></td>
-                <td className="p-2 pr-6 text-right">{formatSize(file.size)}</td>
-                <td className="p-2 pr-6 text-gray-600">{formatDate(file.uploadedOn)}, {file.uploadedBy}</td>
-                {grouped && <td className="p-2 pr-6 text-right">{file.nAssignments}</td>}
-                <td className="p-2 pr-6 text-right">{file.nDownloads}</td>
-                <td className="p-2 space-x-2">{file.nAssignments === 0 && <>
-                    {grouped && <Button variant="alert" onClick={async () => {
-                        await ungroupFile({ variables: { _id: file._id } })
-                        await refetch()
-                    }}>Togli dalle alternative</Button>}
-                    <Button variant="danger" onClick={async () => {
-                        if (!confirm(`Cancellare il file «${file.filename}»?`)) return
-                        const result = await deleteFile({ variables: { _id: file._id } })
-                        if (result.data?.deleteDocumentFile) await afterRemoval(file)
-                    }}>Cancella</Button>
-                </>}</td>
+            <tbody>{folder.variants.map(v => <tr key={v.name}>
+                <td className="p-2 pr-6 font-mono">{v.name}</td>
+                <td className="p-2 pr-6 text-right">{v.nFiles}</td>
+                <td className="p-2 text-right">{v.nSchools}</td>
             </tr>)}</tbody>
         </table>
     </section>
 }
 
-function Assignments({ groupId }: { groupId: string }) {
-    const { data, error } = useDocumentAssignmentsQuery({ variables: { groupId: new ObjectId(groupId) }, fetchPolicy: 'cache-and-network' })
+function Files({ folder, refetch }: { folder: Folder, refetch: () => unknown }) {
+    const [selected, setSelected] = useState<string[]>([])
+    const [bulkVariant, setBulkVariant] = useState('')
+    const [setVariant, settingVariant] = useSetDocumentFilesVariantMutation({ onError: () => {} })
+    const files = folder.files
+    return <section className="space-y-2">
+        <h3 className="font-bold">File ({files.length})</h3>
+        <ErrorElement error={settingVariant.error} />
+        {files.length > 0 && <>
+            <table className="table-auto">
+                <thead><tr className="border-b">
+                    <th className="p-2"><input type="checkbox" checked={selected.length === files.length}
+                        onChange={e => setSelected(e.target.checked ? files.map(f => String(f._id)) : [])} /></th>
+                    <th className="text-left p-2 pr-4">Variante</th>
+                    <th className="text-left p-2 pr-4">Nome scaricato</th>
+                    <th className="text-left p-2 pr-4">Nome caricato</th>
+                    <th className="text-right p-2 pr-4">Dimensione</th>
+                    <th className="text-right p-2 pr-4">Download</th>
+                    <th></th>
+                </tr></thead>
+                <tbody>{files.map(file => <FileRow key={`${file._id}|${file.downloadName}|${file.variant}`} file={file} refetch={refetch}
+                    selected={selected.includes(String(file._id))}
+                    onSelect={checked => setSelected(checked ? [...selected, String(file._id)] : selected.filter(id => id !== String(file._id)))} />)}</tbody>
+            </table>
+            <div className="flex flex-wrap gap-2 items-center">
+                <span>Ai file selezionati:</span>
+                <label>variante <input className="border p-1 w-24" list="document-variants" value={bulkVariant} onChange={e => setBulkVariant(e.target.value)} /></label>
+                <Button disabled={!selected.length} onClick={async () => {
+                    const result = await setVariant({ variables: { fileIds: selected.map(id => new ObjectId(id)), variant: bulkVariant } })
+                    if (result.data?.setDocumentFilesVariant) setSelected([])
+                    await refetch()
+                }}>Imposta</Button>
+                <span className="text-gray-600">vuota: per tutte le scuole</span>
+            </div>
+        </>}
+    </section>
+}
+
+// Keyed by name and variant: a saved change remounts the row with fresh values.
+function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, selected: boolean, onSelect: (checked: boolean) => void, refetch: () => unknown }) {
+    const [downloadName, setDownloadName] = useState(file.downloadName)
+    const [variant, setVariant] = useState(file.variant)
+    const [updateFile, updating] = useUpdateDocumentFileMutation({ onError: () => {} })
+    const [deleteFile, deletion] = useDeleteDocumentFileMutation({ onError: () => {} })
+    const changed = downloadName !== file.downloadName || variant !== file.variant
+    return <>
+        <tr className="align-top">
+            <td className="p-2"><input type="checkbox" checked={selected} onChange={e => onSelect(e.target.checked)} /></td>
+            <td className="p-2 pr-4"><input className="border p-1 w-20 font-mono" list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></td>
+            <td className="p-2 pr-4"><input className="border p-1 w-72" value={downloadName} onChange={e => setDownloadName(e.target.value)} /></td>
+            <td className="p-2 pr-4"><a className={linkClass} href={`/documents/files/${String(file._id)}`} title={`caricato il ${formatDate(file.uploadedOn)} da ${file.uploadedBy}`}>{file.filename}</a></td>
+            <td className="p-2 pr-4 text-right">{formatSize(file.size)}</td>
+            <td className="p-2 pr-4 text-right">{file.nDownloads}</td>
+            <td className="p-2 space-x-2 whitespace-nowrap">
+                {changed && <Button onClick={async () => {
+                    const result = await updateFile({ variables: { _id: file._id, downloadName, variant } })
+                    if (result.data) await refetch()
+                }}>Salva</Button>}
+                <Button variant="danger" onClick={async () => {
+                    if (!confirm(`Cancellare il file «${file.filename}»?`)) return
+                    const result = await deleteFile({ variables: { _id: file._id } })
+                    if (result.data?.deleteDocumentFile) await refetch()
+                }}>Cancella</Button>
+            </td>
+        </tr>
+        {(updating.error || deletion.error) && <tr><td></td><td colSpan={6}><ErrorElement error={updating.error || deletion.error} /></td></tr>}
+    </>
+}
+
+function Assignments({ folderId }: { folderId: string }) {
+    const { data, error } = useDocumentAssignmentsQuery({ variables: { folderId: new ObjectId(folderId) }, fetchPolicy: 'cache-and-network' })
     return <section className="space-y-2">
         <h3 className="font-bold">Assegnazioni{data && ` (${pluralize(data.documentAssignments.length, '1 scuola', '% scuole')})`}</h3>
         <ErrorElement error={error} />
-        {data && !data.documentAssignments.length && <p>Nessuna scuola ha ancora scaricato.</p>}
+        {data && !data.documentAssignments.length && <p>Nessuna scuola ha ancora aperto il fascicolo.</p>}
         {data && data.documentAssignments.length > 0 && <table className="table-auto">
             <thead><tr className="border-b">
                 <th className="text-left p-2 pr-6">Scuola</th>
-                <th className="text-left p-2 pr-6">File</th>
-                <th className="text-left p-2 pr-6">Primo download</th>
+                <th className="text-left p-2 pr-6">Variante</th>
+                <th className="text-left p-2 pr-6">Prima apertura</th>
                 <th className="text-left p-2">Da</th>
             </tr></thead>
             <tbody>{data.documentAssignments.map(a => <tr key={a.schoolCode}>
                 <td className="p-2 pr-6 font-mono">{a.schoolCode}</td>
-                <td className="p-2 pr-6">{a.filename}</td>
+                <td className="p-2 pr-6 font-mono">{a.variant}</td>
                 <td className="p-2 pr-6">{formatDate(a.assignedOn)}</td>
                 <td className="p-2 text-gray-600">{a.assignedToEmail ?? '—'}</td>
             </tr>)}</tbody>
@@ -362,8 +456,8 @@ function Assignments({ groupId }: { groupId: string }) {
     </section>
 }
 
-function Downloads({ fileIds }: { fileIds: string[] }) {
-    const { data, error } = useDocumentDownloadsQuery({ variables: { fileIds: fileIds.map(id => new ObjectId(id)) }, fetchPolicy: 'cache-and-network' })
+function Downloads({ folderId }: { folderId: string }) {
+    const { data, error } = useDocumentDownloadsQuery({ variables: { folderId: new ObjectId(folderId) }, fetchPolicy: 'cache-and-network' })
     return <section className="space-y-2">
         <h3 className="font-bold">Download{data && ` (${data.documentDownloads.length})`}</h3>
         <ErrorElement error={error} />
@@ -371,6 +465,7 @@ function Downloads({ fileIds }: { fileIds: string[] }) {
             <thead><tr className="border-b">
                 <th className="text-left p-2 pr-6">Quando</th>
                 <th className="text-left p-2 pr-6">Scuola</th>
+                <th className="text-left p-2 pr-6">Variante</th>
                 <th className="text-left p-2 pr-6">File</th>
                 <th className="text-left p-2 pr-6">Utente</th>
                 <th className="text-left p-2">Versione</th>
@@ -378,7 +473,8 @@ function Downloads({ fileIds }: { fileIds: string[] }) {
             <tbody>{data.documentDownloads.map(d => <tr key={String(d._id)}>
                 <td className="p-2 pr-6">{formatDate(d.at)}</td>
                 <td className="p-2 pr-6 font-mono">{d.schoolCode ?? <span className="text-gray-600 font-sans">amministratore</span>}</td>
-                <td className="p-2 pr-6">{d.filename}</td>
+                <td className="p-2 pr-6 font-mono">{d.variant || '—'}</td>
+                <td className="p-2 pr-6">{d.filename || <span className="text-gray-600">(cancellato)</span>}</td>
                 <td className="p-2 pr-6 text-gray-600">{d.userName ? `${d.userName} ` : ''}{d.userEmail ?? '—'}</td>
                 <td className="p-2 font-mono text-gray-600" title={d.sha256}>{d.sha256.slice(0, 8)}</td>
             </tr>)}</tbody>

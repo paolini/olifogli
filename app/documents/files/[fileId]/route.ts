@@ -6,7 +6,7 @@ import { get_context } from '@/app/graphql/types'
 import { get_authenticated_user } from '@/app/graphql/resolvers/utils'
 import { getDocumentFilesCollection } from '@/app/lib/mongodb'
 import { documentFilePath, recordDocumentDownload } from '@/app/lib/documentsServer'
-import { downloadFilename } from '@/app/lib/documents'
+import { contentDisposition } from '@/app/lib/documents'
 import { appLog } from '@/app/lib/appLog'
 import { logDiagnostic } from '@/app/lib/logging'
 
@@ -32,11 +32,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ file
         return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
     await recordDocumentDownload(file, user._id)
-    appLog('documents.file_downloaded', { fileId: file._id.toString() }, { userId: user._id })
+    appLog('documents.file_downloaded', { folderId: file.folderId.toString(), fileId: file._id.toString() }, { userId: user._id })
     return new NextResponse(new Uint8Array(content), {
         headers: {
             'Content-Type': 'application/pdf',
-            'Content-Disposition': `attachment; filename="${downloadFilename(file.filename)}"`,
+            'Content-Disposition': contentDisposition(file.downloadName),
             'Cache-Control': 'no-store',
         },
     })

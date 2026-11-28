@@ -17,7 +17,7 @@ function load(relative) {
 const documents = load('app/lib/documents.ts');
 const plain = value => JSON.parse(JSON.stringify(value));
 
-test('a file without opening date is never open; without closing date it never closes', () => {
+test('a folder without opening date is never open; without closing date it never closes', () => {
   const now = new Date('2027-01-10T10:00:00Z');
   assert.equal(documents.isDocumentOpen({}, now), false);
   assert.equal(documents.isDocumentOpen({ opensAt: null, closesAt: new Date('2028-01-01') }, now), false);
@@ -35,7 +35,7 @@ test('rules accept only known kinds, without duplicates', () => {
   assert.throws(() => documents.parseDocumentRules([{ kind: 'toString' }]), /regola non valida/);
 });
 
-test('RI download only for valid subscriptions to the file edition', () => {
+test('RI open only folders of the editions they have valid subscriptions to', () => {
   const schools = [
     { editionId: 'olimat27', code: ' pips01 ', valid: true },
     { editionId: 'olimat27', code: 'PIPS02', valid: false },
@@ -54,7 +54,7 @@ test('the least assigned alternative is chosen, ties at random', () => {
   assert.equal(documents.chooseAlternative(['a', 'b', 'c'], counts, () => 0.99), 'c');
   assert.equal(documents.chooseAlternative(['a', 'b', 'd'], counts, () => 0.5), 'd');
   assert.equal(documents.chooseAlternative(['a'], counts, () => 0.999999), 'a');
-  assert.throws(() => documents.chooseAlternative([], counts), /nessun file/);
+  assert.throws(() => documents.chooseAlternative([], counts), /nessuna alternativa/);
 });
 
 test('repeated choices keep the alternatives balanced', () => {
@@ -70,18 +70,23 @@ test('repeated choices keep the alternatives balanced', () => {
   assert.ok(Math.max(...values) - Math.min(...values) <= 1);
 });
 
-test('downloaded file names carry the school code and no unsafe characters', () => {
-  assert.equal(documents.downloadFilename('Testo gruppo 3.pdf', 'PIPS01'), 'PIPS01-Testo gruppo 3.pdf');
-  assert.equal(documents.downloadFilename('a"b/c.pdf'), 'a_b_c.pdf');
+test('variants are the distinct non-empty variants of the files, in natural order', () => {
+  const files = [{ variant: '10' }, { variant: '' }, { variant: '02' }, { variant: '10' }, { variant: '1' }];
+  assert.deepEqual(plain(documents.folderVariants(files)), ['1', '02', '10']);
+  assert.deepEqual(plain(documents.folderVariants([{ variant: '' }])), []);
+  assert.equal(documents.normalizeVariant('  03 '), '03');
+  assert.equal(documents.normalizeVariant(null), '');
 });
 
-test('an uploaded file is titled by its name, a group by the common beginning of the titles', () => {
-  assert.equal(documents.titleFromFilename('Testo gruppo 3.PDF'), 'Testo gruppo 3');
-  assert.equal(documents.titleFromFilename('.pdf'), '.pdf');
-  assert.equal(documents.commonTitle(['Testo gruppo 1', 'Testo gruppo 2']), 'Testo gruppo');
-  assert.equal(documents.commonTitle(['Testo gruppo 10', 'Testo gruppo 11']), 'Testo gruppo');
-  assert.equal(documents.commonTitle(['Archimede-T-01', 'Archimede-T-02']), 'Archimede-T');
-  assert.equal(documents.commonTitle(['Biennio', 'Triennio']), 'Biennio');
-  assert.equal(documents.commonTitle(['Solo']), 'Solo');
-  assert.equal(documents.commonTitle([]), '');
+test('a school receives the files of its variant and those without variant', () => {
+  const files = [{ id: 'a', variant: '01' }, { id: 'b', variant: '02' }, { id: 'c', variant: '' }];
+  assert.deepEqual(plain(documents.filesForVariant(files, '01').map(f => f.id)), ['a', 'c']);
+  assert.deepEqual(plain(documents.filesForVariant(files, null).map(f => f.id)), ['c']);
+});
+
+test('the download keeps the exact name, with an ASCII fallback', () => {
+  assert.equal(documents.contentDisposition('01_archimede_biennio.pdf'),
+    `attachment; filename="01_archimede_biennio.pdf"; filename*=UTF-8''01_archimede_biennio.pdf`);
+  assert.equal(documents.contentDisposition('Gara è "finita".pdf'),
+    `attachment; filename="Gara e _finita_.pdf"; filename*=UTF-8''Gara%20%C3%A8%20%22finita%22.pdf`);
 });

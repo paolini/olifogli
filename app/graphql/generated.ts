@@ -94,11 +94,10 @@ export type DistributionReport = {
 export type DocumentAssignment = {
   __typename?: 'DocumentAssignment';
   assignedOn: Scalars['Timestamp']['output'];
-  /** Email di chi ha fatto il primo download, se l'utente esiste ancora */
+  /** Email di chi ha aperto il fascicolo, se l'utente esiste ancora */
   assignedToEmail?: Maybe<Scalars['String']['output']>;
-  fileId: Scalars['ObjectId']['output'];
-  filename: Scalars['String']['output'];
   schoolCode: Scalars['String']['output'];
+  variant: Scalars['String']['output'];
 };
 
 export type DocumentDownload = {
@@ -106,40 +105,56 @@ export type DocumentDownload = {
   _id: Scalars['ObjectId']['output'];
   at: Scalars['Timestamp']['output'];
   fileId: Scalars['ObjectId']['output'];
+  /** Nome attuale del file, vuoto se è stato cancellato */
   filename: Scalars['String']['output'];
   /** Assente per i download degli amministratori */
   schoolCode?: Maybe<Scalars['String']['output']>;
   sha256: Scalars['String']['output'];
   userEmail?: Maybe<Scalars['String']['output']>;
   userName?: Maybe<Scalars['String']['output']>;
+  variant: Scalars['String']['output'];
 };
 
-/** Documento di gara (docs/documenti.md); solo amministratori. Titolo, edizione, regole e date sono uguali in tutto il gruppo di alternative. */
+/** File di un fascicolo; solo amministratori. */
 export type DocumentFile = {
   __typename?: 'DocumentFile';
   _id: Scalars['ObjectId']['output'];
-  /** Senza data di chiusura non chiude */
-  closesAt?: Maybe<Scalars['Timestamp']['output']>;
-  editionId: Scalars['String']['output'];
+  /** Nome del file scaricato */
+  downloadName: Scalars['String']['output'];
+  /** Nome con cui è stato caricato */
   filename: Scalars['String']['output'];
-  /** Gruppo di alternative; null per un file singolo */
-  groupId?: Maybe<Scalars['ObjectId']['output']>;
-  /** Scuole a cui è stato assegnato (solo nei gruppi) */
-  nAssignments: Scalars['Int']['output'];
   nDownloads: Scalars['Int']['output'];
-  olympiadId: Scalars['String']['output'];
-  open: Scalars['Boolean']['output'];
-  /** Senza data di apertura il file non è disponibile */
-  opensAt?: Maybe<Scalars['Timestamp']['output']>;
-  rules: Array<DocumentRule>;
   sha256: Scalars['String']['output'];
   size: Scalars['Int']['output'];
-  title: Scalars['String']['output'];
   uploadedBy: Scalars['String']['output'];
   uploadedOn: Scalars['Timestamp']['output'];
+  /** Vuoto: per tutte le scuole */
+  variant: Scalars['String']['output'];
 };
 
-/** Regola di accesso a un documento; per ora solo kind "ri". */
+/** Fascicolo di documenti di gara (docs/documenti.md); solo amministratori. */
+export type DocumentFolder = {
+  __typename?: 'DocumentFolder';
+  _id: Scalars['ObjectId']['output'];
+  /** Senza data di chiusura non chiude */
+  closesAt?: Maybe<Scalars['Timestamp']['output']>;
+  createdBy: Scalars['String']['output'];
+  createdOn: Scalars['Timestamp']['output'];
+  editionId: Scalars['String']['output'];
+  files: Array<DocumentFile>;
+  nDownloads: Scalars['Int']['output'];
+  nSchools: Scalars['Int']['output'];
+  olympiadId: Scalars['String']['output'];
+  open: Scalars['Boolean']['output'];
+  /** Senza data di apertura il fascicolo non è disponibile */
+  opensAt?: Maybe<Scalars['Timestamp']['output']>;
+  rules: Array<DocumentRule>;
+  title: Scalars['String']['output'];
+  updatedOn: Scalars['Timestamp']['output'];
+  variants: Array<DocumentVariant>;
+};
+
+/** Regola di accesso a un fascicolo; per ora solo kind "ri". */
 export type DocumentRule = {
   __typename?: 'DocumentRule';
   kind: Scalars['String']['output'];
@@ -147,6 +162,14 @@ export type DocumentRule = {
 
 export type DocumentRuleInput = {
   kind: Scalars['String']['input'];
+};
+
+export type DocumentVariant = {
+  __typename?: 'DocumentVariant';
+  nFiles: Scalars['Int']['output'];
+  /** Scuole a cui è assegnata */
+  nSchools: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
 };
 
 export type ExerciseDistributionAnswers = {
@@ -175,6 +198,8 @@ export type ExerciseReport = {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  /** Solo amministratori: crea un fascicolo, senza regole e senza date. */
+  addDocumentFolder: DocumentFolder;
   addRow?: Maybe<Row>;
   addRows?: Maybe<Scalars['Int']['output']>;
   addSheet?: Maybe<Scalars['ObjectId']['output']>;
@@ -189,8 +214,10 @@ export type Mutation = {
   cryptSheets?: Maybe<Scalars['Boolean']['output']>;
   decryptSheets?: Maybe<Scalars['Boolean']['output']>;
   deleteAllRows?: Maybe<Scalars['Int']['output']>;
-  /** Solo amministratori: solo se il file non è assegnato a nessuna scuola. */
+  /** Solo amministratori. */
   deleteDocumentFile: Scalars['Boolean']['output'];
+  /** Solo amministratori: solo se nessuna scuola ha ancora aperto il fascicolo. */
+  deleteDocumentFolder: Scalars['Boolean']['output'];
   deleteRow?: Maybe<Scalars['ObjectId']['output']>;
   deleteRows?: Maybe<Scalars['Int']['output']>;
   deleteScan?: Maybe<Scalars['Boolean']['output']>;
@@ -203,13 +230,13 @@ export type Mutation = {
   deleteWorkerFileGroup: WorkerFileDeletion;
   /** Solo amministratori: cancella i file indicati. */
   deleteWorkerFiles: WorkerFileDeletion;
-  /** Solo amministratori: rende alternative i file indicati (stessa edizione); i nuovi entrano in un gruppo esistente e ne prendono titolo, regole e date. */
-  groupDocumentFiles: Array<DocumentFile>;
   lockSheet?: Maybe<Scalars['Boolean']['output']>;
   moveCursor?: Maybe<Scalars['Boolean']['output']>;
   olimanagerBulkUpdateResults: Scalars['Boolean']['output'];
   olimanagerCreateParticipant: Array<OlimanagerCreateResult>;
   olimanagerUpdateExtraFields: Array<OlimanagerUpdateExtraFieldsResult>;
+  /** RI: apre il fascicolo per una sua scuola; alla prima apertura assegna la variante. */
+  openDocumentFolder: OpenedDocumentFolder;
   openSheet?: Maybe<Scalars['Boolean']['output']>;
   patchRow?: Maybe<Row>;
   prepareOlimanagerVenueSheets: OlimanagerVenueSheetsPreview;
@@ -222,17 +249,26 @@ export type Mutation = {
   requestOlimanagerResults: OlimanagerJob;
   requestScanSheetGeneration?: Maybe<Scalars['Boolean']['output']>;
   resumeOlimanagerCheck: OlimanagerJob;
-  /** Solo amministratori: toglie il file dal suo gruppo, se non è assegnato a nessuna scuola. */
-  ungroupDocumentFile: DocumentFile;
+  /** Solo amministratori: imposta la variante dei file indicati (vuota: per tutte le scuole). */
+  setDocumentFilesVariant: Scalars['Boolean']['output'];
   unlockSheet?: Maybe<Scalars['Boolean']['output']>;
-  /** Solo amministratori: cambia titolo, regole e date (null: nessuna data) del file e di tutto il suo gruppo. */
-  updateDocumentFile: Array<DocumentFile>;
+  /** Solo amministratori: cambia nome scaricato e variante di un file. */
+  updateDocumentFile: DocumentFile;
+  /** Solo amministratori: sostituisce titolo, regole e date (null: nessuna data). */
+  updateDocumentFolder: DocumentFolder;
   updateSetting: Setting;
   updateSheet?: Maybe<Scalars['Boolean']['output']>;
   updateSheets?: Maybe<Scalars['Boolean']['output']>;
   updateUserRole?: Maybe<User>;
   updateWorkbook?: Maybe<Scalars['Boolean']['output']>;
   validateRows?: Maybe<Scalars['Int']['output']>;
+};
+
+
+export type MutationAddDocumentFolderArgs = {
+  editionId: Scalars['String']['input'];
+  olympiadId: Scalars['String']['input'];
+  title: Scalars['String']['input'];
 };
 
 
@@ -312,6 +348,11 @@ export type MutationDeleteDocumentFileArgs = {
 };
 
 
+export type MutationDeleteDocumentFolderArgs = {
+  _id: Scalars['ObjectId']['input'];
+};
+
+
 export type MutationDeleteRowArgs = {
   _id: Scalars['ObjectId']['input'];
 };
@@ -358,11 +399,6 @@ export type MutationDeleteWorkerFilesArgs = {
 };
 
 
-export type MutationGroupDocumentFilesArgs = {
-  fileIds: Array<Scalars['ObjectId']['input']>;
-};
-
-
 export type MutationLockSheetArgs = {
   _id: Scalars['ObjectId']['input'];
 };
@@ -391,6 +427,12 @@ export type MutationOlimanagerCreateParticipantArgs = {
 export type MutationOlimanagerUpdateExtraFieldsArgs = {
   rowIds?: InputMaybe<Array<Scalars['ObjectId']['input']>>;
   sheetIds?: InputMaybe<Array<Scalars['ObjectId']['input']>>;
+};
+
+
+export type MutationOpenDocumentFolderArgs = {
+  folderId: Scalars['ObjectId']['input'];
+  schoolCode: Scalars['String']['input'];
 };
 
 
@@ -457,8 +499,9 @@ export type MutationResumeOlimanagerCheckArgs = {
 };
 
 
-export type MutationUngroupDocumentFileArgs = {
-  _id: Scalars['ObjectId']['input'];
+export type MutationSetDocumentFilesVariantArgs = {
+  fileIds: Array<Scalars['ObjectId']['input']>;
+  variant: Scalars['String']['input'];
 };
 
 
@@ -468,6 +511,13 @@ export type MutationUnlockSheetArgs = {
 
 
 export type MutationUpdateDocumentFileArgs = {
+  _id: Scalars['ObjectId']['input'];
+  downloadName: Scalars['String']['input'];
+  variant: Scalars['String']['input'];
+};
+
+
+export type MutationUpdateDocumentFolderArgs = {
   _id: Scalars['ObjectId']['input'];
   closesAt?: InputMaybe<Scalars['Timestamp']['input']>;
   opensAt?: InputMaybe<Scalars['Timestamp']['input']>;
@@ -514,10 +564,15 @@ export type MutationValidateRowsArgs = {
   sheetId: Scalars['ObjectId']['input'];
 };
 
-/** Documento aperto (file singolo o gruppo di alternative) che l'utente può scaricare per una o più scuole. */
-export type MyDocument = {
-  __typename?: 'MyDocument';
-  /** groupId per un gruppo, id del file per un file singolo */
+export type MyDocumentFile = {
+  __typename?: 'MyDocumentFile';
+  _id: Scalars['ObjectId']['output'];
+  downloadName: Scalars['String']['output'];
+};
+
+/** Fascicolo aperto che l'utente può consultare come RI di una o più scuole. */
+export type MyDocumentFolder = {
+  __typename?: 'MyDocumentFolder';
   _id: Scalars['ObjectId']['output'];
   closesAt?: Maybe<Scalars['Timestamp']['output']>;
   editionId: Scalars['String']['output'];
@@ -530,9 +585,9 @@ export type MyDocumentSchool = {
   __typename?: 'MyDocumentSchool';
   city: Scalars['String']['output'];
   code: Scalars['String']['output'];
-  /** Nei gruppi: nome del file assegnato, se la scuola ha già scaricato */
-  filename?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
+  /** Variante assegnata, se la scuola ha già aperto il fascicolo */
+  variant?: Maybe<Scalars['String']['output']>;
 };
 
 export type OlifogliWorkerStatus = {
@@ -785,6 +840,19 @@ export type OmrWorkerStatus = {
   type: Scalars['String']['output'];
 };
 
+/** Il fascicolo aperto da un RI per una scuola: la variante assegnata e i file da scaricare. */
+export type OpenedDocumentFolder = {
+  __typename?: 'OpenedDocumentFolder';
+  _id: Scalars['ObjectId']['output'];
+  closesAt?: Maybe<Scalars['Timestamp']['output']>;
+  files: Array<MyDocumentFile>;
+  schoolCode: Scalars['String']['output'];
+  schoolName: Scalars['String']['output'];
+  title: Scalars['String']['output'];
+  /** null se il fascicolo non ha varianti */
+  variant?: Maybe<Scalars['String']['output']>;
+};
+
 export type Permission = {
   __typename?: 'Permission';
   email: Scalars['String']['output'];
@@ -802,19 +870,19 @@ export type Query = {
   appLogs: AppLogs;
   config?: Maybe<Config>;
   cursors: Array<UserCursor>;
-  /** Solo amministratori: scuola → file assegnato in un gruppo. */
+  /** Solo amministratori: scuola → variante. */
   documentAssignments: Array<DocumentAssignment>;
-  /** Solo amministratori: download dei file indicati, dal più recente. */
+  /** Solo amministratori: download dei file del fascicolo, dal più recente. */
   documentDownloads: Array<DocumentDownload>;
-  /** Solo amministratori: documenti di gara, dal più recente. */
-  documentFiles: Array<DocumentFile>;
-  /** Solo amministratori: il file e, se fa parte di un gruppo, le altre alternative. */
-  documentGroup: Array<DocumentFile>;
+  /** Solo amministratori. */
+  documentFolder?: Maybe<DocumentFolder>;
+  /** Solo amministratori: fascicoli di documenti di gara, dal più recente. */
+  documentFolders: Array<DocumentFolder>;
   getSetting?: Maybe<Setting>;
   hello?: Maybe<Scalars['String']['output']>;
   me?: Maybe<User>;
-  /** Documenti aperti che l'utente può scaricare come RI, letti da Olimanager. */
-  myDocuments: Array<MyDocument>;
+  /** Fascicoli aperti che l'utente può consultare come RI, letti da olimpiadi-scientifiche. */
+  myDocumentFolders: Array<MyDocumentFolder>;
   olifogliWorkerStatus: OlifogliWorkerStatus;
   /** Numero di lavori Olimanager in attesa, in preparazione o in corso. */
   olimanagerActiveJobs: Scalars['Int']['output'];
@@ -864,17 +932,17 @@ export type QueryCursorsArgs = {
 
 
 export type QueryDocumentAssignmentsArgs = {
-  groupId: Scalars['ObjectId']['input'];
+  folderId: Scalars['ObjectId']['input'];
 };
 
 
 export type QueryDocumentDownloadsArgs = {
-  fileIds: Array<Scalars['ObjectId']['input']>;
+  folderId: Scalars['ObjectId']['input'];
 };
 
 
-export type QueryDocumentGroupArgs = {
-  fileId: Scalars['ObjectId']['input'];
+export type QueryDocumentFolderArgs = {
+  _id: Scalars['ObjectId']['input'];
 };
 
 
@@ -1330,40 +1398,57 @@ export type AddRowsMutationVariables = Exact<{
 
 export type AddRowsMutation = { __typename?: 'Mutation', addRows?: number | null };
 
-export type MyDocumentsQueryVariables = Exact<{ [key: string]: never; }>;
+export type MyDocumentFoldersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MyDocumentsQuery = { __typename?: 'Query', myDocuments: Array<{ __typename?: 'MyDocument', _id: ObjectId, title: string, olympiadId: string, editionId: string, closesAt?: Date | null, schools: Array<{ __typename?: 'MyDocumentSchool', code: string, name: string, city: string, filename?: string | null }> }> };
+export type MyDocumentFoldersQuery = { __typename?: 'Query', myDocumentFolders: Array<{ __typename?: 'MyDocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, closesAt?: Date | null, schools: Array<{ __typename?: 'MyDocumentSchool', code: string, name: string, city: string, variant?: string | null }> }> };
 
-export type DocumentFileFieldsFragment = { __typename?: 'DocumentFile', _id: ObjectId, olympiadId: string, editionId: string, title: string, groupId?: ObjectId | null, opensAt?: Date | null, closesAt?: Date | null, open: boolean, filename: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nAssignments: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }> };
-
-export type DocumentFilesQueryVariables = Exact<{ [key: string]: never; }>;
-
-
-export type DocumentFilesQuery = { __typename?: 'Query', documentFiles: Array<{ __typename?: 'DocumentFile', _id: ObjectId, olympiadId: string, editionId: string, title: string, groupId?: ObjectId | null, opensAt?: Date | null, closesAt?: Date | null, open: boolean, filename: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nAssignments: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }> }> };
-
-export type DocumentGroupQueryVariables = Exact<{
-  fileId: Scalars['ObjectId']['input'];
+export type OpenDocumentFolderMutationVariables = Exact<{
+  folderId: Scalars['ObjectId']['input'];
+  schoolCode: Scalars['String']['input'];
 }>;
 
 
-export type DocumentGroupQuery = { __typename?: 'Query', documentGroup: Array<{ __typename?: 'DocumentFile', _id: ObjectId, olympiadId: string, editionId: string, title: string, groupId?: ObjectId | null, opensAt?: Date | null, closesAt?: Date | null, open: boolean, filename: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nAssignments: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }> }> };
+export type OpenDocumentFolderMutation = { __typename?: 'Mutation', openDocumentFolder: { __typename?: 'OpenedDocumentFolder', _id: ObjectId, title: string, closesAt?: Date | null, schoolCode: string, schoolName: string, variant?: string | null, files: Array<{ __typename?: 'MyDocumentFile', _id: ObjectId, downloadName: string }> } };
+
+export type DocumentFolderFieldsFragment = { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> };
+
+export type DocumentFoldersQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type DocumentFoldersQuery = { __typename?: 'Query', documentFolders: Array<{ __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> }> };
+
+export type DocumentFolderQueryVariables = Exact<{
+  _id: Scalars['ObjectId']['input'];
+}>;
+
+
+export type DocumentFolderQuery = { __typename?: 'Query', documentFolder?: { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> } | null };
 
 export type DocumentAssignmentsQueryVariables = Exact<{
-  groupId: Scalars['ObjectId']['input'];
+  folderId: Scalars['ObjectId']['input'];
 }>;
 
 
-export type DocumentAssignmentsQuery = { __typename?: 'Query', documentAssignments: Array<{ __typename?: 'DocumentAssignment', schoolCode: string, fileId: ObjectId, filename: string, assignedOn: Date, assignedToEmail?: string | null }> };
+export type DocumentAssignmentsQuery = { __typename?: 'Query', documentAssignments: Array<{ __typename?: 'DocumentAssignment', schoolCode: string, variant: string, assignedOn: Date, assignedToEmail?: string | null }> };
 
 export type DocumentDownloadsQueryVariables = Exact<{
-  fileIds: Array<Scalars['ObjectId']['input']> | Scalars['ObjectId']['input'];
+  folderId: Scalars['ObjectId']['input'];
 }>;
 
 
-export type DocumentDownloadsQuery = { __typename?: 'Query', documentDownloads: Array<{ __typename?: 'DocumentDownload', _id: ObjectId, fileId: ObjectId, filename: string, sha256: string, schoolCode?: string | null, userEmail?: string | null, userName?: string | null, at: Date }> };
+export type DocumentDownloadsQuery = { __typename?: 'Query', documentDownloads: Array<{ __typename?: 'DocumentDownload', _id: ObjectId, fileId: ObjectId, filename: string, variant: string, sha256: string, schoolCode?: string | null, userEmail?: string | null, userName?: string | null, at: Date }> };
 
-export type UpdateDocumentFileMutationVariables = Exact<{
+export type AddDocumentFolderMutationVariables = Exact<{
+  title: Scalars['String']['input'];
+  olympiadId: Scalars['String']['input'];
+  editionId: Scalars['String']['input'];
+}>;
+
+
+export type AddDocumentFolderMutation = { __typename?: 'Mutation', addDocumentFolder: { __typename?: 'DocumentFolder', _id: ObjectId } };
+
+export type UpdateDocumentFolderMutationVariables = Exact<{
   _id: Scalars['ObjectId']['input'];
   title: Scalars['String']['input'];
   rules: Array<DocumentRuleInput> | DocumentRuleInput;
@@ -1372,21 +1457,31 @@ export type UpdateDocumentFileMutationVariables = Exact<{
 }>;
 
 
-export type UpdateDocumentFileMutation = { __typename?: 'Mutation', updateDocumentFile: Array<{ __typename?: 'DocumentFile', _id: ObjectId, olympiadId: string, editionId: string, title: string, groupId?: ObjectId | null, opensAt?: Date | null, closesAt?: Date | null, open: boolean, filename: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nAssignments: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }> }> };
+export type UpdateDocumentFolderMutation = { __typename?: 'Mutation', updateDocumentFolder: { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> } };
 
-export type GroupDocumentFilesMutationVariables = Exact<{
-  fileIds: Array<Scalars['ObjectId']['input']> | Scalars['ObjectId']['input'];
-}>;
-
-
-export type GroupDocumentFilesMutation = { __typename?: 'Mutation', groupDocumentFiles: Array<{ __typename?: 'DocumentFile', _id: ObjectId, olympiadId: string, editionId: string, title: string, groupId?: ObjectId | null, opensAt?: Date | null, closesAt?: Date | null, open: boolean, filename: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nAssignments: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }> }> };
-
-export type UngroupDocumentFileMutationVariables = Exact<{
+export type DeleteDocumentFolderMutationVariables = Exact<{
   _id: Scalars['ObjectId']['input'];
 }>;
 
 
-export type UngroupDocumentFileMutation = { __typename?: 'Mutation', ungroupDocumentFile: { __typename?: 'DocumentFile', _id: ObjectId, olympiadId: string, editionId: string, title: string, groupId?: ObjectId | null, opensAt?: Date | null, closesAt?: Date | null, open: boolean, filename: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nAssignments: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }> } };
+export type DeleteDocumentFolderMutation = { __typename?: 'Mutation', deleteDocumentFolder: boolean };
+
+export type UpdateDocumentFileMutationVariables = Exact<{
+  _id: Scalars['ObjectId']['input'];
+  downloadName: Scalars['String']['input'];
+  variant: Scalars['String']['input'];
+}>;
+
+
+export type UpdateDocumentFileMutation = { __typename?: 'Mutation', updateDocumentFile: { __typename?: 'DocumentFile', _id: ObjectId, downloadName: string, variant: string } };
+
+export type SetDocumentFilesVariantMutationVariables = Exact<{
+  fileIds: Array<Scalars['ObjectId']['input']> | Scalars['ObjectId']['input'];
+  variant: Scalars['String']['input'];
+}>;
+
+
+export type SetDocumentFilesVariantMutation = { __typename?: 'Mutation', setDocumentFilesVariant: boolean };
 
 export type DeleteDocumentFileMutationVariables = Exact<{
   _id: Scalars['ObjectId']['input'];
@@ -2006,25 +2101,38 @@ export type GetProfileQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type GetProfileQuery = { __typename?: 'Query', me?: { __typename?: 'User', _id: ObjectId, isAdmin?: boolean | null, isSupervisor?: boolean | null, email: string, name?: string | null } | null };
 
-export const DocumentFileFieldsFragmentDoc = gql`
-    fragment DocumentFileFields on DocumentFile {
+export const DocumentFolderFieldsFragmentDoc = gql`
+    fragment DocumentFolderFields on DocumentFolder {
   _id
+  title
   olympiadId
   editionId
-  title
-  groupId
   rules {
     kind
   }
   opensAt
   closesAt
   open
-  filename
-  size
-  sha256
-  uploadedBy
-  uploadedOn
-  nAssignments
+  createdBy
+  createdOn
+  updatedOn
+  files {
+    _id
+    filename
+    downloadName
+    variant
+    size
+    sha256
+    uploadedBy
+    uploadedOn
+    nDownloads
+  }
+  variants {
+    name
+    nFiles
+    nSchools
+  }
+  nSchools
   nDownloads
 }
     `;
@@ -2125,9 +2233,9 @@ export function useAddRowsMutation(baseOptions?: Apollo.MutationHookOptions<AddR
 export type AddRowsMutationHookResult = ReturnType<typeof useAddRowsMutation>;
 export type AddRowsMutationResult = Apollo.MutationResult<AddRowsMutation>;
 export type AddRowsMutationOptions = Apollo.BaseMutationOptions<AddRowsMutation, AddRowsMutationVariables>;
-export const MyDocumentsDocument = gql`
-    query MyDocuments {
-  myDocuments {
+export const MyDocumentFoldersDocument = gql`
+    query MyDocumentFolders {
+  myDocumentFolders {
     _id
     title
     olympiadId
@@ -2137,128 +2245,170 @@ export const MyDocumentsDocument = gql`
       code
       name
       city
-      filename
+      variant
     }
   }
 }
     `;
 
 /**
- * __useMyDocumentsQuery__
+ * __useMyDocumentFoldersQuery__
  *
- * To run a query within a React component, call `useMyDocumentsQuery` and pass it any options that fit your needs.
- * When your component renders, `useMyDocumentsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useMyDocumentFoldersQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMyDocumentFoldersQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useMyDocumentsQuery({
+ * const { data, loading, error } = useMyDocumentFoldersQuery({
  *   variables: {
  *   },
  * });
  */
-export function useMyDocumentsQuery(baseOptions?: Apollo.QueryHookOptions<MyDocumentsQuery, MyDocumentsQueryVariables>) {
+export function useMyDocumentFoldersQuery(baseOptions?: Apollo.QueryHookOptions<MyDocumentFoldersQuery, MyDocumentFoldersQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return Apollo.useQuery<MyDocumentsQuery, MyDocumentsQueryVariables>(MyDocumentsDocument, options);
+        return Apollo.useQuery<MyDocumentFoldersQuery, MyDocumentFoldersQueryVariables>(MyDocumentFoldersDocument, options);
       }
-export function useMyDocumentsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<MyDocumentsQuery, MyDocumentsQueryVariables>) {
+export function useMyDocumentFoldersLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<MyDocumentFoldersQuery, MyDocumentFoldersQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return Apollo.useLazyQuery<MyDocumentsQuery, MyDocumentsQueryVariables>(MyDocumentsDocument, options);
+          return Apollo.useLazyQuery<MyDocumentFoldersQuery, MyDocumentFoldersQueryVariables>(MyDocumentFoldersDocument, options);
         }
-export function useMyDocumentsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<MyDocumentsQuery, MyDocumentsQueryVariables>) {
+export function useMyDocumentFoldersSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<MyDocumentFoldersQuery, MyDocumentFoldersQueryVariables>) {
           const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
-          return Apollo.useSuspenseQuery<MyDocumentsQuery, MyDocumentsQueryVariables>(MyDocumentsDocument, options);
+          return Apollo.useSuspenseQuery<MyDocumentFoldersQuery, MyDocumentFoldersQueryVariables>(MyDocumentFoldersDocument, options);
         }
-export type MyDocumentsQueryHookResult = ReturnType<typeof useMyDocumentsQuery>;
-export type MyDocumentsLazyQueryHookResult = ReturnType<typeof useMyDocumentsLazyQuery>;
-export type MyDocumentsSuspenseQueryHookResult = ReturnType<typeof useMyDocumentsSuspenseQuery>;
-export type MyDocumentsQueryResult = Apollo.QueryResult<MyDocumentsQuery, MyDocumentsQueryVariables>;
-export const DocumentFilesDocument = gql`
-    query DocumentFiles {
-  documentFiles {
-    ...DocumentFileFields
-  }
-}
-    ${DocumentFileFieldsFragmentDoc}`;
-
-/**
- * __useDocumentFilesQuery__
- *
- * To run a query within a React component, call `useDocumentFilesQuery` and pass it any options that fit your needs.
- * When your component renders, `useDocumentFilesQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useDocumentFilesQuery({
- *   variables: {
- *   },
- * });
- */
-export function useDocumentFilesQuery(baseOptions?: Apollo.QueryHookOptions<DocumentFilesQuery, DocumentFilesQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return Apollo.useQuery<DocumentFilesQuery, DocumentFilesQueryVariables>(DocumentFilesDocument, options);
-      }
-export function useDocumentFilesLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<DocumentFilesQuery, DocumentFilesQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return Apollo.useLazyQuery<DocumentFilesQuery, DocumentFilesQueryVariables>(DocumentFilesDocument, options);
-        }
-export function useDocumentFilesSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<DocumentFilesQuery, DocumentFilesQueryVariables>) {
-          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
-          return Apollo.useSuspenseQuery<DocumentFilesQuery, DocumentFilesQueryVariables>(DocumentFilesDocument, options);
-        }
-export type DocumentFilesQueryHookResult = ReturnType<typeof useDocumentFilesQuery>;
-export type DocumentFilesLazyQueryHookResult = ReturnType<typeof useDocumentFilesLazyQuery>;
-export type DocumentFilesSuspenseQueryHookResult = ReturnType<typeof useDocumentFilesSuspenseQuery>;
-export type DocumentFilesQueryResult = Apollo.QueryResult<DocumentFilesQuery, DocumentFilesQueryVariables>;
-export const DocumentGroupDocument = gql`
-    query DocumentGroup($fileId: ObjectId!) {
-  documentGroup(fileId: $fileId) {
-    ...DocumentFileFields
-  }
-}
-    ${DocumentFileFieldsFragmentDoc}`;
-
-/**
- * __useDocumentGroupQuery__
- *
- * To run a query within a React component, call `useDocumentGroupQuery` and pass it any options that fit your needs.
- * When your component renders, `useDocumentGroupQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useDocumentGroupQuery({
- *   variables: {
- *      fileId: // value for 'fileId'
- *   },
- * });
- */
-export function useDocumentGroupQuery(baseOptions: Apollo.QueryHookOptions<DocumentGroupQuery, DocumentGroupQueryVariables> & ({ variables: DocumentGroupQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
-        const options = {...defaultOptions, ...baseOptions}
-        return Apollo.useQuery<DocumentGroupQuery, DocumentGroupQueryVariables>(DocumentGroupDocument, options);
-      }
-export function useDocumentGroupLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<DocumentGroupQuery, DocumentGroupQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return Apollo.useLazyQuery<DocumentGroupQuery, DocumentGroupQueryVariables>(DocumentGroupDocument, options);
-        }
-export function useDocumentGroupSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<DocumentGroupQuery, DocumentGroupQueryVariables>) {
-          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
-          return Apollo.useSuspenseQuery<DocumentGroupQuery, DocumentGroupQueryVariables>(DocumentGroupDocument, options);
-        }
-export type DocumentGroupQueryHookResult = ReturnType<typeof useDocumentGroupQuery>;
-export type DocumentGroupLazyQueryHookResult = ReturnType<typeof useDocumentGroupLazyQuery>;
-export type DocumentGroupSuspenseQueryHookResult = ReturnType<typeof useDocumentGroupSuspenseQuery>;
-export type DocumentGroupQueryResult = Apollo.QueryResult<DocumentGroupQuery, DocumentGroupQueryVariables>;
-export const DocumentAssignmentsDocument = gql`
-    query DocumentAssignments($groupId: ObjectId!) {
-  documentAssignments(groupId: $groupId) {
+export type MyDocumentFoldersQueryHookResult = ReturnType<typeof useMyDocumentFoldersQuery>;
+export type MyDocumentFoldersLazyQueryHookResult = ReturnType<typeof useMyDocumentFoldersLazyQuery>;
+export type MyDocumentFoldersSuspenseQueryHookResult = ReturnType<typeof useMyDocumentFoldersSuspenseQuery>;
+export type MyDocumentFoldersQueryResult = Apollo.QueryResult<MyDocumentFoldersQuery, MyDocumentFoldersQueryVariables>;
+export const OpenDocumentFolderDocument = gql`
+    mutation OpenDocumentFolder($folderId: ObjectId!, $schoolCode: String!) {
+  openDocumentFolder(folderId: $folderId, schoolCode: $schoolCode) {
+    _id
+    title
+    closesAt
     schoolCode
-    fileId
-    filename
+    schoolName
+    variant
+    files {
+      _id
+      downloadName
+    }
+  }
+}
+    `;
+export type OpenDocumentFolderMutationFn = Apollo.MutationFunction<OpenDocumentFolderMutation, OpenDocumentFolderMutationVariables>;
+
+/**
+ * __useOpenDocumentFolderMutation__
+ *
+ * To run a mutation, you first call `useOpenDocumentFolderMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useOpenDocumentFolderMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [openDocumentFolderMutation, { data, loading, error }] = useOpenDocumentFolderMutation({
+ *   variables: {
+ *      folderId: // value for 'folderId'
+ *      schoolCode: // value for 'schoolCode'
+ *   },
+ * });
+ */
+export function useOpenDocumentFolderMutation(baseOptions?: Apollo.MutationHookOptions<OpenDocumentFolderMutation, OpenDocumentFolderMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<OpenDocumentFolderMutation, OpenDocumentFolderMutationVariables>(OpenDocumentFolderDocument, options);
+      }
+export type OpenDocumentFolderMutationHookResult = ReturnType<typeof useOpenDocumentFolderMutation>;
+export type OpenDocumentFolderMutationResult = Apollo.MutationResult<OpenDocumentFolderMutation>;
+export type OpenDocumentFolderMutationOptions = Apollo.BaseMutationOptions<OpenDocumentFolderMutation, OpenDocumentFolderMutationVariables>;
+export const DocumentFoldersDocument = gql`
+    query DocumentFolders {
+  documentFolders {
+    ...DocumentFolderFields
+  }
+}
+    ${DocumentFolderFieldsFragmentDoc}`;
+
+/**
+ * __useDocumentFoldersQuery__
+ *
+ * To run a query within a React component, call `useDocumentFoldersQuery` and pass it any options that fit your needs.
+ * When your component renders, `useDocumentFoldersQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useDocumentFoldersQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useDocumentFoldersQuery(baseOptions?: Apollo.QueryHookOptions<DocumentFoldersQuery, DocumentFoldersQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<DocumentFoldersQuery, DocumentFoldersQueryVariables>(DocumentFoldersDocument, options);
+      }
+export function useDocumentFoldersLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<DocumentFoldersQuery, DocumentFoldersQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<DocumentFoldersQuery, DocumentFoldersQueryVariables>(DocumentFoldersDocument, options);
+        }
+export function useDocumentFoldersSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<DocumentFoldersQuery, DocumentFoldersQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<DocumentFoldersQuery, DocumentFoldersQueryVariables>(DocumentFoldersDocument, options);
+        }
+export type DocumentFoldersQueryHookResult = ReturnType<typeof useDocumentFoldersQuery>;
+export type DocumentFoldersLazyQueryHookResult = ReturnType<typeof useDocumentFoldersLazyQuery>;
+export type DocumentFoldersSuspenseQueryHookResult = ReturnType<typeof useDocumentFoldersSuspenseQuery>;
+export type DocumentFoldersQueryResult = Apollo.QueryResult<DocumentFoldersQuery, DocumentFoldersQueryVariables>;
+export const DocumentFolderDocument = gql`
+    query DocumentFolder($_id: ObjectId!) {
+  documentFolder(_id: $_id) {
+    ...DocumentFolderFields
+  }
+}
+    ${DocumentFolderFieldsFragmentDoc}`;
+
+/**
+ * __useDocumentFolderQuery__
+ *
+ * To run a query within a React component, call `useDocumentFolderQuery` and pass it any options that fit your needs.
+ * When your component renders, `useDocumentFolderQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useDocumentFolderQuery({
+ *   variables: {
+ *      _id: // value for '_id'
+ *   },
+ * });
+ */
+export function useDocumentFolderQuery(baseOptions: Apollo.QueryHookOptions<DocumentFolderQuery, DocumentFolderQueryVariables> & ({ variables: DocumentFolderQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<DocumentFolderQuery, DocumentFolderQueryVariables>(DocumentFolderDocument, options);
+      }
+export function useDocumentFolderLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<DocumentFolderQuery, DocumentFolderQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<DocumentFolderQuery, DocumentFolderQueryVariables>(DocumentFolderDocument, options);
+        }
+export function useDocumentFolderSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<DocumentFolderQuery, DocumentFolderQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<DocumentFolderQuery, DocumentFolderQueryVariables>(DocumentFolderDocument, options);
+        }
+export type DocumentFolderQueryHookResult = ReturnType<typeof useDocumentFolderQuery>;
+export type DocumentFolderLazyQueryHookResult = ReturnType<typeof useDocumentFolderLazyQuery>;
+export type DocumentFolderSuspenseQueryHookResult = ReturnType<typeof useDocumentFolderSuspenseQuery>;
+export type DocumentFolderQueryResult = Apollo.QueryResult<DocumentFolderQuery, DocumentFolderQueryVariables>;
+export const DocumentAssignmentsDocument = gql`
+    query DocumentAssignments($folderId: ObjectId!) {
+  documentAssignments(folderId: $folderId) {
+    schoolCode
+    variant
     assignedOn
     assignedToEmail
   }
@@ -2277,7 +2427,7 @@ export const DocumentAssignmentsDocument = gql`
  * @example
  * const { data, loading, error } = useDocumentAssignmentsQuery({
  *   variables: {
- *      groupId: // value for 'groupId'
+ *      folderId: // value for 'folderId'
  *   },
  * });
  */
@@ -2298,11 +2448,12 @@ export type DocumentAssignmentsLazyQueryHookResult = ReturnType<typeof useDocume
 export type DocumentAssignmentsSuspenseQueryHookResult = ReturnType<typeof useDocumentAssignmentsSuspenseQuery>;
 export type DocumentAssignmentsQueryResult = Apollo.QueryResult<DocumentAssignmentsQuery, DocumentAssignmentsQueryVariables>;
 export const DocumentDownloadsDocument = gql`
-    query DocumentDownloads($fileIds: [ObjectId!]!) {
-  documentDownloads(fileIds: $fileIds) {
+    query DocumentDownloads($folderId: ObjectId!) {
+  documentDownloads(folderId: $folderId) {
     _id
     fileId
     filename
+    variant
     sha256
     schoolCode
     userEmail
@@ -2324,7 +2475,7 @@ export const DocumentDownloadsDocument = gql`
  * @example
  * const { data, loading, error } = useDocumentDownloadsQuery({
  *   variables: {
- *      fileIds: // value for 'fileIds'
+ *      folderId: // value for 'folderId'
  *   },
  * });
  */
@@ -2344,19 +2495,124 @@ export type DocumentDownloadsQueryHookResult = ReturnType<typeof useDocumentDown
 export type DocumentDownloadsLazyQueryHookResult = ReturnType<typeof useDocumentDownloadsLazyQuery>;
 export type DocumentDownloadsSuspenseQueryHookResult = ReturnType<typeof useDocumentDownloadsSuspenseQuery>;
 export type DocumentDownloadsQueryResult = Apollo.QueryResult<DocumentDownloadsQuery, DocumentDownloadsQueryVariables>;
-export const UpdateDocumentFileDocument = gql`
-    mutation UpdateDocumentFile($_id: ObjectId!, $title: String!, $rules: [DocumentRuleInput!]!, $opensAt: Timestamp, $closesAt: Timestamp) {
-  updateDocumentFile(
+export const AddDocumentFolderDocument = gql`
+    mutation AddDocumentFolder($title: String!, $olympiadId: String!, $editionId: String!) {
+  addDocumentFolder(title: $title, olympiadId: $olympiadId, editionId: $editionId) {
+    _id
+  }
+}
+    `;
+export type AddDocumentFolderMutationFn = Apollo.MutationFunction<AddDocumentFolderMutation, AddDocumentFolderMutationVariables>;
+
+/**
+ * __useAddDocumentFolderMutation__
+ *
+ * To run a mutation, you first call `useAddDocumentFolderMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useAddDocumentFolderMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [addDocumentFolderMutation, { data, loading, error }] = useAddDocumentFolderMutation({
+ *   variables: {
+ *      title: // value for 'title'
+ *      olympiadId: // value for 'olympiadId'
+ *      editionId: // value for 'editionId'
+ *   },
+ * });
+ */
+export function useAddDocumentFolderMutation(baseOptions?: Apollo.MutationHookOptions<AddDocumentFolderMutation, AddDocumentFolderMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<AddDocumentFolderMutation, AddDocumentFolderMutationVariables>(AddDocumentFolderDocument, options);
+      }
+export type AddDocumentFolderMutationHookResult = ReturnType<typeof useAddDocumentFolderMutation>;
+export type AddDocumentFolderMutationResult = Apollo.MutationResult<AddDocumentFolderMutation>;
+export type AddDocumentFolderMutationOptions = Apollo.BaseMutationOptions<AddDocumentFolderMutation, AddDocumentFolderMutationVariables>;
+export const UpdateDocumentFolderDocument = gql`
+    mutation UpdateDocumentFolder($_id: ObjectId!, $title: String!, $rules: [DocumentRuleInput!]!, $opensAt: Timestamp, $closesAt: Timestamp) {
+  updateDocumentFolder(
     _id: $_id
     title: $title
     rules: $rules
     opensAt: $opensAt
     closesAt: $closesAt
   ) {
-    ...DocumentFileFields
+    ...DocumentFolderFields
   }
 }
-    ${DocumentFileFieldsFragmentDoc}`;
+    ${DocumentFolderFieldsFragmentDoc}`;
+export type UpdateDocumentFolderMutationFn = Apollo.MutationFunction<UpdateDocumentFolderMutation, UpdateDocumentFolderMutationVariables>;
+
+/**
+ * __useUpdateDocumentFolderMutation__
+ *
+ * To run a mutation, you first call `useUpdateDocumentFolderMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateDocumentFolderMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateDocumentFolderMutation, { data, loading, error }] = useUpdateDocumentFolderMutation({
+ *   variables: {
+ *      _id: // value for '_id'
+ *      title: // value for 'title'
+ *      rules: // value for 'rules'
+ *      opensAt: // value for 'opensAt'
+ *      closesAt: // value for 'closesAt'
+ *   },
+ * });
+ */
+export function useUpdateDocumentFolderMutation(baseOptions?: Apollo.MutationHookOptions<UpdateDocumentFolderMutation, UpdateDocumentFolderMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<UpdateDocumentFolderMutation, UpdateDocumentFolderMutationVariables>(UpdateDocumentFolderDocument, options);
+      }
+export type UpdateDocumentFolderMutationHookResult = ReturnType<typeof useUpdateDocumentFolderMutation>;
+export type UpdateDocumentFolderMutationResult = Apollo.MutationResult<UpdateDocumentFolderMutation>;
+export type UpdateDocumentFolderMutationOptions = Apollo.BaseMutationOptions<UpdateDocumentFolderMutation, UpdateDocumentFolderMutationVariables>;
+export const DeleteDocumentFolderDocument = gql`
+    mutation DeleteDocumentFolder($_id: ObjectId!) {
+  deleteDocumentFolder(_id: $_id)
+}
+    `;
+export type DeleteDocumentFolderMutationFn = Apollo.MutationFunction<DeleteDocumentFolderMutation, DeleteDocumentFolderMutationVariables>;
+
+/**
+ * __useDeleteDocumentFolderMutation__
+ *
+ * To run a mutation, you first call `useDeleteDocumentFolderMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteDocumentFolderMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteDocumentFolderMutation, { data, loading, error }] = useDeleteDocumentFolderMutation({
+ *   variables: {
+ *      _id: // value for '_id'
+ *   },
+ * });
+ */
+export function useDeleteDocumentFolderMutation(baseOptions?: Apollo.MutationHookOptions<DeleteDocumentFolderMutation, DeleteDocumentFolderMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<DeleteDocumentFolderMutation, DeleteDocumentFolderMutationVariables>(DeleteDocumentFolderDocument, options);
+      }
+export type DeleteDocumentFolderMutationHookResult = ReturnType<typeof useDeleteDocumentFolderMutation>;
+export type DeleteDocumentFolderMutationResult = Apollo.MutationResult<DeleteDocumentFolderMutation>;
+export type DeleteDocumentFolderMutationOptions = Apollo.BaseMutationOptions<DeleteDocumentFolderMutation, DeleteDocumentFolderMutationVariables>;
+export const UpdateDocumentFileDocument = gql`
+    mutation UpdateDocumentFile($_id: ObjectId!, $downloadName: String!, $variant: String!) {
+  updateDocumentFile(_id: $_id, downloadName: $downloadName, variant: $variant) {
+    _id
+    downloadName
+    variant
+  }
+}
+    `;
 export type UpdateDocumentFileMutationFn = Apollo.MutationFunction<UpdateDocumentFileMutation, UpdateDocumentFileMutationVariables>;
 
 /**
@@ -2373,10 +2629,8 @@ export type UpdateDocumentFileMutationFn = Apollo.MutationFunction<UpdateDocumen
  * const [updateDocumentFileMutation, { data, loading, error }] = useUpdateDocumentFileMutation({
  *   variables: {
  *      _id: // value for '_id'
- *      title: // value for 'title'
- *      rules: // value for 'rules'
- *      opensAt: // value for 'opensAt'
- *      closesAt: // value for 'closesAt'
+ *      downloadName: // value for 'downloadName'
+ *      variant: // value for 'variant'
  *   },
  * });
  */
@@ -2387,72 +2641,38 @@ export function useUpdateDocumentFileMutation(baseOptions?: Apollo.MutationHookO
 export type UpdateDocumentFileMutationHookResult = ReturnType<typeof useUpdateDocumentFileMutation>;
 export type UpdateDocumentFileMutationResult = Apollo.MutationResult<UpdateDocumentFileMutation>;
 export type UpdateDocumentFileMutationOptions = Apollo.BaseMutationOptions<UpdateDocumentFileMutation, UpdateDocumentFileMutationVariables>;
-export const GroupDocumentFilesDocument = gql`
-    mutation GroupDocumentFiles($fileIds: [ObjectId!]!) {
-  groupDocumentFiles(fileIds: $fileIds) {
-    ...DocumentFileFields
-  }
+export const SetDocumentFilesVariantDocument = gql`
+    mutation SetDocumentFilesVariant($fileIds: [ObjectId!]!, $variant: String!) {
+  setDocumentFilesVariant(fileIds: $fileIds, variant: $variant)
 }
-    ${DocumentFileFieldsFragmentDoc}`;
-export type GroupDocumentFilesMutationFn = Apollo.MutationFunction<GroupDocumentFilesMutation, GroupDocumentFilesMutationVariables>;
+    `;
+export type SetDocumentFilesVariantMutationFn = Apollo.MutationFunction<SetDocumentFilesVariantMutation, SetDocumentFilesVariantMutationVariables>;
 
 /**
- * __useGroupDocumentFilesMutation__
+ * __useSetDocumentFilesVariantMutation__
  *
- * To run a mutation, you first call `useGroupDocumentFilesMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useGroupDocumentFilesMutation` returns a tuple that includes:
+ * To run a mutation, you first call `useSetDocumentFilesVariantMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetDocumentFilesVariantMutation` returns a tuple that includes:
  * - A mutate function that you can call at any time to execute the mutation
  * - An object with fields that represent the current status of the mutation's execution
  *
  * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
  *
  * @example
- * const [groupDocumentFilesMutation, { data, loading, error }] = useGroupDocumentFilesMutation({
+ * const [setDocumentFilesVariantMutation, { data, loading, error }] = useSetDocumentFilesVariantMutation({
  *   variables: {
  *      fileIds: // value for 'fileIds'
+ *      variant: // value for 'variant'
  *   },
  * });
  */
-export function useGroupDocumentFilesMutation(baseOptions?: Apollo.MutationHookOptions<GroupDocumentFilesMutation, GroupDocumentFilesMutationVariables>) {
+export function useSetDocumentFilesVariantMutation(baseOptions?: Apollo.MutationHookOptions<SetDocumentFilesVariantMutation, SetDocumentFilesVariantMutationVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return Apollo.useMutation<GroupDocumentFilesMutation, GroupDocumentFilesMutationVariables>(GroupDocumentFilesDocument, options);
+        return Apollo.useMutation<SetDocumentFilesVariantMutation, SetDocumentFilesVariantMutationVariables>(SetDocumentFilesVariantDocument, options);
       }
-export type GroupDocumentFilesMutationHookResult = ReturnType<typeof useGroupDocumentFilesMutation>;
-export type GroupDocumentFilesMutationResult = Apollo.MutationResult<GroupDocumentFilesMutation>;
-export type GroupDocumentFilesMutationOptions = Apollo.BaseMutationOptions<GroupDocumentFilesMutation, GroupDocumentFilesMutationVariables>;
-export const UngroupDocumentFileDocument = gql`
-    mutation UngroupDocumentFile($_id: ObjectId!) {
-  ungroupDocumentFile(_id: $_id) {
-    ...DocumentFileFields
-  }
-}
-    ${DocumentFileFieldsFragmentDoc}`;
-export type UngroupDocumentFileMutationFn = Apollo.MutationFunction<UngroupDocumentFileMutation, UngroupDocumentFileMutationVariables>;
-
-/**
- * __useUngroupDocumentFileMutation__
- *
- * To run a mutation, you first call `useUngroupDocumentFileMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useUngroupDocumentFileMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [ungroupDocumentFileMutation, { data, loading, error }] = useUngroupDocumentFileMutation({
- *   variables: {
- *      _id: // value for '_id'
- *   },
- * });
- */
-export function useUngroupDocumentFileMutation(baseOptions?: Apollo.MutationHookOptions<UngroupDocumentFileMutation, UngroupDocumentFileMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return Apollo.useMutation<UngroupDocumentFileMutation, UngroupDocumentFileMutationVariables>(UngroupDocumentFileDocument, options);
-      }
-export type UngroupDocumentFileMutationHookResult = ReturnType<typeof useUngroupDocumentFileMutation>;
-export type UngroupDocumentFileMutationResult = Apollo.MutationResult<UngroupDocumentFileMutation>;
-export type UngroupDocumentFileMutationOptions = Apollo.BaseMutationOptions<UngroupDocumentFileMutation, UngroupDocumentFileMutationVariables>;
+export type SetDocumentFilesVariantMutationHookResult = ReturnType<typeof useSetDocumentFilesVariantMutation>;
+export type SetDocumentFilesVariantMutationResult = Apollo.MutationResult<SetDocumentFilesVariantMutation>;
+export type SetDocumentFilesVariantMutationOptions = Apollo.BaseMutationOptions<SetDocumentFilesVariantMutation, SetDocumentFilesVariantMutationVariables>;
 export const DeleteDocumentFileDocument = gql`
     mutation DeleteDocumentFile($_id: ObjectId!) {
   deleteDocumentFile(_id: $_id)
@@ -5850,11 +6070,13 @@ export type ResolversTypes = {
   Config: ResolverTypeWrapper<Config>;
   Data: ResolverTypeWrapper<Scalars['Data']['output']>;
   DistributionReport: ResolverTypeWrapper<DistributionReport>;
-  DocumentAssignment: ResolverTypeWrapper<Omit<DocumentAssignment, 'fileId'> & { fileId: ResolversTypes['ObjectId'] }>;
+  DocumentAssignment: ResolverTypeWrapper<DocumentAssignment>;
   DocumentDownload: ResolverTypeWrapper<Omit<DocumentDownload, '_id' | 'fileId'> & { _id: ResolversTypes['ObjectId'], fileId: ResolversTypes['ObjectId'] }>;
-  DocumentFile: ResolverTypeWrapper<Omit<DocumentFile, '_id' | 'groupId'> & { _id: ResolversTypes['ObjectId'], groupId?: Maybe<ResolversTypes['ObjectId']> }>;
+  DocumentFile: ResolverTypeWrapper<Omit<DocumentFile, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
+  DocumentFolder: ResolverTypeWrapper<Omit<DocumentFolder, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
   DocumentRule: ResolverTypeWrapper<DocumentRule>;
   DocumentRuleInput: DocumentRuleInput;
+  DocumentVariant: ResolverTypeWrapper<DocumentVariant>;
   ExerciseDistributionAnswers: ResolverTypeWrapper<ExerciseDistributionAnswers>;
   ExerciseDistributionItem: ResolverTypeWrapper<ExerciseDistributionItem>;
   ExerciseReport: ResolverTypeWrapper<ExerciseReport>;
@@ -5863,7 +6085,8 @@ export type ResolversTypes = {
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
   JSON: ResolverTypeWrapper<Scalars['JSON']['output']>;
   Mutation: ResolverTypeWrapper<{}>;
-  MyDocument: ResolverTypeWrapper<Omit<MyDocument, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
+  MyDocumentFile: ResolverTypeWrapper<Omit<MyDocumentFile, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
+  MyDocumentFolder: ResolverTypeWrapper<Omit<MyDocumentFolder, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
   MyDocumentSchool: ResolverTypeWrapper<MyDocumentSchool>;
   ObjectId: ResolverTypeWrapper<ObjectId>;
   OlifogliWorkerStatus: ResolverTypeWrapper<OlifogliWorkerStatus>;
@@ -5890,6 +6113,7 @@ export type ResolversTypes = {
   OlimanagerVenueSheetsPreview: ResolverTypeWrapper<OlimanagerVenueSheetsPreview>;
   OmrWorkerInstance: ResolverTypeWrapper<Omit<OmrWorkerInstance, 'jobId'> & { jobId?: Maybe<ResolversTypes['ObjectId']> }>;
   OmrWorkerStatus: ResolverTypeWrapper<OmrWorkerStatus>;
+  OpenedDocumentFolder: ResolverTypeWrapper<Omit<OpenedDocumentFolder, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
   Permission: ResolverTypeWrapper<Permission>;
   PermissionInput: PermissionInput;
   Query: ResolverTypeWrapper<{}>;
@@ -5935,11 +6159,13 @@ export type ResolversParentTypes = {
   Config: Config;
   Data: Scalars['Data']['output'];
   DistributionReport: DistributionReport;
-  DocumentAssignment: Omit<DocumentAssignment, 'fileId'> & { fileId: ResolversParentTypes['ObjectId'] };
+  DocumentAssignment: DocumentAssignment;
   DocumentDownload: Omit<DocumentDownload, '_id' | 'fileId'> & { _id: ResolversParentTypes['ObjectId'], fileId: ResolversParentTypes['ObjectId'] };
-  DocumentFile: Omit<DocumentFile, '_id' | 'groupId'> & { _id: ResolversParentTypes['ObjectId'], groupId?: Maybe<ResolversParentTypes['ObjectId']> };
+  DocumentFile: Omit<DocumentFile, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
+  DocumentFolder: Omit<DocumentFolder, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
   DocumentRule: DocumentRule;
   DocumentRuleInput: DocumentRuleInput;
+  DocumentVariant: DocumentVariant;
   ExerciseDistributionAnswers: ExerciseDistributionAnswers;
   ExerciseDistributionItem: ExerciseDistributionItem;
   ExerciseReport: ExerciseReport;
@@ -5948,7 +6174,8 @@ export type ResolversParentTypes = {
   Int: Scalars['Int']['output'];
   JSON: Scalars['JSON']['output'];
   Mutation: {};
-  MyDocument: Omit<MyDocument, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
+  MyDocumentFile: Omit<MyDocumentFile, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
+  MyDocumentFolder: Omit<MyDocumentFolder, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
   MyDocumentSchool: MyDocumentSchool;
   ObjectId: ObjectId;
   OlifogliWorkerStatus: OlifogliWorkerStatus;
@@ -5975,6 +6202,7 @@ export type ResolversParentTypes = {
   OlimanagerVenueSheetsPreview: OlimanagerVenueSheetsPreview;
   OmrWorkerInstance: Omit<OmrWorkerInstance, 'jobId'> & { jobId?: Maybe<ResolversParentTypes['ObjectId']> };
   OmrWorkerStatus: OmrWorkerStatus;
+  OpenedDocumentFolder: Omit<OpenedDocumentFolder, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
   Permission: Permission;
   PermissionInput: PermissionInput;
   Query: {};
@@ -6073,9 +6301,8 @@ export type DistributionReportResolvers<ContextType = any, ParentType extends Re
 export type DocumentAssignmentResolvers<ContextType = any, ParentType extends ResolversParentTypes['DocumentAssignment'] = ResolversParentTypes['DocumentAssignment']> = {
   assignedOn?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
   assignedToEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  fileId?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
-  filename?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   schoolCode?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  variant?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -6088,31 +6315,51 @@ export type DocumentDownloadResolvers<ContextType = any, ParentType extends Reso
   sha256?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   userEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   userName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  variant?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
 export type DocumentFileResolvers<ContextType = any, ParentType extends ResolversParentTypes['DocumentFile'] = ResolversParentTypes['DocumentFile']> = {
   _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
-  closesAt?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
-  editionId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  downloadName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   filename?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  groupId?: Resolver<Maybe<ResolversTypes['ObjectId']>, ParentType, ContextType>;
-  nAssignments?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   nDownloads?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sha256?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  size?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  uploadedBy?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  uploadedOn?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
+  variant?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type DocumentFolderResolvers<ContextType = any, ParentType extends ResolversParentTypes['DocumentFolder'] = ResolversParentTypes['DocumentFolder']> = {
+  _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
+  closesAt?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
+  createdBy?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  createdOn?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
+  editionId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  files?: Resolver<Array<ResolversTypes['DocumentFile']>, ParentType, ContextType>;
+  nDownloads?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  nSchools?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   olympiadId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   open?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   opensAt?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
   rules?: Resolver<Array<ResolversTypes['DocumentRule']>, ParentType, ContextType>;
-  sha256?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  size?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  uploadedBy?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  uploadedOn?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
+  updatedOn?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
+  variants?: Resolver<Array<ResolversTypes['DocumentVariant']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
 export type DocumentRuleResolvers<ContextType = any, ParentType extends ResolversParentTypes['DocumentRule'] = ResolversParentTypes['DocumentRule']> = {
   kind?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type DocumentVariantResolvers<ContextType = any, ParentType extends ResolversParentTypes['DocumentVariant'] = ResolversParentTypes['DocumentVariant']> = {
+  nFiles?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  nSchools?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -6145,6 +6392,7 @@ export interface JsonScalarConfig extends GraphQLScalarTypeConfig<ResolversTypes
 }
 
 export type MutationResolvers<ContextType = any, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = {
+  addDocumentFolder?: Resolver<ResolversTypes['DocumentFolder'], ParentType, ContextType, RequireFields<MutationAddDocumentFolderArgs, 'editionId' | 'olympiadId' | 'title'>>;
   addRow?: Resolver<Maybe<ResolversTypes['Row']>, ParentType, ContextType, RequireFields<MutationAddRowArgs, 'data' | 'sheetId'>>;
   addRows?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType, RequireFields<MutationAddRowsArgs, 'columns' | 'rows' | 'sheetId'>>;
   addSheet?: Resolver<Maybe<ResolversTypes['ObjectId']>, ParentType, ContextType, RequireFields<MutationAddSheetArgs, 'name' | 'schema' | 'workbookId'>>;
@@ -6158,6 +6406,7 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   decryptSheets?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationDecryptSheetsArgs, 'password' | 'sheetIds'>>;
   deleteAllRows?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType, RequireFields<MutationDeleteAllRowsArgs, 'sheetId'>>;
   deleteDocumentFile?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteDocumentFileArgs, '_id'>>;
+  deleteDocumentFolder?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteDocumentFolderArgs, '_id'>>;
   deleteRow?: Resolver<Maybe<ResolversTypes['ObjectId']>, ParentType, ContextType, RequireFields<MutationDeleteRowArgs, '_id'>>;
   deleteRows?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType, RequireFields<MutationDeleteRowsArgs, 'ids'>>;
   deleteScan?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationDeleteScanArgs, 'jobId'>>;
@@ -6167,12 +6416,12 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   deleteWorkbook?: Resolver<Maybe<ResolversTypes['ObjectId']>, ParentType, ContextType, RequireFields<MutationDeleteWorkbookArgs, '_id'>>;
   deleteWorkerFileGroup?: Resolver<ResolversTypes['WorkerFileDeletion'], ParentType, ContextType, RequireFields<MutationDeleteWorkerFileGroupArgs, 'kind'>>;
   deleteWorkerFiles?: Resolver<ResolversTypes['WorkerFileDeletion'], ParentType, ContextType, RequireFields<MutationDeleteWorkerFilesArgs, 'files'>>;
-  groupDocumentFiles?: Resolver<Array<ResolversTypes['DocumentFile']>, ParentType, ContextType, RequireFields<MutationGroupDocumentFilesArgs, 'fileIds'>>;
   lockSheet?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationLockSheetArgs, '_id'>>;
   moveCursor?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationMoveCursorArgs, 'sheetId' | 'tabId'>>;
   olimanagerBulkUpdateResults?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, Partial<MutationOlimanagerBulkUpdateResultsArgs>>;
   olimanagerCreateParticipant?: Resolver<Array<ResolversTypes['OlimanagerCreateResult']>, ParentType, ContextType, Partial<MutationOlimanagerCreateParticipantArgs>>;
   olimanagerUpdateExtraFields?: Resolver<Array<ResolversTypes['OlimanagerUpdateExtraFieldsResult']>, ParentType, ContextType, Partial<MutationOlimanagerUpdateExtraFieldsArgs>>;
+  openDocumentFolder?: Resolver<ResolversTypes['OpenedDocumentFolder'], ParentType, ContextType, RequireFields<MutationOpenDocumentFolderArgs, 'folderId' | 'schoolCode'>>;
   openSheet?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationOpenSheetArgs, '_id'>>;
   patchRow?: Resolver<Maybe<ResolversTypes['Row']>, ParentType, ContextType, RequireFields<MutationPatchRowArgs, '_id' | 'data' | 'updatedOn'>>;
   prepareOlimanagerVenueSheets?: Resolver<ResolversTypes['OlimanagerVenueSheetsPreview'], ParentType, ContextType, RequireFields<MutationPrepareOlimanagerVenueSheetsArgs, 'contestId' | 'editionId' | 'olympiadId' | 'schema' | 'workbookId'>>;
@@ -6183,9 +6432,10 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   requestOlimanagerResults?: Resolver<ResolversTypes['OlimanagerJob'], ParentType, ContextType, Partial<MutationRequestOlimanagerResultsArgs>>;
   requestScanSheetGeneration?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationRequestScanSheetGenerationArgs, 'sheetId'>>;
   resumeOlimanagerCheck?: Resolver<ResolversTypes['OlimanagerJob'], ParentType, ContextType, RequireFields<MutationResumeOlimanagerCheckArgs, 'jobId'>>;
-  ungroupDocumentFile?: Resolver<ResolversTypes['DocumentFile'], ParentType, ContextType, RequireFields<MutationUngroupDocumentFileArgs, '_id'>>;
+  setDocumentFilesVariant?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationSetDocumentFilesVariantArgs, 'fileIds' | 'variant'>>;
   unlockSheet?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationUnlockSheetArgs, '_id'>>;
-  updateDocumentFile?: Resolver<Array<ResolversTypes['DocumentFile']>, ParentType, ContextType, RequireFields<MutationUpdateDocumentFileArgs, '_id' | 'rules' | 'title'>>;
+  updateDocumentFile?: Resolver<ResolversTypes['DocumentFile'], ParentType, ContextType, RequireFields<MutationUpdateDocumentFileArgs, '_id' | 'downloadName' | 'variant'>>;
+  updateDocumentFolder?: Resolver<ResolversTypes['DocumentFolder'], ParentType, ContextType, RequireFields<MutationUpdateDocumentFolderArgs, '_id' | 'rules' | 'title'>>;
   updateSetting?: Resolver<ResolversTypes['Setting'], ParentType, ContextType, RequireFields<MutationUpdateSettingArgs, 'key' | 'value'>>;
   updateSheet?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationUpdateSheetArgs, '_id'>>;
   updateSheets?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationUpdateSheetsArgs, 'sheets'>>;
@@ -6194,7 +6444,13 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   validateRows?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType, RequireFields<MutationValidateRowsArgs, 'sheetId'>>;
 };
 
-export type MyDocumentResolvers<ContextType = any, ParentType extends ResolversParentTypes['MyDocument'] = ResolversParentTypes['MyDocument']> = {
+export type MyDocumentFileResolvers<ContextType = any, ParentType extends ResolversParentTypes['MyDocumentFile'] = ResolversParentTypes['MyDocumentFile']> = {
+  _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
+  downloadName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type MyDocumentFolderResolvers<ContextType = any, ParentType extends ResolversParentTypes['MyDocumentFolder'] = ResolversParentTypes['MyDocumentFolder']> = {
   _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
   closesAt?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
   editionId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -6207,8 +6463,8 @@ export type MyDocumentResolvers<ContextType = any, ParentType extends ResolversP
 export type MyDocumentSchoolResolvers<ContextType = any, ParentType extends ResolversParentTypes['MyDocumentSchool'] = ResolversParentTypes['MyDocumentSchool']> = {
   city?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   code?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  filename?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  variant?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -6443,6 +6699,17 @@ export type OmrWorkerStatusResolvers<ContextType = any, ParentType extends Resol
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
+export type OpenedDocumentFolderResolvers<ContextType = any, ParentType extends ResolversParentTypes['OpenedDocumentFolder'] = ResolversParentTypes['OpenedDocumentFolder']> = {
+  _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
+  closesAt?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
+  files?: Resolver<Array<ResolversTypes['MyDocumentFile']>, ParentType, ContextType>;
+  schoolCode?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  schoolName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  variant?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
 export type PermissionResolvers<ContextType = any, ParentType extends ResolversParentTypes['Permission'] = ResolversParentTypes['Permission']> = {
   email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   role?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -6453,14 +6720,14 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   appLogs?: Resolver<ResolversTypes['AppLogs'], ParentType, ContextType, Partial<QueryAppLogsArgs>>;
   config?: Resolver<Maybe<ResolversTypes['Config']>, ParentType, ContextType>;
   cursors?: Resolver<Array<ResolversTypes['UserCursor']>, ParentType, ContextType, RequireFields<QueryCursorsArgs, 'sheetId'>>;
-  documentAssignments?: Resolver<Array<ResolversTypes['DocumentAssignment']>, ParentType, ContextType, RequireFields<QueryDocumentAssignmentsArgs, 'groupId'>>;
-  documentDownloads?: Resolver<Array<ResolversTypes['DocumentDownload']>, ParentType, ContextType, RequireFields<QueryDocumentDownloadsArgs, 'fileIds'>>;
-  documentFiles?: Resolver<Array<ResolversTypes['DocumentFile']>, ParentType, ContextType>;
-  documentGroup?: Resolver<Array<ResolversTypes['DocumentFile']>, ParentType, ContextType, RequireFields<QueryDocumentGroupArgs, 'fileId'>>;
+  documentAssignments?: Resolver<Array<ResolversTypes['DocumentAssignment']>, ParentType, ContextType, RequireFields<QueryDocumentAssignmentsArgs, 'folderId'>>;
+  documentDownloads?: Resolver<Array<ResolversTypes['DocumentDownload']>, ParentType, ContextType, RequireFields<QueryDocumentDownloadsArgs, 'folderId'>>;
+  documentFolder?: Resolver<Maybe<ResolversTypes['DocumentFolder']>, ParentType, ContextType, RequireFields<QueryDocumentFolderArgs, '_id'>>;
+  documentFolders?: Resolver<Array<ResolversTypes['DocumentFolder']>, ParentType, ContextType>;
   getSetting?: Resolver<Maybe<ResolversTypes['Setting']>, ParentType, ContextType, RequireFields<QueryGetSettingArgs, 'key'>>;
   hello?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   me?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  myDocuments?: Resolver<Array<ResolversTypes['MyDocument']>, ParentType, ContextType>;
+  myDocumentFolders?: Resolver<Array<ResolversTypes['MyDocumentFolder']>, ParentType, ContextType>;
   olifogliWorkerStatus?: Resolver<ResolversTypes['OlifogliWorkerStatus'], ParentType, ContextType>;
   olimanagerActiveJobs?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   olimanagerAddressBook?: Resolver<ResolversTypes['OlimanagerAddressBook'], ParentType, ContextType, RequireFields<QueryOlimanagerAddressBookArgs, 'editionId' | 'olympiadId'>>;
@@ -6735,13 +7002,16 @@ export type Resolvers<ContextType = any> = {
   DocumentAssignment?: DocumentAssignmentResolvers<ContextType>;
   DocumentDownload?: DocumentDownloadResolvers<ContextType>;
   DocumentFile?: DocumentFileResolvers<ContextType>;
+  DocumentFolder?: DocumentFolderResolvers<ContextType>;
   DocumentRule?: DocumentRuleResolvers<ContextType>;
+  DocumentVariant?: DocumentVariantResolvers<ContextType>;
   ExerciseDistributionAnswers?: ExerciseDistributionAnswersResolvers<ContextType>;
   ExerciseDistributionItem?: ExerciseDistributionItemResolvers<ContextType>;
   ExerciseReport?: ExerciseReportResolvers<ContextType>;
   JSON?: GraphQLScalarType;
   Mutation?: MutationResolvers<ContextType>;
-  MyDocument?: MyDocumentResolvers<ContextType>;
+  MyDocumentFile?: MyDocumentFileResolvers<ContextType>;
+  MyDocumentFolder?: MyDocumentFolderResolvers<ContextType>;
   MyDocumentSchool?: MyDocumentSchoolResolvers<ContextType>;
   ObjectId?: GraphQLScalarType;
   OlifogliWorkerStatus?: OlifogliWorkerStatusResolvers<ContextType>;
@@ -6768,6 +7038,7 @@ export type Resolvers<ContextType = any> = {
   OlimanagerVenueSheetsPreview?: OlimanagerVenueSheetsPreviewResolvers<ContextType>;
   OmrWorkerInstance?: OmrWorkerInstanceResolvers<ContextType>;
   OmrWorkerStatus?: OmrWorkerStatusResolvers<ContextType>;
+  OpenedDocumentFolder?: OpenedDocumentFolderResolvers<ContextType>;
   Permission?: PermissionResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
   RankingReport?: RankingReportResolvers<ContextType>;

@@ -2,44 +2,58 @@ import { unlink } from 'node:fs/promises'
 import { ObjectId } from 'mongodb'
 import { ForbiddenError, UserInputError } from 'apollo-server-errors'
 
-import type { DocumentFile } from '@/app/lib/models'
+import type { DocumentFile, DocumentFolder } from '@/app/lib/models'
 import {
-    getDocumentAssignmentsCollection, getDocumentDownloadsCollection, getDocumentFilesCollection, getUsersCollection,
+    getDocumentAssignmentsCollection, getDocumentDownloadsCollection, getDocumentFilesCollection,
+    getDocumentFoldersCollection, getUsersCollection,
 } from '@/app/lib/mongodb'
-import { documentFilePath } from '@/app/lib/documentsServer'
-import { commonTitle, documentSchoolCodes, isDocumentOpen, normalizeSchoolCode, parseDocumentRules } from '@/app/lib/documents'
+import { assignFolderVariant, documentFilePath } from '@/app/lib/documentsServer'
+import {
+    documentSchoolCodes, filesForVariant, folderVariants, isDocumentOpen, normalizeSchoolCode, normalizeVariant, parseDocumentRules,
+} from '@/app/lib/documents'
 import { loadMyRoles } from '@/app/lib/olimanagerRoles'
 import { appLog } from '@/app/lib/appLog'
 import { check_admin, get_authenticated_user } from './utils'
 import type { Context } from '../types'
 
-// Competition documents (docs/documenti.md). The file is the basic object;
-// files sharing a groupId are alternatives, and title, edition, rules and
-// dates are kept equal in the whole group. Only administrators manage files
-// and see assignments and downloads; RI see the open documents of their
-// schools (myDocuments) and download them through /documents/download/….
+// Competition documents (docs/documenti.md): folders of files with variants.
+// Only administrators manage folders and files and see assignments and
+// downloads; RI see the open folders of their schools (myDocumentFolders),
+// open them (openDocumentFolder, which assigns the variant) and download
+// through /documents/download/….
 
-async function countByFile(collection: 'assignments' | 'downloads', fileIds: ObjectId[]) {
-    const source = collection === 'assignments' ? await getDocumentAssignmentsCollection() : await getDocumentDownloadsCollection()
-    const counts = new Map<string, number>()
-    const rows = await source.aggregate<{ _id: ObjectId, n: number }>([
-        { $match: { fileId: { $in: fileIds } } }, { $group: { _id: '$fileId', n: { $sum: 1 } } },
+const byName = (a: string, b: string) => a.localeCompare(b, 'it', { numeric: true })
+
+async function withDetails(folders: DocumentFolder[]) {
+    const folderIds = folders.map(f => f._id)
+    const files = (await (await getDocumentFilesCollection()).find({ folderId: { $in: folderIds } }).toArray())
+        .sort((a, b) => byName(a.variant, b.variant) || byName(a.downloadName, b.downloadName))
+    const assignments = await (await getDocumentAssignmentsCollection()).aggregate<{ _id: { folderId: ObjectId, variant: string }, n: number }>([
+        { $match: { folderId: { $in: folderIds } } }, { $group: { _id: { folderId: '$folderId', variant: '$variant' }, n: { $sum: 1 } } },
     ]).toArray()
-    for (const { _id, n } of rows) counts.set(String(_id), n)
-    return counts
-}
-
-async function withCounts(files: DocumentFile[]) {
-    const ids = files.map(f => f._id)
-    const [assignments, downloads] = await Promise.all([countByFile('assignments', ids), countByFile('downloads', ids)])
+    const downloads = new Map((await (await getDocumentDownloadsCollection()).aggregate<{ _id: ObjectId, n: number }>([
+        { $match: { folderId: { $in: folderIds } } }, { $group: { _id: '$fileId', n: { $sum: 1 } } },
+    ]).toArray()).map(d => [String(d._id), d.n]))
     const now = new Date()
-    return files.map(file => ({
-        ...file, groupId: file.groupId ?? null, open: isDocumentOpen(file, now),
-        nAssignments: assignments.get(String(file._id)) ?? 0, nDownloads: downloads.get(String(file._id)) ?? 0,
-    }))
+    return folders.map(folder => {
+        const folderFiles = files.filter(f => f.folderId.equals(folder._id)).map(f => ({ ...f, nDownloads: downloads.get(String(f._id)) ?? 0 }))
+        const schools = (variant: string) => assignments.find(a => a._id.folderId.equals(folder._id) && a._id.variant === variant)?.n ?? 0
+        return {
+            ...folder, open: isDocumentOpen(folder, now), files: folderFiles,
+            variants: folderVariants(folderFiles).map(name => ({
+                name, nFiles: folderFiles.filter(f => f.variant === name).length, nSchools: schools(name),
+            })),
+            nSchools: assignments.filter(a => a._id.folderId.equals(folder._id)).reduce((n, a) => n + a.n, 0),
+            nDownloads: folderFiles.reduce((n, f) => n + f.nDownloads, 0),
+        }
+    })
 }
 
-const groupFilter = (file: DocumentFile) => file.groupId ? { groupId: file.groupId } : { _id: file._id }
+async function findFolder(_id: ObjectId) {
+    const folder = await (await getDocumentFoldersCollection()).findOne({ _id })
+    if (!folder) throw new UserInputError('fascicolo inesistente')
+    return folder
+}
 
 async function findFile(_id: ObjectId) {
     const file = await (await getDocumentFilesCollection()).findOne({ _id })
@@ -47,35 +61,29 @@ async function findFile(_id: ObjectId) {
     return file
 }
 
-async function groupFiles(file: DocumentFile) {
-    return (await getDocumentFilesCollection()).find(groupFilter(file), { sort: { filename: 1, _id: 1 } }).toArray()
+/**
+ * What schools have received must stay known: a file already downloaded by a
+ * school, or belonging to a variant already assigned to a school, can neither
+ * change variant nor be deleted.
+ */
+async function checkFileUnused(file: DocumentFile, action: string) {
+    const downloaded = await (await getDocumentDownloadsCollection())
+        .countDocuments({ fileId: file._id, schoolCode: { $exists: true } }, { limit: 1 })
+    if (downloaded) throw new ForbiddenError(`«${file.downloadName}» è già stato scaricato da una scuola: non si può ${action}`)
+    const assigned = file.variant && await (await getDocumentAssignmentsCollection())
+        .countDocuments({ folderId: file.folderId, variant: file.variant }, { limit: 1 })
+    if (assigned) throw new ForbiddenError(`la variante «${file.variant}» è già assegnata a una scuola: non si può ${action} «${file.downloadName}»`)
 }
 
-async function isAssigned(fileId: ObjectId) {
-    return (await (await getDocumentAssignmentsCollection()).countDocuments({ fileId }, { limit: 1 })) > 0
-}
-
-// A group left with one file and no assignments goes back to a single file.
-async function dissolveSingletonGroups(groupIds: ObjectId[]) {
-    const files = await getDocumentFilesCollection()
-    const assignments = await getDocumentAssignmentsCollection()
-    for (const groupId of groupIds) {
-        if (await files.countDocuments({ groupId }) !== 1) continue
-        if (await assignments.countDocuments({ groupId }, { limit: 1 })) continue
-        await files.updateOne({ groupId }, { $unset: { groupId: '' } })
-    }
-}
-
-export async function documentFiles(_: unknown, __: unknown, context: Context) {
+export async function documentFolders(_: unknown, __: unknown, context: Context) {
     check_admin(await get_authenticated_user(context))
-    const files = await (await getDocumentFilesCollection()).find({}, { sort: { uploadedOn: -1, filename: 1 } }).toArray()
-    return withCounts(files)
+    return withDetails(await (await getDocumentFoldersCollection()).find({}, { sort: { createdOn: -1 } }).toArray())
 }
 
-export async function documentGroup(_: unknown, args: { fileId: ObjectId }, context: Context) {
+export async function documentFolder(_: unknown, args: { _id: ObjectId }, context: Context) {
     check_admin(await get_authenticated_user(context))
-    const file = await (await getDocumentFilesCollection()).findOne({ _id: args.fileId })
-    return file ? withCounts(await groupFiles(file)) : []
+    const folder = await (await getDocumentFoldersCollection()).findOne({ _id: args._id })
+    return folder ? (await withDetails([folder]))[0] : null
 }
 
 async function usersById(userIds: ObjectId[]) {
@@ -83,74 +91,86 @@ async function usersById(userIds: ObjectId[]) {
     return new Map(users.map(u => [String(u._id), u]))
 }
 
-async function filenamesById(fileIds: ObjectId[]) {
-    const files = await (await getDocumentFilesCollection()).find({ _id: { $in: fileIds } }, { projection: { filename: 1 } }).toArray()
-    return new Map(files.map(f => [String(f._id), f.filename]))
-}
-
-export async function documentAssignments(_: unknown, args: { groupId: ObjectId }, context: Context) {
+export async function documentAssignments(_: unknown, args: { folderId: ObjectId }, context: Context) {
     check_admin(await get_authenticated_user(context))
-    const assignments = await (await getDocumentAssignmentsCollection()).find({ groupId: args.groupId }, { sort: { schoolCode: 1 } }).toArray()
-    const filenames = await filenamesById(assignments.map(a => a.fileId))
+    const assignments = await (await getDocumentAssignmentsCollection()).find({ folderId: args.folderId }, { sort: { schoolCode: 1 } }).toArray()
     const users = await usersById(assignments.map(a => a.assignedTo))
     return assignments.map(a => ({
-        schoolCode: a.schoolCode, fileId: a.fileId, filename: filenames.get(String(a.fileId)) ?? '',
-        assignedOn: a.assignedOn, assignedToEmail: users.get(String(a.assignedTo))?.email ?? null,
+        schoolCode: a.schoolCode, variant: a.variant, assignedOn: a.assignedOn,
+        assignedToEmail: users.get(String(a.assignedTo))?.email ?? null,
     }))
 }
 
-export async function documentDownloads(_: unknown, args: { fileIds: ObjectId[] }, context: Context) {
+export async function documentDownloads(_: unknown, args: { folderId: ObjectId }, context: Context) {
     check_admin(await get_authenticated_user(context))
-    const downloads = await (await getDocumentDownloadsCollection()).find({ fileId: { $in: args.fileIds } }, { sort: { at: -1 } }).toArray()
-    const filenames = await filenamesById(args.fileIds)
+    const downloads = await (await getDocumentDownloadsCollection()).find({ folderId: args.folderId }, { sort: { at: -1 } }).toArray()
+    const files = await (await getDocumentFilesCollection()).find({ folderId: args.folderId }, { projection: { downloadName: 1 } }).toArray()
+    const names = new Map(files.map(f => [String(f._id), f.downloadName]))
     const users = await usersById([...new Map(downloads.map(d => [String(d.userId), d.userId])).values()])
     return downloads.map(d => ({
-        _id: d._id, fileId: d.fileId, filename: filenames.get(String(d.fileId)) ?? '', sha256: d.sha256,
+        _id: d._id, fileId: d.fileId, filename: names.get(String(d.fileId)) ?? '', variant: d.variant, sha256: d.sha256,
         schoolCode: d.schoolCode ?? null, at: d.at,
         userEmail: users.get(String(d.userId))?.email ?? null, userName: users.get(String(d.userId))?.name ?? null,
     }))
 }
 
-export async function myDocuments(_: unknown, __: unknown, context: Context) {
+// Open folders the user may consult as RI, with the schools and their variants.
+export async function myDocumentFolders(_: unknown, __: unknown, context: Context) {
     const user = await get_authenticated_user(context)
     const now = new Date()
-    const open = (await (await getDocumentFilesCollection())
+    const folders = (await (await getDocumentFoldersCollection())
         .find({ 'rules.0': { $exists: true }, opensAt: { $lte: now } }, { sort: { opensAt: -1, title: 1 } }).toArray())
-        .filter(file => isDocumentOpen(file, now))
-    // One entry per group of alternatives or single file.
-    const documents = new Map<string, DocumentFile>()
-    for (const file of open) {
-        const key = String(file.groupId ?? file._id)
-        if (!documents.has(key)) documents.set(key, file)
-    }
-    if (!documents.size) return []
+        .filter(folder => isDocumentOpen(folder, now))
+    if (!folders.length) return []
     if (!context.req) throw new Error('Sessione HTTP richiesta.')
     const req = context.req
-    const olympiadIds = [...new Set([...documents.values()].map(f => f.olympiadId))]
+    const olympiadIds = [...new Set(folders.map(f => f.olympiadId))]
     const roles = new Map(await Promise.all(olympiadIds.map(async id => [id, await loadMyRoles(req, id)] as const)))
-    const groupIds = [...documents.values()].flatMap(f => f.groupId ? [f.groupId] : [])
-    const assignments = await (await getDocumentAssignmentsCollection()).find({ groupId: { $in: groupIds } }).toArray()
-    const filenames = await filenamesById(assignments.map(a => a.fileId))
+    const assignments = await (await getDocumentAssignmentsCollection()).find({ folderId: { $in: folders.map(f => f._id) } }).toArray()
     const result = []
-    for (const [key, file] of documents) {
-        const schools = roles.get(file.olympiadId)!.schools
-        const codes = documentSchoolCodes(file, schools)
+    for (const folder of folders) {
+        const schools = roles.get(folder.olympiadId)!.schools
+        const codes = documentSchoolCodes(folder, schools)
         if (!codes.length) continue
         result.push({
-            _id: new ObjectId(key), title: file.title, olympiadId: file.olympiadId, editionId: file.editionId,
-            closesAt: file.closesAt ?? null,
+            _id: folder._id, title: folder.title, olympiadId: folder.olympiadId, editionId: folder.editionId,
+            closesAt: folder.closesAt ?? null,
             schools: codes.map(code => {
-                const school = schools.find(s => s.editionId === file.editionId && normalizeSchoolCode(s.code) === code)
-                const assignment = file.groupId && assignments.find(a => a.groupId.equals(file.groupId!) && a.schoolCode === code)
+                const school = schools.find(s => s.editionId === folder.editionId && normalizeSchoolCode(s.code) === code)
                 return {
                     code, name: school?.name ?? '', city: school?.city ?? '',
-                    filename: assignment ? filenames.get(String(assignment.fileId)) ?? null : null,
+                    variant: assignments.find(a => a.folderId.equals(folder._id) && a.schoolCode === code)?.variant ?? null,
                 }
             }),
         })
     }
-    appLog('documents.my_documents_viewed', { documents: result.length }, { userId: user._id })
+    appLog('documents.my_folders_viewed', { folders: result.length }, { userId: user._id })
     return result
+}
+
+export async function openDocumentFolder(_: unknown, args: { folderId: ObjectId, schoolCode: string }, context: Context) {
+    const user = await get_authenticated_user(context)
+    const folder = await (await getDocumentFoldersCollection()).findOne({ _id: args.folderId })
+    if (!folder || !isDocumentOpen(folder, new Date())) throw new UserInputError('fascicolo non disponibile')
+    if (!context.req) throw new Error('Sessione HTTP richiesta.')
+    const schoolCode = normalizeSchoolCode(args.schoolCode)
+    const schools = (await loadMyRoles(context.req, folder.olympiadId)).schools
+    if (!documentSchoolCodes(folder, schools).includes(schoolCode)) throw new ForbiddenError('non autorizzato')
+    const variant = await assignFolderVariant(folder, schoolCode, user._id)
+    const files = filesForVariant(await (await getDocumentFilesCollection()).find({ folderId: folder._id }).toArray(), variant)
+        .sort((a, b) => byName(a.downloadName, b.downloadName))
+    appLog('documents.folder_opened', { folderId: folder._id.toString(), schoolCode, variant }, { userId: user._id })
+    const school = schools.find(s => s.editionId === folder.editionId && normalizeSchoolCode(s.code) === schoolCode)
+    return {
+        _id: folder._id, title: folder.title, closesAt: folder.closesAt ?? null, schoolCode, schoolName: school?.name ?? '',
+        variant, files: files.map(f => ({ _id: f._id, downloadName: f.downloadName })),
+    }
+}
+
+const required = (value: string, name: string) => {
+    const trimmed = value.trim()
+    if (!trimmed) throw new UserInputError(`${name} obbligatorio`)
+    return trimmed
 }
 
 const validDate = (value: Date | null | undefined, name: string) => {
@@ -159,14 +179,27 @@ const validDate = (value: Date | null | undefined, name: string) => {
     return value
 }
 
-export async function updateDocumentFile(_: unknown, args: {
+export async function addDocumentFolder(_: unknown, args: { title: string, olympiadId: string, editionId: string }, context: Context) {
+    const user = await get_authenticated_user(context)
+    check_admin(user)
+    const now = new Date()
+    const folder: DocumentFolder = {
+        _id: new ObjectId(), title: required(args.title, 'nome'),
+        olympiadId: required(args.olympiadId, 'olimpiade'), editionId: required(args.editionId, 'edizione'),
+        rules: [], opensAt: null, closesAt: null,
+        createdBy: user.email, createdOn: now, updatedBy: user.email, updatedOn: now,
+    }
+    await (await getDocumentFoldersCollection()).insertOne(folder)
+    appLog('documents.folder_created', { folderId: folder._id.toString(), olympiadId: folder.olympiadId, editionId: folder.editionId }, { userId: user._id })
+    return (await withDetails([folder]))[0]
+}
+
+export async function updateDocumentFolder(_: unknown, args: {
     _id: ObjectId, title: string, rules: { kind: string }[], opensAt?: Date | null, closesAt?: Date | null,
 }, context: Context) {
     const user = await get_authenticated_user(context)
     check_admin(user)
-    const file = await findFile(args._id)
-    const title = args.title.trim()
-    if (!title) throw new UserInputError('titolo obbligatorio')
+    await findFolder(args._id)
     let rules
     try {
         rules = parseDocumentRules(args.rules)
@@ -176,77 +209,69 @@ export async function updateDocumentFile(_: unknown, args: {
     const opensAt = validDate(args.opensAt, 'apertura')
     const closesAt = validDate(args.closesAt, 'chiusura')
     if (opensAt && closesAt && closesAt <= opensAt) throw new UserInputError('la chiusura deve seguire l’apertura')
-    await (await getDocumentFilesCollection()).updateMany(groupFilter(file), { $set: {
-        title, rules, opensAt, closesAt, updatedBy: user.email, updatedOn: new Date(),
-    } })
-    appLog('documents.file_updated', {
-        fileId: file._id.toString(), groupId: file.groupId?.toString() ?? null, rules: rules.map(r => r.kind),
+    const folder = await (await getDocumentFoldersCollection()).findOneAndUpdate({ _id: args._id }, { $set: {
+        title: required(args.title, 'nome'), rules, opensAt, closesAt, updatedBy: user.email, updatedOn: new Date(),
+    } }, { returnDocument: 'after' })
+    if (!folder) throw new UserInputError('fascicolo inesistente')
+    appLog('documents.folder_updated', {
+        folderId: folder._id.toString(), rules: rules.map(r => r.kind),
         opensAt: opensAt?.toISOString() ?? null, closesAt: closesAt?.toISOString() ?? null,
     }, { userId: user._id })
-    return withCounts(await groupFiles(file))
+    return (await withDetails([folder]))[0]
 }
 
-/**
- * Makes the files alternatives of one group. If some already belong to a
- * group, the others join it and take its title, rules and dates; at most one
- * of the groups involved may already have assignments (assigned files cannot
- * move). Otherwise a new group takes the settings of the first file and the
- * common beginning of the titles.
- */
-export async function groupDocumentFiles(_: unknown, args: { fileIds: ObjectId[] }, context: Context) {
+export async function deleteDocumentFolder(_: unknown, args: { _id: ObjectId }, context: Context) {
     const user = await get_authenticated_user(context)
     check_admin(user)
-    const collection = await getDocumentFilesCollection()
-    const ids = [...new Map(args.fileIds.map(id => [String(id), id])).values()]
-    const files = await collection.find({ _id: { $in: ids } }).toArray()
-    if (files.length !== ids.length) throw new UserInputError('file inesistente')
-    if (files.length < 2) throw new UserInputError('servono almeno due file')
-    files.sort((a, b) => ids.findIndex(id => id.equals(a._id)) - ids.findIndex(id => id.equals(b._id)))
-    if (files.some(f => f.olympiadId !== files[0].olympiadId || f.editionId !== files[0].editionId)) {
-        throw new UserInputError('le alternative devono essere della stessa edizione')
-    }
-    const groupIds = [...new Map(files.flatMap(f => f.groupId ? [[String(f.groupId), f.groupId] as const] : [])).values()]
-    const assignments = await getDocumentAssignmentsCollection()
-    const assignedGroups = []
-    for (const groupId of groupIds) if (await assignments.countDocuments({ groupId }, { limit: 1 })) assignedGroups.push(groupId)
-    if (assignedGroups.length > 1) throw new ForbiddenError('più gruppi hanno già file assegnati: non si possono unire')
-
-    const target = assignedGroups[0] ?? groupIds[0]
-    const model = target ? await collection.findOne({ groupId: target }) : null
-    const groupId = target ?? new ObjectId()
-    const settings = model
-        ? { title: model.title, rules: model.rules, opensAt: model.opensAt ?? null, closesAt: model.closesAt ?? null }
-        : { title: commonTitle(files.map(f => f.title)), rules: files[0].rules, opensAt: files[0].opensAt ?? null, closesAt: files[0].closesAt ?? null }
-    await collection.updateMany({ _id: { $in: ids } }, { $set: { groupId, ...settings, updatedBy: user.email, updatedOn: new Date() } })
-    await dissolveSingletonGroups(groupIds.filter(id => !id.equals(groupId)))
-    appLog('documents.files_grouped', { groupId: groupId.toString(), files: ids.length }, { userId: user._id })
-    return withCounts(await collection.find({ groupId }, { sort: { filename: 1, _id: 1 } }).toArray())
+    const folder = await findFolder(args._id)
+    const used = await (await getDocumentAssignmentsCollection()).countDocuments({ folderId: folder._id }, { limit: 1 })
+        || await (await getDocumentDownloadsCollection()).countDocuments({ folderId: folder._id, schoolCode: { $exists: true } }, { limit: 1 })
+    if (used) throw new ForbiddenError('alcune scuole hanno già aperto il fascicolo: non si può cancellare')
+    const filesCollection = await getDocumentFilesCollection()
+    const files = await filesCollection.find({ folderId: folder._id }).toArray()
+    await filesCollection.deleteMany({ folderId: folder._id })
+    await (await getDocumentDownloadsCollection()).deleteMany({ folderId: folder._id })
+    await (await getDocumentFoldersCollection()).deleteOne({ _id: folder._id })
+    await Promise.all(files.map(f => unlink(/* turbopackIgnore: true */ documentFilePath(f._id)).catch(() => {})))
+    appLog('documents.folder_deleted', { folderId: folder._id.toString(), files: files.length }, { userId: user._id })
+    return true
 }
 
-export async function ungroupDocumentFile(_: unknown, args: { _id: ObjectId }, context: Context) {
+export async function updateDocumentFile(_: unknown, args: { _id: ObjectId, downloadName: string, variant: string }, context: Context) {
     const user = await get_authenticated_user(context)
     check_admin(user)
     const file = await findFile(args._id)
-    if (!file.groupId) throw new UserInputError('il file non fa parte di un gruppo')
-    if (await isAssigned(file._id)) throw new ForbiddenError('il file è già assegnato ad alcune scuole: non si può togliere dal gruppo')
-    const collection = await getDocumentFilesCollection()
-    await collection.updateOne({ _id: file._id }, { $unset: { groupId: '' }, $set: { updatedBy: user.email, updatedOn: new Date() } })
-    await dissolveSingletonGroups([file.groupId])
-    appLog('documents.file_ungrouped', { fileId: file._id.toString(), groupId: file.groupId.toString() }, { userId: user._id })
-    return (await withCounts([(await collection.findOne({ _id: file._id }))!]))[0]
+    const downloadName = required(args.downloadName, 'nome del file scaricato')
+    const variant = normalizeVariant(args.variant)
+    if (variant !== file.variant) await checkFileUnused(file, 'cambiare la variante di')
+    const files = await getDocumentFilesCollection()
+    await files.updateOne({ _id: file._id }, { $set: { downloadName, variant, updatedBy: user.email, updatedOn: new Date() } })
+    appLog('documents.file_updated', { folderId: file.folderId.toString(), fileId: file._id.toString(), variant }, { userId: user._id })
+    const updated = (await files.findOne({ _id: file._id }))!
+    const nDownloads = await (await getDocumentDownloadsCollection()).countDocuments({ fileId: file._id })
+    return { ...updated, nDownloads }
 }
 
-// Assigned files are part of what the administrator must be able to know:
-// they cannot be deleted.
+export async function setDocumentFilesVariant(_: unknown, args: { fileIds: ObjectId[], variant: string }, context: Context) {
+    const user = await get_authenticated_user(context)
+    check_admin(user)
+    const variant = normalizeVariant(args.variant)
+    const files = await (await getDocumentFilesCollection()).find({ _id: { $in: args.fileIds } }).toArray()
+    if (files.length !== args.fileIds.length) throw new UserInputError('file inesistente')
+    for (const file of files) if (file.variant !== variant) await checkFileUnused(file, 'cambiare la variante di')
+    await (await getDocumentFilesCollection()).updateMany({ _id: { $in: args.fileIds } }, { $set: { variant, updatedBy: user.email, updatedOn: new Date() } })
+    appLog('documents.files_variant_set', { files: files.length, variant }, { userId: user._id })
+    return true
+}
+
 export async function deleteDocumentFile(_: unknown, args: { _id: ObjectId }, context: Context) {
     const user = await get_authenticated_user(context)
     check_admin(user)
     const file = await findFile(args._id)
-    if (await isAssigned(file._id)) throw new ForbiddenError('il file è già assegnato ad alcune scuole: non si può cancellare')
+    await checkFileUnused(file, 'cancellare')
     await (await getDocumentFilesCollection()).deleteOne({ _id: file._id })
     await (await getDocumentDownloadsCollection()).deleteMany({ fileId: file._id })
     await unlink(/* turbopackIgnore: true */ documentFilePath(file._id)).catch(() => {})
-    if (file.groupId) await dissolveSingletonGroups([file.groupId])
-    appLog('documents.file_deleted', { fileId: file._id.toString(), groupId: file.groupId?.toString() ?? null }, { userId: user._id })
+    appLog('documents.file_deleted', { folderId: file.folderId.toString(), fileId: file._id.toString() }, { userId: user._id })
     return true
 }

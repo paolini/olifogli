@@ -5,7 +5,7 @@ import { appLogs, appLogAddedSubscription } from './resolvers/appLogs'
 import { olimanagerVenueSheetChoices, prepareOlimanagerVenueSheets } from './resolvers/olimanagerVenueSheets'
 import { olimanagerAddressBook, olimanagerMyRoles, olimanagerOlympiads } from './resolvers/olimanagerAddressBook'
 import olimanagerJobsSubscription from './resolvers/olimanagerJobsSubscription'
-import { documentFiles, documentGroup, documentAssignments, documentDownloads, myDocuments, updateDocumentFile, groupDocumentFiles, ungroupDocumentFile, deleteDocumentFile } from './resolvers/documents'
+import { documentFolders, documentFolder, documentAssignments, documentDownloads, myDocumentFolders, addDocumentFolder, updateDocumentFolder, deleteDocumentFolder, updateDocumentFile, setDocumentFilesVariant, deleteDocumentFile, openDocumentFolder } from './resolvers/documents'
 import { olimanagerImport, requestOlimanagerImport, confirmOlimanagerImport, cancelOlimanagerImport } from './resolvers/olimanagerImport'
 import { requestOlimanagerCheck, requestOlimanagerMatch, requestOlimanagerResults, resumeOlimanagerCheck, olimanagerJobs, olimanagerActiveJobs, olimanagerJobItems } from './resolvers/olimanagerJobs'
 import { Context } from './types'
@@ -87,11 +87,11 @@ export const resolvers: Resolvers = {
     appLogs,
     olimanagerJobItems,
     olimanagerImport,
-    documentFiles,
-    documentGroup,
+    documentFolders,
+    documentFolder,
     documentAssignments,
     documentDownloads,
-    myDocuments,
+    myDocumentFolders,
     hello: () => 'Hello, world!',
 
     config: async () => ({ OLIMANAGER_URL: process.env.OLIMANAGER_URL }),
@@ -144,10 +144,13 @@ export const resolvers: Resolvers = {
   Mutation: {
     deleteWorkerFiles,
     deleteWorkerFileGroup,
+    addDocumentFolder,
+    updateDocumentFolder,
+    deleteDocumentFolder,
     updateDocumentFile,
-    groupDocumentFiles,
-    ungroupDocumentFile,
+    setDocumentFilesVariant,
     deleteDocumentFile,
+    openDocumentFolder,
     prepareOlimanagerVenueSheets,
     requestOlimanagerCheck,
     requestOlimanagerMatch,

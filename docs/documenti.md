@@ -4,96 +4,108 @@ Gli amministratori di Olifogli caricano i PDF con i testi della gara; i
 referenti di istituto (RI) li scaricano dalla pagina `/documents` («documenti»
 nel menu utente). Issue #99.
 
-## File e alternative
+## Fascicoli, file e varianti
 
-Il **file** è l'oggetto base (`document_files`, tipo `DocumentFile` in
-`app/lib/models.ts`). Si carica e basta: olimpiade ed edizione Olimanager si
-scelgono al caricamento e non si cambiano più; il titolo è il nome del file
-senza `.pdf` (`titleFromFilename`).
+Un **fascicolo** (`document_folders`, tipo `DocumentFolder` in
+`app/lib/models.ts`) ha un nome scelto dall'amministratore (per esempio «Gara
+di Archimede»), un'edizione Olimanager, le regole di accesso e le date di
+apertura e chiusura.
 
-Più file legati da un `groupId` sono **alternative** (per esempio un PDF per
-ogni gruppo di varianti del compito): ogni scuola ne riceve una sola, sempre la
-stessa. Le alternative nascono:
+Ogni **file** (`document_files`) appartiene a un fascicolo e ha:
 
-- al caricamento di più file insieme, spuntando «sono alternative»;
-- dopo, selezionando più documenti nell'elenco e premendo «Rendi alternative»
-  (`groupDocumentFiles`). Se uno dei file è già in un gruppo, gli altri entrano
-  lì e ne prendono titolo, regole e date. Due gruppi che hanno già file
-  assegnati non si possono unire. Le alternative devono essere della stessa
-  edizione.
+- `filename`: il nome con cui è stato caricato, mostrato solo agli
+  amministratori;
+- `downloadName`: il nome del file scaricato, all'inizio uguale a `filename`;
+- `variant`: il nome della variante (per esempio «01»), scelto
+  dall'amministratore; vuoto se il file va a tutte le scuole.
 
-Titolo, edizione, regole e date sono uguali in tutto il gruppo: modificarli su
-un'alternativa li modifica su tutte (`updateDocumentFile`). Il titolo di un
-nuovo gruppo è l'inizio comune dei titoli dei file, senza numeri e separatori
-finali («Testo gruppo 1», «Testo gruppo 2» → «Testo gruppo», `commonTitle`).
-Un gruppo rimasto con un solo file e senza assegnazioni torna a essere un file
-singolo.
+Le **varianti** di un fascicolo sono i valori distinti di `variant` dei suoi
+file (`folderVariants` in `app/lib/documents.ts`): non hanno un documento
+proprio nel database. Al caricamento si indica la variante dei file caricati
+insieme (per esempio tutti i `01_*.pdf` con «01»); variante e nome scaricato si
+possono poi cambiare file per file, e la variante anche su più file
+selezionati. La pagina del fascicolo avvisa se le varianti non hanno tutte lo
+stesso numero di file.
 
 I PDF sono salvati in `DOCUMENTS_DIR` (default `/app/documents`, volume
 `./documents` in produzione, vedi [deploy.md](deploy.md#volumi)) con nome
-`<id del file>.pdf`; nome originale, dimensione e `sha256` stanno nel database.
+`<id del file>.pdf`; nomi, variante, dimensione e `sha256` stanno nel database.
 Il caricamento (`POST /api/documents`, `app/api/documents/route.ts`) accetta
 più file insieme e rifiuta tutto se uno non inizia con `%PDF-`. In sviluppo
 impostare `DOCUMENTS_DIR` nel `.env` su una directory scrivibile.
 
 ## Date
 
-Ogni documento (file singolo o gruppo) ha una data di apertura e una di
-chiusura, facoltative (`isDocumentOpen` in `app/lib/documents.ts`):
+Il fascicolo ha una data di apertura e una di chiusura, facoltative
+(`isDocumentOpen`):
 
-- senza data di apertura il documento non è disponibile. I file appena caricati
-  non ne hanno: li vedono solo gli amministratori finché non viene impostata;
+- senza data di apertura il fascicolo non è disponibile: fa da bozza mentre
+  l'amministratore carica i file;
 - senza data di chiusura non chiude;
-- fuori dalla finestra nessun RI scarica e non si fanno nuove assegnazioni.
+- fuori dalla finestra nessun RI apre il fascicolo, scarica o riceve una
+  variante.
 
-## Chi scarica
+## Chi apre il fascicolo
 
 - Gli **amministratori di Olifogli** vedono e scaricano tutto, in ogni momento
-  (`/documents/files/<id>`), e sono i soli a caricare e modificare.
+  (`/documents/files/<id>`), e sono i soli a creare fascicoli e caricare file.
 - Le regole sono un elenco: basta soddisfarne una. Per ora c'è un solo tipo,
-  `ri`: referente di un'iscrizione **valida** all'edizione del documento. Con
-  l'elenco vuoto scaricano solo gli amministratori.
+  `ri`: referente di un'iscrizione **valida** all'edizione del fascicolo. Con
+  l'elenco vuoto vedono il fascicolo solo gli amministratori.
 - Nessun altro vede niente: né OA né CD/RD, né supervisori di Olifogli.
 
-I ruoli si leggono da Olimanager a ogni richiesta (`loadMyRoles`,
+I ruoli si leggono da olimpiadi-scientifiche a ogni richiesta (`loadMyRoles`,
 `app/lib/olimanagerRoles.ts`, da `schools.mySubscriptions`) con la sessione
 OAuth dell'utente; la pagina richiede quindi lo scope `api`. Un RI di più scuole
-scarica per ciascuna: `/documents/download/<gruppo o file>/<codice
-meccanografico>` (`app/documents/download/[id]/[schoolCode]/route.ts`).
+apre il fascicolo per ciascuna (`/documents?folder=<id>&school=<codice>`).
 
 Le regole e le date si possono cambiare in qualsiasi momento; ogni modifica è
-registrata nei log applicativi (`documents.file_updated`).
+registrata nei log applicativi (`documents.folder_updated`).
 
-## Assegnazione
+## Assegnazione della variante
 
-Per un gruppo di alternative, al **primo download** di una scuola si sceglie il
-file assegnato a meno scuole, a parità a caso (`chooseAlternative`), e lo si
-salva in `document_assignments`; da allora la scuola riceve sempre quel file.
-L'assegnazione è per scuola (codice meccanografico), non per utente. L'indice
-unico su (`groupId`, `schoolCode`) fa sì che due primi download contemporanei
-concordino sullo stesso file (`assignDocumentFile` in
-`app/lib/documentsServer.ts`). Un file singolo non ha assegnazioni.
+Quando un RI **apre il fascicolo** per una scuola (`openDocumentFolder`), se la
+scuola non ha ancora una variante riceve quella assegnata a meno scuole, a
+parità a caso (`chooseAlternative`), salvata in `document_assignments`; da
+allora la scuola ha sempre quella variante. L'assegnazione è per scuola (codice
+meccanografico) e fascicolo, non per utente. L'indice unico su (`folderId`,
+`schoolCode`) fa sì che due aperture contemporanee concordino sulla stessa
+variante (`assignFolderVariant` in `app/lib/documentsServer.ts`). La variante
+non è segreta: la pagina la mostra, e può comparire nel nome dei file.
 
-Un file assegnato non si può cancellare né togliere dal gruppo: l'elenco delle
-assegnazioni deve restare consultabile. Si possono aggiungere alternative anche
-dopo l'apertura: entrano nella scelta per le scuole successive.
+La scuola vede i file della sua variante e quelli senza variante
+(`filesForVariant`) e li scarica da
+`/documents/download/<file>/<codice meccanografico>`, che controlla di nuovo
+ruoli, date e variante (e assegna la variante se la scuola non aveva ancora
+aperto il fascicolo). Un fascicolo senza varianti non ha assegnazioni.
+
+Quello che le scuole hanno ricevuto deve restare noto: un file già scaricato da
+una scuola, o la cui variante è già assegnata a una scuola, non si può
+cancellare né spostare in un'altra variante; il nome scaricato invece si può
+sempre cambiare. Un fascicolo già aperto da una scuola non si può cancellare.
+Si possono aggiungere file anche dopo l'apertura: le scuole della loro variante
+li vedono subito.
 
 ## Registro dei download
 
-Ogni download, non solo il primo, è registrato in `document_downloads`: file,
-gruppo, versione (`sha256`), utente (`userId`), scuola (assente per gli
-amministratori), data e ora. Nella pagina del documento l'amministratore vede
-le assegnazioni (scuola → file, con chi ha fatto il primo download) e il
+Ogni download, non solo il primo, è registrato in `document_downloads`:
+fascicolo, file, variante, versione (`sha256`), utente (`userId`), scuola
+(assente per gli amministratori), data e ora. Nella pagina del fascicolo
+l'amministratore vede le varianti (con il numero di file e di scuole), le
+assegnazioni (scuola → variante, con chi ha aperto il fascicolo e quando) e il
 registro completo, con nome ed email letti dalla collezione `users`.
 
-Nei log applicativi vanno solo identificativi: `documents.files_uploaded`,
-`documents.file_downloaded`, `documents.school_downloaded` (con il codice
-meccanografico), `documents.file_updated`, `documents.files_grouped`,
-`documents.file_ungrouped`, `documents.file_deleted`,
-`documents.my_documents_viewed`.
+Nei log applicativi vanno solo identificativi: `documents.folder_created`,
+`documents.folder_updated`, `documents.folder_deleted`,
+`documents.folder_opened` (con codice meccanografico e variante),
+`documents.files_uploaded`, `documents.file_updated`,
+`documents.files_variant_set`, `documents.file_deleted`,
+`documents.file_downloaded`, `documents.school_downloaded`,
+`documents.my_folders_viewed`.
 
 ## Possibili estensioni
 
 - Regole per CD, RD e OA.
-- Un'euristica sul nome dei file che proponga le regole.
+- Una gestione semplificata dei fascicoli con un unico file.
+- Segnaposto nel nome scaricato (per esempio il codice della scuola).
 - Una filigrana con il codice della scuola sui PDF scaricati.

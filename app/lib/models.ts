@@ -234,25 +234,35 @@ export type OlimanagerJobCredential = {
 }
 
 /**
- * Documenti di gara (docs/documenti.md). Il file è l'oggetto base; più file
- * legati da un groupId sono alternative: ogni scuola ne riceve uno, scelto al
- * suo primo download. Titolo, edizione, regole e date sono uguali in tutto il
- * gruppo.
+ * Documenti di gara (docs/documenti.md). Un fascicolo raccoglie dei file;
+ * i file possono avere una variante. A ogni scuola viene assegnata una
+ * variante del fascicolo quando l'RI lo apre: la scuola riceve i file di
+ * quella variante e quelli senza variante.
  */
 
-// Per ora un solo tipo: RI di un'iscrizione valida all'edizione del file.
+// Per ora un solo tipo: RI di un'iscrizione valida all'edizione del fascicolo.
 export type DocumentRule = { kind: 'ri' }
+
+export type DocumentFolder = {
+    _id: ObjectId
+    title: string
+    olympiadId: string
+    editionId: string
+    rules: DocumentRule[] // vuoto: solo gli amministratori
+    opensAt?: Date | null // senza data di apertura il fascicolo non è disponibile
+    closesAt?: Date | null // senza data di chiusura non chiude
+    createdBy: string // email; solo informativo
+    createdOn: Date
+    updatedBy: string
+    updatedOn: Date
+}
 
 export type DocumentFile = {
     _id: ObjectId
-    olympiadId: string
-    editionId: string
-    title: string
-    groupId?: ObjectId | null // assente: file singolo
-    rules: DocumentRule[] // vuoto: solo gli amministratori
-    opensAt?: Date | null // senza data di apertura il file non è disponibile
-    closesAt?: Date | null // senza data di chiusura non chiude
-    filename: string
+    folderId: ObjectId
+    filename: string // nome con cui è stato caricato
+    downloadName: string // nome del file scaricato
+    variant: string // '' = per tutte le scuole
     size: number
     sha256: string
     uploadedBy: string // email; solo informativo
@@ -261,20 +271,21 @@ export type DocumentFile = {
     updatedOn: Date
 }
 
-// Unica per (groupId, schoolCode).
+// Unica per (folderId, schoolCode).
 export type DocumentAssignment = {
     _id: ObjectId
-    groupId: ObjectId
+    folderId: ObjectId
     schoolCode: string
-    fileId: ObjectId
+    variant: string
     assignedOn: Date
-    assignedTo: ObjectId // utente del primo download
+    assignedTo: ObjectId // utente che ha aperto il fascicolo
 }
 
 export type DocumentDownload = {
     _id: ObjectId
+    folderId: ObjectId
     fileId: ObjectId
-    groupId?: ObjectId // gruppo al momento del download
+    variant: string
     sha256: string
     userId: ObjectId
     schoolCode?: string // assente per i download degli amministratori

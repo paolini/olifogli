@@ -5,16 +5,15 @@ import { ObjectId } from 'mongodb'
 
 import { get_context } from '@/app/graphql/types'
 import { get_authenticated_user } from '@/app/graphql/resolvers/utils'
-import { getDocumentFilesCollection } from '@/app/lib/mongodb'
-import { commonTitle, titleFromFilename } from '@/app/lib/documents'
+import { getDocumentFilesCollection, getDocumentFoldersCollection } from '@/app/lib/mongodb'
+import { normalizeVariant } from '@/app/lib/documents'
 import { documentFilePath, documentsDir } from '@/app/lib/documentsServer'
 import { appLog } from '@/app/lib/appLog'
 import { logDiagnostic } from '@/app/lib/logging'
 
-// Administrators upload competition documents (docs/documenti.md): multipart
-// form with olympiadId, editionId, one or more «file» fields and, optionally,
-// alternatives=1 to make the files one group of alternatives. New files have
-// no rules and no opening date: nobody but administrators sees them yet.
+// Administrators upload files into a document folder (docs/documenti.md):
+// multipart form with folderId, an optional variant and one or more «file»
+// fields. The downloaded name starts equal to the uploaded one.
 export async function POST(req: NextRequest) {
     let user
     try {
@@ -25,9 +24,13 @@ export async function POST(req: NextRequest) {
     if (!user.isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
 
     const formData = await req.formData()
-    const olympiadId = String(formData.get('olympiadId') ?? '').trim()
-    const editionId = String(formData.get('editionId') ?? '').trim()
-    if (!olympiadId || !editionId) return NextResponse.json({ error: 'Scegli olimpiade ed edizione' }, { status: 400 })
+    const folderIdValue = formData.get('folderId')
+    if (typeof folderIdValue !== 'string' || !ObjectId.isValid(folderIdValue)) {
+        return NextResponse.json({ error: 'Fascicolo non valido' }, { status: 400 })
+    }
+    const folder = await (await getDocumentFoldersCollection()).findOne({ _id: new ObjectId(folderIdValue) })
+    if (!folder) return NextResponse.json({ error: 'Fascicolo inesistente' }, { status: 400 })
+    const variant = normalizeVariant(String(formData.get('variant') ?? ''))
 
     const uploads = formData.getAll('file').filter((f): f is File => f instanceof File)
     if (!uploads.length) return NextResponse.json({ error: 'Missing file' }, { status: 400 })
@@ -42,10 +45,6 @@ export async function POST(req: NextRequest) {
         buffers.push(buffer)
     }
 
-    const alternatives = formData.get('alternatives') === '1' && uploads.length > 1
-    const groupId = alternatives ? new ObjectId() : null
-    const titles = uploads.map(upload => titleFromFilename(upload.name))
-    const groupTitle = commonTitle(titles)
     const files = await getDocumentFilesCollection()
     const ids: ObjectId[] = []
     try {
@@ -58,9 +57,7 @@ export async function POST(req: NextRequest) {
             try {
                 const now = new Date()
                 await files.insertOne({
-                    _id, olympiadId, editionId, title: groupId ? groupTitle : titles[i],
-                    ...(groupId ? { groupId } : {}), rules: [], opensAt: null, closesAt: null,
-                    filename: upload.name, size: buffers[i].length,
+                    _id, folderId: folder._id, filename: upload.name, downloadName: upload.name, variant, size: buffers[i].length,
                     sha256: createHash('sha256').update(buffers[i]).digest('hex'),
                     uploadedBy: user.email, uploadedOn: now, updatedBy: user.email, updatedOn: now,
                 })
@@ -72,12 +69,12 @@ export async function POST(req: NextRequest) {
         }
     } catch (error) {
         logDiagnostic('app/api/documents/route.upload_failed', error)
-        if (ids.length) appLog('documents.files_uploaded', { editionId, files: ids.length, groupId: groupId?.toString() ?? null }, { userId: user._id })
+        if (ids.length) appLog('documents.files_uploaded', { folderId: folder._id.toString(), files: ids.length }, { userId: user._id })
         return NextResponse.json({
             error: `Salvataggio non riuscito (${ids.length} file salvati): la directory DOCUMENTS_DIR esiste ed è scrivibile?`,
             saved: ids.length,
         }, { status: 500 })
     }
-    appLog('documents.files_uploaded', { editionId, files: ids.length, groupId: groupId?.toString() ?? null }, { userId: user._id })
-    return NextResponse.json({ ids: ids.map(String), groupId: groupId?.toString() ?? null })
+    appLog('documents.files_uploaded', { folderId: folder._id.toString(), files: ids.length }, { userId: user._id })
+    return NextResponse.json({ ids: ids.map(String) })
 }
