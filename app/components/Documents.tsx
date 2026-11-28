@@ -4,6 +4,7 @@ import { gql } from '@apollo/client'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ObjectId } from 'bson'
+import { Download } from 'lucide-react'
 
 import {
     useMyDocumentFoldersQuery, useOpenDocumentFolderMutation, useDocumentFoldersQuery, useDocumentFolderQuery,
@@ -172,19 +173,20 @@ export function HomeDocuments({ ready }: { ready: boolean }) {
 // One row per folder and school. When the folder is open, «Apri» opens it
 // for the school (the files to download are there).
 function FolderList({ folders }: { folders: MyFolder[] }) {
+    const router = useRouter()
     return <table className="table-auto">
         <thead><tr className="border-b">
             <th className="text-left p-2 pr-8">Fascicolo</th>
             <th className="text-left p-2 pr-8">Codice</th>
             <th className="text-left p-2 pr-8">Scuola</th>
-            <th className="text-left p-2">Disponibilità</th>
+            <th className="text-center p-2">Disponibilità</th>
         </tr></thead>
         <tbody>{folders.flatMap(folder => folder.schools.map(school => <tr key={`${folder._id}-${school.code}`}>
             <td className="p-2 pr-8">{folder.title}</td>
             <td className="p-2 pr-8">{school.code}</td>
             <td className="p-2 pr-8">{school.name}{school.city && `, ${school.city}`}</td>
-            <td className="p-2">{folder.open
-                ? <><Link className={linkClass} href={folderHref(folder._id, school.code)}>Apri</Link>
+            <td className="p-2 text-center">{folder.open
+                ? <><Button className="px-3" onClick={() => router.push(folderHref(folder._id, school.code))}>Apri</Button>
                     {folder.closesAt && <span className="text-gray-600"> fino al {formatDate(folder.closesAt)}</span>}</>
                 : <span className="text-gray-600">dal {formatDate(folder.opensAt)}{folder.closesAt && ` al ${formatDate(folder.closesAt)}`}</span>}
             </td>
@@ -337,10 +339,10 @@ function FolderForm({ folder }: { folder: Folder }) {
                 } })
             }}>Salva</Button>
             <Button variant="danger" disabled={folder.nSchools > 0} title={folder.nSchools > 0 ? 'Alcune scuole hanno già aperto il fascicolo' : undefined} onClick={async () => {
-                if (!confirm(`Cancellare il fascicolo «${folder.title}» e i suoi file?`)) return
+                if (!confirm(`Eliminare il fascicolo «${folder.title}» e i suoi file?`)) return
                 const result = await deleteFolder({ variables: { _id: folder._id } })
                 if (result.data?.deleteDocumentFolder) router.push('/documents')
-            }}>Cancella fascicolo</Button>
+            }}>Elimina fascicolo</Button>
         </div>
     </section>
 }
@@ -426,11 +428,12 @@ function Files({ folder, refetch }: { folder: Folder, refetch: () => unknown }) 
                 <thead><tr className="border-b">
                     <th className="p-2"><input type="checkbox" checked={selected.length === files.length}
                         onChange={e => setSelected(e.target.checked ? files.map(f => String(f._id)) : [])} /></th>
-                    <th className="text-left p-2 pr-4">Plico</th>
+                    <th className="text-center p-2 pr-4">Plico</th>
                     <th className="text-left p-2 pr-4">Nome file caricato</th>
                     <th className="text-left p-2 pr-4">Nome file scaricato</th>
-                    <th className="text-right p-2 pr-4">Dimensione</th>
-                    <th className="text-right p-2 pr-4">Download</th>
+                    <th className="text-center p-2 pr-4">Dimensione</th>
+                    <th className="text-center p-2 pr-4">Download</th>
+                    <th className="text-center p-2 pr-4">Scarica</th>
                     <th></th>
                 </tr></thead>
                 <tbody>{files.map(file => <FileRow key={`${file._id}|${file.downloadName}|${file.variant}`} file={file} refetch={refetch}
@@ -461,24 +464,29 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
     return <>
         <tr className="align-top">
             <td className="p-2"><input type="checkbox" checked={selected} onChange={e => onSelect(e.target.checked)} /></td>
-            <td className="p-2 pr-4"><input className={`border p-1 w-20 font-mono ${unsaved(variant !== file.variant)}`} list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></td>
-            <td className="p-2 pr-4"><a className={linkClass} href={`/documents/files/${String(file._id)}`} title={`caricato il ${formatDate(file.uploadedOn)} da ${file.uploadedBy}`}>{file.filename}</a></td>
+            <td className="p-2 pr-4 text-center"><input className={`border p-1 w-20 font-mono text-center ${unsaved(variant !== file.variant)}`} list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></td>
+            <td className="p-2 pr-4" title={`caricato il ${formatDate(file.uploadedOn)} da ${file.uploadedBy}`}>{file.filename}</td>
             <td className="p-2 pr-4"><input className={`border p-1 w-72 ${unsaved(downloadName !== file.downloadName)}`} value={downloadName} onChange={e => setDownloadName(e.target.value)} /></td>
-            <td className="p-2 pr-4 text-right">{formatSize(file.size)}</td>
-            <td className="p-2 pr-4 text-right">{file.nDownloads}</td>
+            <td className="p-2 pr-4 text-center">{formatSize(file.size)}</td>
+            <td className="p-2 pr-4 text-center">{file.nDownloads}</td>
+            <td className="p-2 pr-4 text-center">
+                <a className={`${linkClass} inline-block`} href={`/documents/files/${String(file._id)}`} title={`Scarica ${file.filename}`} aria-label={`Scarica ${file.filename}`}>
+                    <Download size={16} />
+                </a>
+            </td>
             <td className="p-2 space-x-2 whitespace-nowrap">
                 {changed && <Button onClick={async () => {
                     const result = await updateFile({ variables: { _id: file._id, downloadName, variant } })
                     if (result.data) await refetch()
                 }}>Salva</Button>}
                 <Button variant="danger" onClick={async () => {
-                    if (!confirm(`Cancellare il file «${file.filename}»?`)) return
+                    if (!confirm(`Eliminare il file «${file.filename}»?`)) return
                     const result = await deleteFile({ variables: { _id: file._id } })
                     if (result.data?.deleteDocumentFile) await refetch()
-                }}>Cancella</Button>
+                }}>Elimina</Button>
             </td>
         </tr>
-        {(updating.error || deletion.error) && <tr><td></td><td colSpan={6}><ErrorElement error={updating.error || deletion.error} /></td></tr>}
+        {(updating.error || deletion.error) && <tr><td></td><td colSpan={7}><ErrorElement error={updating.error || deletion.error} /></td></tr>}
     </>
 }
 
@@ -511,7 +519,7 @@ function SchoolDownloads({ folderId, schoolCode }: { folderId: string, schoolCod
     type Download = NonNullable<typeof data>['documentDownloads'][number]
     const columns: Column<Download>[] = [
         { key: 'at', header: 'Quando', value: d => new Date(d.at).getTime(), render: d => formatDate(d.at) },
-        { key: 'file', header: 'File', value: d => d.filename, render: d => d.filename || <span className="text-gray-600">(cancellato)</span> },
+        { key: 'file', header: 'File', value: d => d.filename, render: d => d.filename || <span className="text-gray-600">(eliminato)</span> },
         { key: 'variant', header: 'Plico', value: d => d.variant, render: d => <span className="font-mono">{d.variant || '—'}</span> },
         { key: 'user', header: 'Utente', value: d => `${d.userName ?? ''} ${d.userEmail ?? ''}`.trim(), className: 'text-gray-600' },
         { key: 'sha256', header: 'Versione', value: d => d.sha256.slice(0, 8), className: 'font-mono text-gray-600' },

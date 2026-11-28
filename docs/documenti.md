@@ -93,9 +93,9 @@ aveva ancora aperto il fascicolo). Un fascicolo senza plichi non ha
 assegnazioni.
 
 Quello che le scuole hanno ricevuto deve restare noto: un file già scaricato da
-una scuola, o il cui plico è già assegnato a una scuola, non si può cancellare
+una scuola, o il cui plico è già assegnato a una scuola, non si può eliminare
 né spostare in un altro plico; il nome scaricato invece si può sempre cambiare.
-Un fascicolo già aperto da una scuola non si può cancellare. Si possono
+Un fascicolo già aperto da una scuola non si può eliminare. Si possono
 aggiungere file anche dopo l'apertura: le scuole del loro plico li vedono
 subito.
 

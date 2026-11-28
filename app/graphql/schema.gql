@@ -603,7 +603,7 @@ type DocumentSchool {
 type DocumentDownload {
   _id: ObjectId!
   fileId: ObjectId!
-  """Nome attuale del file, vuoto se è stato cancellato"""
+  """Nome attuale del file, vuoto se è stato eliminato"""
   filename: String!
   variant: String!
   sha256: String!

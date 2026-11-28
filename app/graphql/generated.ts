@@ -96,7 +96,7 @@ export type DocumentDownload = {
   _id: Scalars['ObjectId']['output'];
   at: Scalars['Timestamp']['output'];
   fileId: Scalars['ObjectId']['output'];
-  /** Nome attuale del file, vuoto se è stato cancellato */
+  /** Nome attuale del file, vuoto se è stato eliminato */
   filename: Scalars['String']['output'];
   /** Assente per i download degli amministratori */
   schoolCode?: Maybe<Scalars['String']['output']>;
