@@ -45,6 +45,10 @@ Il fascicolo ha una data di apertura e una di chiusura, facoltative
 - fuori dalla finestra nessun RI apre il fascicolo, scarica o riceve una
   variante.
 
+Un fascicolo programmato per aprirsi più avanti compare già agli RI con il nome
+e la data di apertura (ed eventualmente di chiusura), ma senza i collegamenti
+alle scuole finché non si apre. Un fascicolo chiuso non compare più.
+
 ## Chi apre il fascicolo
 
 - Gli **amministratori di Olifogli** vedono e scaricano tutto, in ogni momento
@@ -71,7 +75,7 @@ allora la scuola ha sempre quella variante. L'assegnazione è per scuola (codice
 meccanografico) e fascicolo, non per utente. L'indice unico su (`folderId`,
 `schoolCode`) fa sì che due aperture contemporanee concordino sulla stessa
 variante (`assignFolderVariant` in `app/lib/documentsServer.ts`). La variante
-non è segreta: la pagina la mostra, e può comparire nel nome dei file.
+non è segreta e può comparire nel nome dei file.
 
 La scuola vede i file della sua variante e quelli senza variante
 (`filesForVariant`) e li scarica da

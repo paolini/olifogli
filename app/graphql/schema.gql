@@ -613,12 +613,15 @@ type MyDocumentSchool {
   variant: String
 }
 
-"""Fascicolo aperto che l'utente può consultare come RI di una o più scuole."""
+"""Fascicolo aperto, o che aprirà, che l'utente può consultare come RI di una o più scuole."""
 type MyDocumentFolder {
   _id: ObjectId!
   title: String!
   olympiadId: String!
   editionId: String!
+  """false se aprirà più avanti (opensAt)"""
+  open: Boolean!
+  opensAt: Timestamp!
   closesAt: Timestamp
   schools: [MyDocumentSchool!]!
 }
@@ -671,7 +674,7 @@ type Query {
   documentAssignments(folderId: ObjectId!): [DocumentAssignment!]!
   """Solo amministratori: download dei file del fascicolo, dal più recente."""
   documentDownloads(folderId: ObjectId!): [DocumentDownload!]!
-  """Fascicoli aperti che l'utente può consultare come RI, letti da olimpiadi-scientifiche."""
+  """Fascicoli aperti o che apriranno che l'utente può consultare come RI, letti da olimpiadi-scientifiche."""
   myDocumentFolders: [MyDocumentFolder!]!
 
   hello: String

@@ -29,7 +29,7 @@ import useProfile from '../lib/useProfile'
 
 const MY_FOLDERS = gql`
     query MyDocumentFolders {
-        myDocumentFolders { _id title olympiadId editionId closesAt schools { code name city variant } }
+        myDocumentFolders { _id title olympiadId editionId open opensAt closesAt schools { code name city variant } }
     }
 `
 const OPEN_FOLDER = gql`
@@ -108,6 +108,8 @@ function toLocalInput(date: string | Date | null | undefined) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 const fromLocalInput = (value: string) => value ? new Date(value) : null
+// Inputs changed and not saved yet.
+const unsaved = (changed: boolean) => changed ? 'bg-yellow-100' : ''
 
 function folderState(folder: Pick<Folder, 'open' | 'opensAt' | 'rules'>) {
     if (!folder.opensAt) return 'bozza'
@@ -138,13 +140,15 @@ function MyFolders() {
         {data && !data.myDocumentFolders.length && <p>Non ci sono documenti da scaricare per le tue scuole.</p>}
         {data?.myDocumentFolders.map(folder => <div key={String(folder._id)} className="space-y-1">
             <h3 className="font-bold">{folder.title}</h3>
-            {folder.closesAt && <p className="text-gray-600">Disponibile fino al {formatDate(folder.closesAt)}.</p>}
-            <ul className="list-disc pl-6">{folder.schools.map(school => <li key={school.code}>
+            {!folder.open
+                ? <p className="text-gray-600">Disponibile dal {formatDate(folder.opensAt)}{folder.closesAt && ` al ${formatDate(folder.closesAt)}`}.</p>
+                : folder.closesAt && <p className="text-gray-600">Disponibile fino al {formatDate(folder.closesAt)}.</p>}
+            {folder.open && <ul className="list-disc pl-6">{folder.schools.map(school => <li key={school.code}>
                 <Link className={linkClass} href={folderHref(folder._id, school.code)}>
                     {school.name}{school.city && `, ${school.city}`}
                 </Link> <span className="font-mono text-gray-600">{school.code}</span>
                 {school.variant && <span className="text-gray-600"> (variante {school.variant})</span>}
-            </li>)}</ul>
+            </li>)}</ul>}
         </div>)}
     </section>
 }
@@ -162,8 +166,7 @@ function OpenedFolder({ folderId, schoolCode }: { folderId: string, schoolCode: 
         <ErrorElement error={error} />
         {folder && <>
             <h2 className="text-lg font-bold">{folder.title}</h2>
-            <p>{folder.schoolName} <span className="font-mono text-gray-600">{folder.schoolCode}</span>
-                {folder.variant && <> · la tua scuola ha la <b>variante {folder.variant}</b></>}</p>
+            <p>{folder.schoolName} <span className="font-mono text-gray-600">{folder.schoolCode}</span></p>
             {folder.closesAt && <p className="text-gray-600">Disponibile fino al {formatDate(folder.closesAt)}.</p>}
             {!folder.files.length && <p>Nessun file.</p>}
             <ul className="list-disc pl-6">{folder.files.map(file => <li key={String(file._id)}>
@@ -264,6 +267,7 @@ function FolderForm({ folder }: { folder: Folder }) {
     const [closesAt, setClosesAt] = useState(toLocalInput(folder.closesAt))
     const [updateFolder, { error }] = useUpdateDocumentFolderMutation({ onError: () => {} })
     const [deleteFolder, deletion] = useDeleteDocumentFolderMutation({ refetchQueries: [FOLDERS], onError: () => {} })
+    const saved = { title: folder.title, ri: folder.rules.some(r => r.kind === 'ri'), opensAt: toLocalInput(folder.opensAt), closesAt: toLocalInput(folder.closesAt) }
     return <section className="space-y-2">
         <h2 className="text-lg font-bold">{folder.title}</h2>
         <p className="text-gray-600">
@@ -272,13 +276,13 @@ function FolderForm({ folder }: { folder: Folder }) {
         <ErrorElement error={error || deletion.error} />
         <div className="grid grid-cols-[auto_1fr] gap-2 items-center max-w-2xl">
             <label>Nome</label>
-            <input className="border p-1" value={title} onChange={e => setTitle(e.target.value)} />
+            <input className={`border p-1 ${unsaved(title !== saved.title)}`} value={title} onChange={e => setTitle(e.target.value)} />
             <label>Chi apre</label>
-            <label><input type="checkbox" checked={ri} onChange={e => setRi(e.target.checked)} /> RI di un’iscrizione valida all’edizione (altrimenti solo amministratori)</label>
+            <label className={unsaved(ri !== saved.ri)}><input type="checkbox" checked={ri} onChange={e => setRi(e.target.checked)} /> RI di un’iscrizione valida all’edizione (altrimenti solo amministratori)</label>
             <label>Apertura</label>
-            <div><input type="datetime-local" className="border p-1" value={opensAt} onChange={e => setOpensAt(e.target.value)} /> <span className="text-gray-600">senza data non è disponibile</span></div>
+            <div><input type="datetime-local" className={`border p-1 ${unsaved(opensAt !== saved.opensAt)}`} value={opensAt} onChange={e => setOpensAt(e.target.value)} /> <span className="text-gray-600">senza data non è disponibile</span></div>
             <label>Chiusura</label>
-            <div><input type="datetime-local" className="border p-1" value={closesAt} onChange={e => setClosesAt(e.target.value)} /> <span className="text-gray-600">senza data non chiude</span></div>
+            <div><input type="datetime-local" className={`border p-1 ${unsaved(closesAt !== saved.closesAt)}`} value={closesAt} onChange={e => setClosesAt(e.target.value)} /> <span className="text-gray-600">senza data non chiude</span></div>
         </div>
         <div className="flex gap-2">
             <Button onClick={async () => {
@@ -412,8 +416,8 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
     return <>
         <tr className="align-top">
             <td className="p-2"><input type="checkbox" checked={selected} onChange={e => onSelect(e.target.checked)} /></td>
-            <td className="p-2 pr-4"><input className="border p-1 w-20 font-mono" list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></td>
-            <td className="p-2 pr-4"><input className="border p-1 w-72" value={downloadName} onChange={e => setDownloadName(e.target.value)} /></td>
+            <td className="p-2 pr-4"><input className={`border p-1 w-20 font-mono ${unsaved(variant !== file.variant)}`} list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></td>
+            <td className="p-2 pr-4"><input className={`border p-1 w-72 ${unsaved(downloadName !== file.downloadName)}`} value={downloadName} onChange={e => setDownloadName(e.target.value)} /></td>
             <td className="p-2 pr-4"><a className={linkClass} href={`/documents/files/${String(file._id)}`} title={`caricato il ${formatDate(file.uploadedOn)} da ${file.uploadedBy}`}>{file.filename}</a></td>
             <td className="p-2 pr-4 text-right">{formatSize(file.size)}</td>
             <td className="p-2 pr-4 text-right">{file.nDownloads}</td>

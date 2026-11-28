@@ -570,13 +570,16 @@ export type MyDocumentFile = {
   downloadName: Scalars['String']['output'];
 };
 
-/** Fascicolo aperto che l'utente può consultare come RI di una o più scuole. */
+/** Fascicolo aperto, o che aprirà, che l'utente può consultare come RI di una o più scuole. */
 export type MyDocumentFolder = {
   __typename?: 'MyDocumentFolder';
   _id: Scalars['ObjectId']['output'];
   closesAt?: Maybe<Scalars['Timestamp']['output']>;
   editionId: Scalars['String']['output'];
   olympiadId: Scalars['String']['output'];
+  /** false se aprirà più avanti (opensAt) */
+  open: Scalars['Boolean']['output'];
+  opensAt: Scalars['Timestamp']['output'];
   schools: Array<MyDocumentSchool>;
   title: Scalars['String']['output'];
 };
@@ -881,7 +884,7 @@ export type Query = {
   getSetting?: Maybe<Setting>;
   hello?: Maybe<Scalars['String']['output']>;
   me?: Maybe<User>;
-  /** Fascicoli aperti che l'utente può consultare come RI, letti da olimpiadi-scientifiche. */
+  /** Fascicoli aperti o che apriranno che l'utente può consultare come RI, letti da olimpiadi-scientifiche. */
   myDocumentFolders: Array<MyDocumentFolder>;
   olifogliWorkerStatus: OlifogliWorkerStatus;
   /** Numero di lavori Olimanager in attesa, in preparazione o in corso. */
@@ -1401,7 +1404,7 @@ export type AddRowsMutation = { __typename?: 'Mutation', addRows?: number | null
 export type MyDocumentFoldersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MyDocumentFoldersQuery = { __typename?: 'Query', myDocumentFolders: Array<{ __typename?: 'MyDocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, closesAt?: Date | null, schools: Array<{ __typename?: 'MyDocumentSchool', code: string, name: string, city: string, variant?: string | null }> }> };
+export type MyDocumentFoldersQuery = { __typename?: 'Query', myDocumentFolders: Array<{ __typename?: 'MyDocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, open: boolean, opensAt: Date, closesAt?: Date | null, schools: Array<{ __typename?: 'MyDocumentSchool', code: string, name: string, city: string, variant?: string | null }> }> };
 
 export type OpenDocumentFolderMutationVariables = Exact<{
   folderId: Scalars['ObjectId']['input'];
@@ -2240,6 +2243,8 @@ export const MyDocumentFoldersDocument = gql`
     title
     olympiadId
     editionId
+    open
+    opensAt
     closesAt
     schools {
       code
@@ -6455,6 +6460,8 @@ export type MyDocumentFolderResolvers<ContextType = any, ParentType extends Reso
   closesAt?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
   editionId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   olympiadId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  open?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  opensAt?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
   schools?: Resolver<Array<ResolversTypes['MyDocumentSchool']>, ParentType, ContextType>;
   title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;

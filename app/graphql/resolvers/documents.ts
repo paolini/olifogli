@@ -18,7 +18,7 @@ import type { Context } from '../types'
 
 // Competition documents (docs/documenti.md): folders of files with variants.
 // Only administrators manage folders and files and see assignments and
-// downloads; RI see the open folders of their schools (myDocumentFolders),
+// downloads; RI see the folders of their schools (myDocumentFolders),
 // open them (openDocumentFolder, which assigns the variant) and download
 // through /documents/download/….
 
@@ -114,13 +114,14 @@ export async function documentDownloads(_: unknown, args: { folderId: ObjectId }
     }))
 }
 
-// Open folders the user may consult as RI, with the schools and their variants.
+// Folders the user may consult as RI, with the schools and their variants:
+// the open ones and those scheduled to open, shown with their opening date.
 export async function myDocumentFolders(_: unknown, __: unknown, context: Context) {
     const user = await get_authenticated_user(context)
     const now = new Date()
     const folders = (await (await getDocumentFoldersCollection())
-        .find({ 'rules.0': { $exists: true }, opensAt: { $lte: now } }, { sort: { opensAt: -1, title: 1 } }).toArray())
-        .filter(folder => isDocumentOpen(folder, now))
+        .find({ 'rules.0': { $exists: true }, opensAt: { $ne: null } }, { sort: { opensAt: -1, title: 1 } }).toArray())
+        .filter(folder => isDocumentOpen(folder, now) || folder.opensAt! > now)
     if (!folders.length) return []
     if (!context.req) throw new Error('Sessione HTTP richiesta.')
     const req = context.req
@@ -134,7 +135,7 @@ export async function myDocumentFolders(_: unknown, __: unknown, context: Contex
         if (!codes.length) continue
         result.push({
             _id: folder._id, title: folder.title, olympiadId: folder.olympiadId, editionId: folder.editionId,
-            closesAt: folder.closesAt ?? null,
+            open: isDocumentOpen(folder, now), opensAt: folder.opensAt!, closesAt: folder.closesAt ?? null,
             schools: codes.map(code => {
                 const school = schools.find(s => s.editionId === folder.editionId && normalizeSchoolCode(s.code) === code)
                 return {
