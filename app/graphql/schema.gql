@@ -583,12 +583,17 @@ type DocumentFolder {
   nDownloads: Int!
 }
 
-type DocumentAssignment {
-  schoolCode: String!
-  variant: String!
-  assignedOn: Timestamp!
+"""Una scuola che ha aperto il fascicolo o scaricato qualcosa; schoolCode null raccoglie i download degli amministratori."""
+type DocumentSchool {
+  schoolCode: String
+  """Assente se il fascicolo non ha varianti"""
+  variant: String
+  """Prima apertura del fascicolo, se la scuola ha una variante"""
+  assignedOn: Timestamp
   """Email di chi ha aperto il fascicolo, se l'utente esiste ancora"""
   assignedToEmail: String
+  nDownloads: Int!
+  lastDownloadAt: Timestamp
 }
 
 type DocumentDownload {
@@ -670,10 +675,10 @@ type Query {
   documentFolders: [DocumentFolder!]!
   """Solo amministratori."""
   documentFolder(_id: ObjectId!): DocumentFolder
-  """Solo amministratori: scuola → variante."""
-  documentAssignments(folderId: ObjectId!): [DocumentAssignment!]!
-  """Solo amministratori: download dei file del fascicolo, dal più recente."""
-  documentDownloads(folderId: ObjectId!): [DocumentDownload!]!
+  """Solo amministratori: le scuole che hanno aperto il fascicolo o scaricato, con variante e numero di download."""
+  documentSchools(folderId: ObjectId!): [DocumentSchool!]!
+  """Solo amministratori: download di una scuola (schoolCode null: degli amministratori), dal più recente."""
+  documentDownloads(folderId: ObjectId!, schoolCode: String): [DocumentDownload!]!
   """Fascicoli aperti o che apriranno che l'utente può consultare come RI, letti da olimpiadi-scientifiche."""
   myDocumentFolders: [MyDocumentFolder!]!
 

@@ -91,15 +91,6 @@ export type DistributionReport = {
   variance?: Maybe<Scalars['Float']['output']>;
 };
 
-export type DocumentAssignment = {
-  __typename?: 'DocumentAssignment';
-  assignedOn: Scalars['Timestamp']['output'];
-  /** Email di chi ha aperto il fascicolo, se l'utente esiste ancora */
-  assignedToEmail?: Maybe<Scalars['String']['output']>;
-  schoolCode: Scalars['String']['output'];
-  variant: Scalars['String']['output'];
-};
-
 export type DocumentDownload = {
   __typename?: 'DocumentDownload';
   _id: Scalars['ObjectId']['output'];
@@ -162,6 +153,20 @@ export type DocumentRule = {
 
 export type DocumentRuleInput = {
   kind: Scalars['String']['input'];
+};
+
+/** Una scuola che ha aperto il fascicolo o scaricato qualcosa; schoolCode null raccoglie i download degli amministratori. */
+export type DocumentSchool = {
+  __typename?: 'DocumentSchool';
+  /** Prima apertura del fascicolo, se la scuola ha una variante */
+  assignedOn?: Maybe<Scalars['Timestamp']['output']>;
+  /** Email di chi ha aperto il fascicolo, se l'utente esiste ancora */
+  assignedToEmail?: Maybe<Scalars['String']['output']>;
+  lastDownloadAt?: Maybe<Scalars['Timestamp']['output']>;
+  nDownloads: Scalars['Int']['output'];
+  schoolCode?: Maybe<Scalars['String']['output']>;
+  /** Assente se il fascicolo non ha varianti */
+  variant?: Maybe<Scalars['String']['output']>;
 };
 
 export type DocumentVariant = {
@@ -873,14 +878,14 @@ export type Query = {
   appLogs: AppLogs;
   config?: Maybe<Config>;
   cursors: Array<UserCursor>;
-  /** Solo amministratori: scuola → variante. */
-  documentAssignments: Array<DocumentAssignment>;
-  /** Solo amministratori: download dei file del fascicolo, dal più recente. */
+  /** Solo amministratori: download di una scuola (schoolCode null: degli amministratori), dal più recente. */
   documentDownloads: Array<DocumentDownload>;
   /** Solo amministratori. */
   documentFolder?: Maybe<DocumentFolder>;
   /** Solo amministratori: fascicoli di documenti di gara, dal più recente. */
   documentFolders: Array<DocumentFolder>;
+  /** Solo amministratori: le scuole che hanno aperto il fascicolo o scaricato, con variante e numero di download. */
+  documentSchools: Array<DocumentSchool>;
   getSetting?: Maybe<Setting>;
   hello?: Maybe<Scalars['String']['output']>;
   me?: Maybe<User>;
@@ -934,18 +939,19 @@ export type QueryCursorsArgs = {
 };
 
 
-export type QueryDocumentAssignmentsArgs = {
-  folderId: Scalars['ObjectId']['input'];
-};
-
-
 export type QueryDocumentDownloadsArgs = {
   folderId: Scalars['ObjectId']['input'];
+  schoolCode?: InputMaybe<Scalars['String']['input']>;
 };
 
 
 export type QueryDocumentFolderArgs = {
   _id: Scalars['ObjectId']['input'];
+};
+
+
+export type QueryDocumentSchoolsArgs = {
+  folderId: Scalars['ObjectId']['input'];
 };
 
 
@@ -1428,15 +1434,16 @@ export type DocumentFolderQueryVariables = Exact<{
 
 export type DocumentFolderQuery = { __typename?: 'Query', documentFolder?: { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> } | null };
 
-export type DocumentAssignmentsQueryVariables = Exact<{
+export type DocumentSchoolsQueryVariables = Exact<{
   folderId: Scalars['ObjectId']['input'];
 }>;
 
 
-export type DocumentAssignmentsQuery = { __typename?: 'Query', documentAssignments: Array<{ __typename?: 'DocumentAssignment', schoolCode: string, variant: string, assignedOn: Date, assignedToEmail?: string | null }> };
+export type DocumentSchoolsQuery = { __typename?: 'Query', documentSchools: Array<{ __typename?: 'DocumentSchool', schoolCode?: string | null, variant?: string | null, assignedOn?: Date | null, assignedToEmail?: string | null, nDownloads: number, lastDownloadAt?: Date | null }> };
 
 export type DocumentDownloadsQueryVariables = Exact<{
   folderId: Scalars['ObjectId']['input'];
+  schoolCode?: InputMaybe<Scalars['String']['input']>;
 }>;
 
 
@@ -2408,52 +2415,54 @@ export type DocumentFolderQueryHookResult = ReturnType<typeof useDocumentFolderQ
 export type DocumentFolderLazyQueryHookResult = ReturnType<typeof useDocumentFolderLazyQuery>;
 export type DocumentFolderSuspenseQueryHookResult = ReturnType<typeof useDocumentFolderSuspenseQuery>;
 export type DocumentFolderQueryResult = Apollo.QueryResult<DocumentFolderQuery, DocumentFolderQueryVariables>;
-export const DocumentAssignmentsDocument = gql`
-    query DocumentAssignments($folderId: ObjectId!) {
-  documentAssignments(folderId: $folderId) {
+export const DocumentSchoolsDocument = gql`
+    query DocumentSchools($folderId: ObjectId!) {
+  documentSchools(folderId: $folderId) {
     schoolCode
     variant
     assignedOn
     assignedToEmail
+    nDownloads
+    lastDownloadAt
   }
 }
     `;
 
 /**
- * __useDocumentAssignmentsQuery__
+ * __useDocumentSchoolsQuery__
  *
- * To run a query within a React component, call `useDocumentAssignmentsQuery` and pass it any options that fit your needs.
- * When your component renders, `useDocumentAssignmentsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useDocumentSchoolsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useDocumentSchoolsQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useDocumentAssignmentsQuery({
+ * const { data, loading, error } = useDocumentSchoolsQuery({
  *   variables: {
  *      folderId: // value for 'folderId'
  *   },
  * });
  */
-export function useDocumentAssignmentsQuery(baseOptions: Apollo.QueryHookOptions<DocumentAssignmentsQuery, DocumentAssignmentsQueryVariables> & ({ variables: DocumentAssignmentsQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+export function useDocumentSchoolsQuery(baseOptions: Apollo.QueryHookOptions<DocumentSchoolsQuery, DocumentSchoolsQueryVariables> & ({ variables: DocumentSchoolsQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
         const options = {...defaultOptions, ...baseOptions}
-        return Apollo.useQuery<DocumentAssignmentsQuery, DocumentAssignmentsQueryVariables>(DocumentAssignmentsDocument, options);
+        return Apollo.useQuery<DocumentSchoolsQuery, DocumentSchoolsQueryVariables>(DocumentSchoolsDocument, options);
       }
-export function useDocumentAssignmentsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<DocumentAssignmentsQuery, DocumentAssignmentsQueryVariables>) {
+export function useDocumentSchoolsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<DocumentSchoolsQuery, DocumentSchoolsQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return Apollo.useLazyQuery<DocumentAssignmentsQuery, DocumentAssignmentsQueryVariables>(DocumentAssignmentsDocument, options);
+          return Apollo.useLazyQuery<DocumentSchoolsQuery, DocumentSchoolsQueryVariables>(DocumentSchoolsDocument, options);
         }
-export function useDocumentAssignmentsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<DocumentAssignmentsQuery, DocumentAssignmentsQueryVariables>) {
+export function useDocumentSchoolsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<DocumentSchoolsQuery, DocumentSchoolsQueryVariables>) {
           const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
-          return Apollo.useSuspenseQuery<DocumentAssignmentsQuery, DocumentAssignmentsQueryVariables>(DocumentAssignmentsDocument, options);
+          return Apollo.useSuspenseQuery<DocumentSchoolsQuery, DocumentSchoolsQueryVariables>(DocumentSchoolsDocument, options);
         }
-export type DocumentAssignmentsQueryHookResult = ReturnType<typeof useDocumentAssignmentsQuery>;
-export type DocumentAssignmentsLazyQueryHookResult = ReturnType<typeof useDocumentAssignmentsLazyQuery>;
-export type DocumentAssignmentsSuspenseQueryHookResult = ReturnType<typeof useDocumentAssignmentsSuspenseQuery>;
-export type DocumentAssignmentsQueryResult = Apollo.QueryResult<DocumentAssignmentsQuery, DocumentAssignmentsQueryVariables>;
+export type DocumentSchoolsQueryHookResult = ReturnType<typeof useDocumentSchoolsQuery>;
+export type DocumentSchoolsLazyQueryHookResult = ReturnType<typeof useDocumentSchoolsLazyQuery>;
+export type DocumentSchoolsSuspenseQueryHookResult = ReturnType<typeof useDocumentSchoolsSuspenseQuery>;
+export type DocumentSchoolsQueryResult = Apollo.QueryResult<DocumentSchoolsQuery, DocumentSchoolsQueryVariables>;
 export const DocumentDownloadsDocument = gql`
-    query DocumentDownloads($folderId: ObjectId!) {
-  documentDownloads(folderId: $folderId) {
+    query DocumentDownloads($folderId: ObjectId!, $schoolCode: String) {
+  documentDownloads(folderId: $folderId, schoolCode: $schoolCode) {
     _id
     fileId
     filename
@@ -2480,6 +2489,7 @@ export const DocumentDownloadsDocument = gql`
  * const { data, loading, error } = useDocumentDownloadsQuery({
  *   variables: {
  *      folderId: // value for 'folderId'
+ *      schoolCode: // value for 'schoolCode'
  *   },
  * });
  */
@@ -6074,12 +6084,12 @@ export type ResolversTypes = {
   Config: ResolverTypeWrapper<Config>;
   Data: ResolverTypeWrapper<Scalars['Data']['output']>;
   DistributionReport: ResolverTypeWrapper<DistributionReport>;
-  DocumentAssignment: ResolverTypeWrapper<DocumentAssignment>;
   DocumentDownload: ResolverTypeWrapper<Omit<DocumentDownload, '_id' | 'fileId'> & { _id: ResolversTypes['ObjectId'], fileId: ResolversTypes['ObjectId'] }>;
   DocumentFile: ResolverTypeWrapper<Omit<DocumentFile, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
   DocumentFolder: ResolverTypeWrapper<Omit<DocumentFolder, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
   DocumentRule: ResolverTypeWrapper<DocumentRule>;
   DocumentRuleInput: DocumentRuleInput;
+  DocumentSchool: ResolverTypeWrapper<DocumentSchool>;
   DocumentVariant: ResolverTypeWrapper<DocumentVariant>;
   ExerciseDistributionAnswers: ResolverTypeWrapper<ExerciseDistributionAnswers>;
   ExerciseDistributionItem: ResolverTypeWrapper<ExerciseDistributionItem>;
@@ -6163,12 +6173,12 @@ export type ResolversParentTypes = {
   Config: Config;
   Data: Scalars['Data']['output'];
   DistributionReport: DistributionReport;
-  DocumentAssignment: DocumentAssignment;
   DocumentDownload: Omit<DocumentDownload, '_id' | 'fileId'> & { _id: ResolversParentTypes['ObjectId'], fileId: ResolversParentTypes['ObjectId'] };
   DocumentFile: Omit<DocumentFile, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
   DocumentFolder: Omit<DocumentFolder, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
   DocumentRule: DocumentRule;
   DocumentRuleInput: DocumentRuleInput;
+  DocumentSchool: DocumentSchool;
   DocumentVariant: DocumentVariant;
   ExerciseDistributionAnswers: ExerciseDistributionAnswers;
   ExerciseDistributionItem: ExerciseDistributionItem;
@@ -6302,14 +6312,6 @@ export type DistributionReportResolvers<ContextType = any, ParentType extends Re
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
-export type DocumentAssignmentResolvers<ContextType = any, ParentType extends ResolversParentTypes['DocumentAssignment'] = ResolversParentTypes['DocumentAssignment']> = {
-  assignedOn?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
-  assignedToEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  schoolCode?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  variant?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
-};
-
 export type DocumentDownloadResolvers<ContextType = any, ParentType extends ResolversParentTypes['DocumentDownload'] = ResolversParentTypes['DocumentDownload']> = {
   _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
   at?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
@@ -6357,6 +6359,16 @@ export type DocumentFolderResolvers<ContextType = any, ParentType extends Resolv
 
 export type DocumentRuleResolvers<ContextType = any, ParentType extends ResolversParentTypes['DocumentRule'] = ResolversParentTypes['DocumentRule']> = {
   kind?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type DocumentSchoolResolvers<ContextType = any, ParentType extends ResolversParentTypes['DocumentSchool'] = ResolversParentTypes['DocumentSchool']> = {
+  assignedOn?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
+  assignedToEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  lastDownloadAt?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
+  nDownloads?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  schoolCode?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  variant?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -6726,10 +6738,10 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   appLogs?: Resolver<ResolversTypes['AppLogs'], ParentType, ContextType, Partial<QueryAppLogsArgs>>;
   config?: Resolver<Maybe<ResolversTypes['Config']>, ParentType, ContextType>;
   cursors?: Resolver<Array<ResolversTypes['UserCursor']>, ParentType, ContextType, RequireFields<QueryCursorsArgs, 'sheetId'>>;
-  documentAssignments?: Resolver<Array<ResolversTypes['DocumentAssignment']>, ParentType, ContextType, RequireFields<QueryDocumentAssignmentsArgs, 'folderId'>>;
   documentDownloads?: Resolver<Array<ResolversTypes['DocumentDownload']>, ParentType, ContextType, RequireFields<QueryDocumentDownloadsArgs, 'folderId'>>;
   documentFolder?: Resolver<Maybe<ResolversTypes['DocumentFolder']>, ParentType, ContextType, RequireFields<QueryDocumentFolderArgs, '_id'>>;
   documentFolders?: Resolver<Array<ResolversTypes['DocumentFolder']>, ParentType, ContextType>;
+  documentSchools?: Resolver<Array<ResolversTypes['DocumentSchool']>, ParentType, ContextType, RequireFields<QueryDocumentSchoolsArgs, 'folderId'>>;
   getSetting?: Resolver<Maybe<ResolversTypes['Setting']>, ParentType, ContextType, RequireFields<QueryGetSettingArgs, 'key'>>;
   hello?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   me?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
@@ -7005,11 +7017,11 @@ export type Resolvers<ContextType = any> = {
   Config?: ConfigResolvers<ContextType>;
   Data?: GraphQLScalarType;
   DistributionReport?: DistributionReportResolvers<ContextType>;
-  DocumentAssignment?: DocumentAssignmentResolvers<ContextType>;
   DocumentDownload?: DocumentDownloadResolvers<ContextType>;
   DocumentFile?: DocumentFileResolvers<ContextType>;
   DocumentFolder?: DocumentFolderResolvers<ContextType>;
   DocumentRule?: DocumentRuleResolvers<ContextType>;
+  DocumentSchool?: DocumentSchoolResolvers<ContextType>;
   DocumentVariant?: DocumentVariantResolvers<ContextType>;
   ExerciseDistributionAnswers?: ExerciseDistributionAnswersResolvers<ContextType>;
   ExerciseDistributionItem?: ExerciseDistributionItemResolvers<ContextType>;

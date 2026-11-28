@@ -7,13 +7,15 @@ import { ObjectId } from 'bson'
 
 import {
     useMyDocumentFoldersQuery, useOpenDocumentFolderMutation, useDocumentFoldersQuery, useDocumentFolderQuery,
-    useDocumentAssignmentsQuery, useDocumentDownloadsQuery, useAddDocumentFolderMutation, useUpdateDocumentFolderMutation,
+    useDocumentSchoolsQuery, useDocumentDownloadsQuery, useAddDocumentFolderMutation, useUpdateDocumentFolderMutation,
     useDeleteDocumentFolderMutation, useUpdateDocumentFileMutation, useSetDocumentFilesVariantMutation, useDeleteDocumentFileMutation,
     type DocumentFolderQuery, type MyDocumentFoldersQuery,
 } from '../graphql/generated'
 import Button from './Button'
 import ErrorElement from './Error'
 import Loading from './Loading'
+import { HeaderBreadcrumbs, type Breadcrumb } from './BreadcrumbsProvider'
+import DataTable, { type Column } from './DataTable'
 import { useOlympiads, editionLabel } from './OlimanagerOlympiads'
 import { myTimestamp, pluralize } from '../lib/util'
 import useProfile from '../lib/useProfile'
@@ -55,14 +57,14 @@ const FOLDER = gql`
     query DocumentFolder($_id: ObjectId!) { documentFolder(_id: $_id) { ...DocumentFolderFields } }
     ${FOLDER_FIELDS}
 `
-const ASSIGNMENTS = gql`
-    query DocumentAssignments($folderId: ObjectId!) {
-        documentAssignments(folderId: $folderId) { schoolCode variant assignedOn assignedToEmail }
+const SCHOOLS = gql`
+    query DocumentSchools($folderId: ObjectId!) {
+        documentSchools(folderId: $folderId) { schoolCode variant assignedOn assignedToEmail nDownloads lastDownloadAt }
     }
 `
 const DOWNLOADS = gql`
-    query DocumentDownloads($folderId: ObjectId!) {
-        documentDownloads(folderId: $folderId) { _id fileId filename variant sha256 schoolCode userEmail userName at }
+    query DocumentDownloads($folderId: ObjectId!, $schoolCode: String) {
+        documentDownloads(folderId: $folderId, schoolCode: $schoolCode) { _id fileId filename variant sha256 schoolCode userEmail userName at }
     }
 `
 const ADD_FOLDER = gql`
@@ -97,6 +99,14 @@ type FolderFile = Folder['files'][number]
 const linkClass = 'text-blue-600 hover:text-blue-800'
 const formatSize = (size: number) => size < 1024 * 1024 ? `${Math.ceil(size / 1024)} kB` : `${(size / 1024 / 1024).toFixed(1)} MB`
 const formatDate = (date: string | Date | null | undefined) => date ? myTimestamp(date) : '—'
+// Navbar breadcrumbs: «documenti», then the folder and the school.
+const ROOT_CRUMB: Breadcrumb = { label: 'documenti', title: 'documenti di gara', href: '/documents' }
+const Crumbs = ({ crumbs }: { crumbs: Breadcrumb[] }) => <HeaderBreadcrumbs breadcrumbs={[ROOT_CRUMB, ...crumbs]} />
+
+// Value of ?downloads= for the downloads of administrators (not a school code).
+const ADMINS = '*'
+const downloadsHref = (folderId: unknown, schoolCode: string | null) =>
+    `/documents?folder=${String(folderId)}&downloads=${encodeURIComponent(schoolCode ?? ADMINS)}`
 const folderHref = (folderId: unknown, schoolCode?: string) =>
     `/documents?folder=${String(folderId)}${schoolCode ? `&school=${encodeURIComponent(schoolCode)}` : ''}`
 
@@ -122,10 +132,13 @@ export default function Documents() {
     const params = useSearchParams()
     const folderId = params.get('folder')
     const school = params.get('school')
+    const downloads = params.get('downloads')
     if (profile === undefined) return <Loading />
     if (folderId && school) return <OpenedFolder folderId={folderId} schoolCode={school} />
+    if (folderId && downloads && profile?.isAdmin) return <SchoolDownloads folderId={folderId} schoolCode={downloads === ADMINS ? null : downloads} />
     if (folderId && profile?.isAdmin) return <FolderAdmin folderId={folderId} />
     return <div className="p-2 space-y-6">
+        <HeaderBreadcrumbs breadcrumbs={[{ label: ROOT_CRUMB.label, title: ROOT_CRUMB.title }]} />
         <MyFolders />
         {profile?.isAdmin && <FoldersAdmin />}
     </div>
@@ -190,7 +203,7 @@ function OpenedFolder({ folderId, schoolCode }: { folderId: string, schoolCode: 
     }, [openFolder, folderId, schoolCode])
     const folder = data?.openDocumentFolder
     return <div className="p-2 space-y-3">
-        <p><Link className={linkClass} href="/documents">← tutti i documenti</Link></p>
+        <Crumbs crumbs={[{ label: folder?.title ?? 'fascicolo' }, { label: schoolCode, title: folder?.schoolName }]} />
         {loading && <Loading />}
         <ErrorElement error={error} />
         {folder && <>
@@ -274,7 +287,7 @@ function FolderAdmin({ folderId }: { folderId: string }) {
     const folder = data?.documentFolder
     if (loading && !data) return <Loading />
     return <div className="p-2 space-y-6">
-        <p><Link className={linkClass} href="/documents">← tutti i fascicoli</Link></p>
+        <Crumbs crumbs={[{ label: folder?.title ?? 'fascicolo' }]} />
         <ErrorElement error={error} />
         {data && !folder && <ErrorElement error="Fascicolo non trovato." />}
         {folder && <>
@@ -282,8 +295,7 @@ function FolderAdmin({ folderId }: { folderId: string }) {
             <Upload folderId={folder._id} variants={folder.variants.map(v => v.name)} onUploaded={() => refetch()} />
             <Variants folder={folder} />
             <Files folder={folder} refetch={refetch} />
-            <Assignments folderId={folderId} />
-            <Downloads folderId={folderId} />
+            <Schools folderId={folderId} />
         </>}
     </div>
 }
@@ -466,51 +478,49 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
     </>
 }
 
-function Assignments({ folderId }: { folderId: string }) {
-    const { data, error } = useDocumentAssignmentsQuery({ variables: { folderId: new ObjectId(folderId) }, fetchPolicy: 'cache-and-network' })
+// Schools that opened the folder or downloaded from it; a click shows their downloads.
+function Schools({ folderId }: { folderId: string }) {
+    const { data, error } = useDocumentSchoolsQuery({ variables: { folderId: new ObjectId(folderId) }, fetchPolicy: 'cache-and-network' })
+    type School = NonNullable<typeof data>['documentSchools'][number]
+    const time = (date: unknown) => date ? new Date(date as string).getTime() : null
+    const columns: Column<School>[] = [
+        { key: 'school', header: 'Scuola', value: s => s.schoolCode ?? 'amministratori',
+            render: s => <Link className={`${linkClass} ${s.schoolCode ? 'font-mono' : ''}`} href={downloadsHref(folderId, s.schoolCode ?? null)}>{s.schoolCode ?? 'amministratori'}</Link> },
+        { key: 'variant', header: 'Variante', value: s => s.variant ?? '', className: 'font-mono' },
+        { key: 'assignedOn', header: 'Prima apertura', value: s => time(s.assignedOn), render: s => s.assignedOn ? formatDate(s.assignedOn) : '' },
+        { key: 'user', header: 'Aperto da', value: s => s.assignedToEmail ?? '', className: 'text-gray-600' },
+        { key: 'nDownloads', header: 'Download', value: s => s.nDownloads, className: 'text-right' },
+        { key: 'lastDownloadAt', header: 'Ultimo download', value: s => time(s.lastDownloadAt), render: s => s.lastDownloadAt ? formatDate(s.lastDownloadAt) : '' },
+    ]
+    const schools = data?.documentSchools.filter(s => s.schoolCode).length ?? 0
     return <section className="space-y-2">
-        <h3 className="font-bold">Assegnazioni{data && ` (${pluralize(data.documentAssignments.length, '1 scuola', '% scuole')})`}</h3>
+        <h3 className="font-bold">Scuole{data && ` (${schools})`}</h3>
         <ErrorElement error={error} />
-        {data && !data.documentAssignments.length && <p>Nessuna scuola ha ancora aperto il fascicolo.</p>}
-        {data && data.documentAssignments.length > 0 && <table className="table-auto">
-            <thead><tr className="border-b">
-                <th className="text-left p-2 pr-6">Scuola</th>
-                <th className="text-left p-2 pr-6">Variante</th>
-                <th className="text-left p-2 pr-6">Prima apertura</th>
-                <th className="text-left p-2">Da</th>
-            </tr></thead>
-            <tbody>{data.documentAssignments.map(a => <tr key={a.schoolCode}>
-                <td className="p-2 pr-6 font-mono">{a.schoolCode}</td>
-                <td className="p-2 pr-6 font-mono">{a.variant}</td>
-                <td className="p-2 pr-6">{formatDate(a.assignedOn)}</td>
-                <td className="p-2 text-gray-600">{a.assignedToEmail ?? '—'}</td>
-            </tr>)}</tbody>
-        </table>}
+        {data && <DataTable rows={data.documentSchools} columns={columns} rowKey={s => s.schoolCode ?? ADMINS} unit="scuole"
+            empty={<p>Nessuna scuola ha ancora aperto il fascicolo.</p>} />}
     </section>
 }
 
-function Downloads({ folderId }: { folderId: string }) {
-    const { data, error } = useDocumentDownloadsQuery({ variables: { folderId: new ObjectId(folderId) }, fetchPolicy: 'cache-and-network' })
-    return <section className="space-y-2">
-        <h3 className="font-bold">Download{data && ` (${data.documentDownloads.length})`}</h3>
+function SchoolDownloads({ folderId, schoolCode }: { folderId: string, schoolCode: string | null }) {
+    const folder = useDocumentFolderQuery({ variables: { _id: new ObjectId(folderId) }, fetchPolicy: 'cache-first' })
+    const { data, error, loading } = useDocumentDownloadsQuery({ variables: { folderId: new ObjectId(folderId), schoolCode }, fetchPolicy: 'cache-and-network' })
+    type Download = NonNullable<typeof data>['documentDownloads'][number]
+    const columns: Column<Download>[] = [
+        { key: 'at', header: 'Quando', value: d => new Date(d.at).getTime(), render: d => formatDate(d.at) },
+        { key: 'file', header: 'File', value: d => d.filename, render: d => d.filename || <span className="text-gray-600">(cancellato)</span> },
+        { key: 'variant', header: 'Variante', value: d => d.variant, render: d => <span className="font-mono">{d.variant || '—'}</span> },
+        { key: 'user', header: 'Utente', value: d => `${d.userName ?? ''} ${d.userEmail ?? ''}`.trim(), className: 'text-gray-600' },
+        { key: 'sha256', header: 'Versione', value: d => d.sha256.slice(0, 8), className: 'font-mono text-gray-600' },
+    ]
+    return <div className="p-2 space-y-3">
+        <Crumbs crumbs={[
+            { label: folder.data?.documentFolder?.title ?? 'fascicolo', href: folderHref(folderId) },
+            { label: schoolCode ?? 'amministratori', title: 'download' },
+        ]} />
+        <h2 className="text-lg font-bold">Download {schoolCode ? <>della scuola <span className="font-mono">{schoolCode}</span></> : 'degli amministratori'}</h2>
+        {loading && !data && <Loading />}
         <ErrorElement error={error} />
-        {data && data.documentDownloads.length > 0 && <table className="table-auto">
-            <thead><tr className="border-b">
-                <th className="text-left p-2 pr-6">Quando</th>
-                <th className="text-left p-2 pr-6">Scuola</th>
-                <th className="text-left p-2 pr-6">Variante</th>
-                <th className="text-left p-2 pr-6">File</th>
-                <th className="text-left p-2 pr-6">Utente</th>
-                <th className="text-left p-2">Versione</th>
-            </tr></thead>
-            <tbody>{data.documentDownloads.map(d => <tr key={String(d._id)}>
-                <td className="p-2 pr-6">{formatDate(d.at)}</td>
-                <td className="p-2 pr-6 font-mono">{d.schoolCode ?? <span className="text-gray-600 font-sans">amministratore</span>}</td>
-                <td className="p-2 pr-6 font-mono">{d.variant || '—'}</td>
-                <td className="p-2 pr-6">{d.filename || <span className="text-gray-600">(cancellato)</span>}</td>
-                <td className="p-2 pr-6 text-gray-600">{d.userName ? `${d.userName} ` : ''}{d.userEmail ?? '—'}</td>
-                <td className="p-2 font-mono text-gray-600" title={d.sha256}>{d.sha256.slice(0, 8)}</td>
-            </tr>)}</tbody>
-        </table>}
-    </section>
+        {data && <DataTable rows={data.documentDownloads} columns={columns} rowKey={d => String(d._id)} unit="download"
+            empty={<p>Nessun download.</p>} />}
+    </div>
 }

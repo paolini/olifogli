@@ -91,19 +91,33 @@ async function usersById(userIds: ObjectId[]) {
     return new Map(users.map(u => [String(u._id), u]))
 }
 
-export async function documentAssignments(_: unknown, args: { folderId: ObjectId }, context: Context) {
+// One row per school that opened the folder or downloaded from it, plus one
+// (schoolCode null) for the downloads of administrators.
+export async function documentSchools(_: unknown, args: { folderId: ObjectId }, context: Context) {
     check_admin(await get_authenticated_user(context))
-    const assignments = await (await getDocumentAssignmentsCollection()).find({ folderId: args.folderId }, { sort: { schoolCode: 1 } }).toArray()
+    const assignments = await (await getDocumentAssignmentsCollection()).find({ folderId: args.folderId }).toArray()
+    const downloads = await (await getDocumentDownloadsCollection()).aggregate<{ _id: string | null, n: number, last: Date }>([
+        { $match: { folderId: args.folderId } },
+        { $group: { _id: { $ifNull: ['$schoolCode', null] }, n: { $sum: 1 }, last: { $max: '$at' } } },
+    ]).toArray()
     const users = await usersById(assignments.map(a => a.assignedTo))
-    return assignments.map(a => ({
-        schoolCode: a.schoolCode, variant: a.variant, assignedOn: a.assignedOn,
-        assignedToEmail: users.get(String(a.assignedTo))?.email ?? null,
-    }))
+    const codes = [...new Set([...assignments.map(a => a.schoolCode), ...downloads.map(d => d._id)])]
+    return codes.map(schoolCode => {
+        const assignment = assignments.find(a => a.schoolCode === schoolCode)
+        const download = downloads.find(d => d._id === schoolCode)
+        return {
+            schoolCode, variant: assignment?.variant ?? null, assignedOn: assignment?.assignedOn ?? null,
+            assignedToEmail: assignment ? users.get(String(assignment.assignedTo))?.email ?? null : null,
+            nDownloads: download?.n ?? 0, lastDownloadAt: download?.last ?? null,
+        }
+    }).sort((a, b) => (a.schoolCode === null ? 1 : 0) - (b.schoolCode === null ? 1 : 0) || byName(a.schoolCode ?? '', b.schoolCode ?? ''))
 }
 
-export async function documentDownloads(_: unknown, args: { folderId: ObjectId }, context: Context) {
+export async function documentDownloads(_: unknown, args: { folderId: ObjectId, schoolCode?: string | null }, context: Context) {
     check_admin(await get_authenticated_user(context))
-    const downloads = await (await getDocumentDownloadsCollection()).find({ folderId: args.folderId }, { sort: { at: -1 } }).toArray()
+    const school = args.schoolCode ? normalizeSchoolCode(args.schoolCode) : null
+    const downloads = await (await getDocumentDownloadsCollection())
+        .find({ folderId: args.folderId, schoolCode: school ?? { $exists: false } }, { sort: { at: -1 } }).toArray()
     const files = await (await getDocumentFilesCollection()).find({ folderId: args.folderId }, { projection: { downloadName: 1 } }).toArray()
     const names = new Map(files.map(f => [String(f._id), f.downloadName]))
     const users = await usersById([...new Map(downloads.map(d => [String(d.userId), d.userId])).values()])

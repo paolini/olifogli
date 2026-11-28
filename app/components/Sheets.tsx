@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { ObjectId } from 'bson';
 
 import Button from './Button'
-import SheetsSortIcon from './SheetsSortIcon'
-import FilterIcon from './FilterIcon'
+import { ColumnHeader, MoreRows, nextSort, INITIAL_ROWS, type SortState } from './DataTable'
 import Error from '@/app/components/Error'
 import { schemas } from '../lib/schema'
 import { gql } from '@apollo/client'
@@ -79,7 +78,7 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
     const [decryptSheetsMutation, { loading: decryptSheetsLoading, error: decryptSheetsError }] = useMutation(DECRYPT_SHEETS, { refetchQueries: ['OlimanagerJobs'] })
     const [selectedIds, setSelectedIds] = useState<string[]>([])
     const [lastClickedId, setLastClickedId] = useState<string|null>(null)
-    const [displayLimit, setDisplayLimit] = useState(20)
+    const [displayLimit, setDisplayLimit] = useState(INITIAL_ROWS)
     const { filterState, columnFilters, setColumnFilters, sort, setSort } = useSheetsFilterWithQuerystring();
     // Filtro aperto con un clic e ancora vuoto; i filtri non vuoti restano sempre aperti.
     const [filterMenuOpen, setFilterMenuOpen] = useState<string|null>(null)
@@ -122,7 +121,6 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
         });
     }
     const displayedSheets = sortedSheets.slice(0, displayLimit);
-    const hasMore = filteredSheets.length > displayLimit;
 
     const columnsSet = new Set<string>()
 
@@ -256,17 +254,8 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
             </table>
             </>
         )}
-        {hasMore && (
-            <div className="my-2">
-                {displayLimit} / {filteredSheets.length} fogli mostrati
-                <Button variant="secondary" className="ml-2" onClick={() => setDisplayLimit(limit => limit*10)}>
-                    Mostra più
-                </Button>
-                <Button variant="secondary" className="ml-2" onClick={() => setDisplayLimit(20)}>
-                    Mostra meno
-                </Button>
-            </div>
-        )}
+        <MoreRows shown={displayLimit} total={filteredSheets.length} unit="fogli"
+            onMore={() => setDisplayLimit(limit => limit*10)} onLess={() => setDisplayLimit(INITIAL_ROWS)} />
         <Error error={deleteWorkbookError} />
         <Error error={deleteSheetsError} />
         <Error error={validateRowsError} />
@@ -329,52 +318,16 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
             ' (nascosti dai filtri o oltre quelli mostrati).'
     }
 
-    function clearFilter(field: string) {
-        setColumnFilters(f => ({ ...f, [field]: '' }))
-        if (filterMenuOpen === field) setFilterMenuOpen(null)
-    }
-
     // Chiamata come funzione e non come componente: un componente definito qui
     // dentro verrebbe rimontato a ogni render, ricreando il campo del filtro.
     function renderTh(field: string, header: string) {
-        const isFiltered = !!columnFilters[field]
-        return <th key={field} style={{ position: 'relative' }}>
-            <span className="flex items-center justify-between gap-2">
-                <span>{header.replace('_', ' ')}</span>
-                <span className="flex items-center gap-1">
-                    <span style={{ cursor: 'pointer' }} onClick={() => {
-                        setSort(s => {
-                            if (!s || s.field !== field) return { field: field, direction: 1 };
-                            if (s.direction === 1) return { field: field, direction: -1 };
-                            return null;
-                        });
-                    }}>
-                        <SheetsSortIcon direction={sort?.field === field ? sort.direction : undefined} />
-                    </span>
-                    <span style={{ cursor: 'pointer' }} onClick={() => setFilterMenuOpen(filterMenuOpen === field ? null : field)}>
-                        <FilterIcon active={isFiltered} />
-                    </span>
-                </span>
-            </span>
-            {(isFiltered || filterMenuOpen === field) && (
-                <div className="flex items-center gap-1">
-                    <input
-                        type="text"
-                        value={columnFilters[field] || ''}
-                        onChange={e => setColumnFilters(f => ({ ...f, [field]: e.target.value }))}
-                        onKeyDown={e => {
-                            if (e.key === 'Escape') clearFilter(field)
-                        }}
-                        placeholder={`Filtra ${header}`}
-                        className="border rounded px-2 py-1 w-full min-w-0"
-                        autoFocus={filterMenuOpen === field}
-                    />
-                    <button className="p-1 border rounded" title="Togli il filtro" onClick={() => clearFilter(field)}>
-                        <X size={14} />
-                    </button>
-                </div>
-            )}
-        </th>
+        return <ColumnHeader key={field} header={header.replace('_', ' ')}
+            sortDirection={sort?.field === field ? sort.direction : undefined}
+            onSort={() => setSort(s => nextSort(s as SortState, field))}
+            filter={columnFilters[field] || ''}
+            onFilter={value => setColumnFilters(f => ({ ...f, [field]: value }))}
+            filterOpen={filterMenuOpen === field}
+            onToggleFilter={() => setFilterMenuOpen(filterMenuOpen === field ? null : field)} />
     }
 
     async function deleteSelectedSheets() {

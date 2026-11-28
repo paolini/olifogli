@@ -5,7 +5,7 @@ import { appLogs, appLogAddedSubscription } from './resolvers/appLogs'
 import { olimanagerVenueSheetChoices, prepareOlimanagerVenueSheets } from './resolvers/olimanagerVenueSheets'
 import { olimanagerAddressBook, olimanagerMyRoles, olimanagerOlympiads } from './resolvers/olimanagerAddressBook'
 import olimanagerJobsSubscription from './resolvers/olimanagerJobsSubscription'
-import { documentFolders, documentFolder, documentAssignments, documentDownloads, myDocumentFolders, addDocumentFolder, updateDocumentFolder, deleteDocumentFolder, updateDocumentFile, setDocumentFilesVariant, deleteDocumentFile, openDocumentFolder } from './resolvers/documents'
+import { documentFolders, documentFolder, documentSchools, documentDownloads, myDocumentFolders, addDocumentFolder, updateDocumentFolder, deleteDocumentFolder, updateDocumentFile, setDocumentFilesVariant, deleteDocumentFile, openDocumentFolder } from './resolvers/documents'
 import { olimanagerImport, requestOlimanagerImport, confirmOlimanagerImport, cancelOlimanagerImport } from './resolvers/olimanagerImport'
 import { requestOlimanagerCheck, requestOlimanagerMatch, requestOlimanagerResults, resumeOlimanagerCheck, olimanagerJobs, olimanagerActiveJobs, olimanagerJobItems } from './resolvers/olimanagerJobs'
 import { Context } from './types'
@@ -89,7 +89,7 @@ export const resolvers: Resolvers = {
     olimanagerImport,
     documentFolders,
     documentFolder,
-    documentAssignments,
+    documentSchools,
     documentDownloads,
     myDocumentFolders,
     hello: () => 'Hello, world!',

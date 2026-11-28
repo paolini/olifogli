@@ -100,10 +100,23 @@ li vedono subito.
 
 Ogni download, non solo il primo, è registrato in `document_downloads`:
 fascicolo, file, variante, versione (`sha256`), utente (`userId`), scuola
-(assente per gli amministratori), data e ora. Nella pagina del fascicolo
-l'amministratore vede le varianti (con il numero di file e di scuole), le
-assegnazioni (scuola → variante, con chi ha aperto il fascicolo e quando) e il
-registro completo, con nome ed email letti dalla collezione `users`.
+(assente per gli amministratori), data e ora.
+
+Nella pagina del fascicolo l'amministratore vede le varianti (con il numero di
+file e di scuole) e la tabella delle **scuole** (`documentSchools`): una riga
+per ogni scuola che ha aperto il fascicolo o scaricato qualcosa, con variante,
+prima apertura e chi l'ha fatta, numero di download e ultimo download, più una
+riga «amministratori» per i loro download. Cliccando sulla scuola si apre la
+pagina dei suoi download (`/documents?folder=<id>&downloads=<codice>`, `*` per
+gli amministratori), con file, variante, utente e versione; nome ed email sono
+letti dalla collezione `users`.
+
+Queste tabelle hanno lo stile di quella dei fogli di un raccoglitore
+(`DataTable` in `app/components/DataTable.tsx`, che condivide con `Sheets.tsx`
+intestazioni e pulsanti): si ordinano e si filtrano per colonna e mostrano le
+prime 20 righe, poi dieci volte tante con «Mostra più». Righe filtrate e
+ordinate nel browser: con un migliaio di scuole va bene; i download si leggono
+una scuola alla volta.
 
 Nei log applicativi vanno solo identificativi: `documents.folder_created`,
 `documents.folder_updated`, `documents.folder_deleted`,
