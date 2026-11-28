@@ -263,6 +263,10 @@ type User {
   name: String
   isAdmin: Boolean
   isSupervisor: Boolean
+  """Primo login"""
+  createdAt: Timestamp
+  """Ultimo login; per gli utenti che non sono più entrati dopo l'introduzione di questo aggiornamento coincide con createdAt"""
+  lastLogin: Timestamp
 }
 
 type Config {

@@ -188,6 +188,8 @@ export const authOptions: AuthOptions = {
         }
         const result = await users.insertOne(newUser)
         existingUser = { _id: result.insertedId, ...newUser }
+      } else {
+        await users.updateOne({ _id: existingUser._id }, { $set: { lastLogin: new Date() } })
       }
 
       // aggiorna l'user, verrà passato alla callback jwt per l'inserimento nel token

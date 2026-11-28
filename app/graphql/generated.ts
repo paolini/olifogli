@@ -1298,9 +1298,13 @@ export type UpdateSheetInput = {
 export type User = {
   __typename?: 'User';
   _id: Scalars['ObjectId']['output'];
+  /** Primo login */
+  createdAt?: Maybe<Scalars['Timestamp']['output']>;
   email: Scalars['String']['output'];
   isAdmin?: Maybe<Scalars['Boolean']['output']>;
   isSupervisor?: Maybe<Scalars['Boolean']['output']>;
+  /** Ultimo login; per gli utenti che non sono più entrati dopo l'introduzione di questo aggiornamento coincide con createdAt */
+  lastLogin?: Maybe<Scalars['Timestamp']['output']>;
   name?: Maybe<Scalars['String']['output']>;
   uid?: Maybe<Scalars['Int']['output']>;
 };
@@ -1901,7 +1905,7 @@ export type RequestOlimanagerResultsMutation = { __typename?: 'Mutation', reques
 export type GetUsersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetUsersQuery = { __typename?: 'Query', users?: Array<{ __typename?: 'User', _id: ObjectId, email: string, isAdmin?: boolean | null, isSupervisor?: boolean | null, name?: string | null } | null> | null };
+export type GetUsersQuery = { __typename?: 'Query', users?: Array<{ __typename?: 'User', _id: ObjectId, email: string, isAdmin?: boolean | null, isSupervisor?: boolean | null, name?: string | null, createdAt?: Date | null, lastLogin?: Date | null } | null> | null };
 
 export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -4855,6 +4859,8 @@ export const GetUsersDocument = gql`
     isAdmin
     isSupervisor
     name
+    createdAt
+    lastLogin
   }
 }
     `;
@@ -6930,9 +6936,11 @@ export interface TimestampScalarConfig extends GraphQLScalarTypeConfig<Resolvers
 
 export type UserResolvers<ContextType = any, ParentType extends ResolversParentTypes['User'] = ResolversParentTypes['User']> = {
   _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
+  createdAt?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
   email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   isAdmin?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   isSupervisor?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
+  lastLogin?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
   name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   uid?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
