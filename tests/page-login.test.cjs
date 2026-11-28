@@ -88,21 +88,15 @@ test('without a session the page is not mounted and the login brings back to it'
   assert.equal(page.content(), null);
   assert.match(page.text(), /Per vedere questa pagina devi fare login/);
   await page.click('LOGIN');
-  assert.deepEqual(plain(page.calls), [['signIn', 'olimanager', { callbackUrl: URL_OF_PAGE }, { scope: 'openid email profile' }]]);
-});
-
-test('the login of a page can request the api scope too', async t => {
-  const page = await mount(t, { status: 'unauthenticated', requireApiScope: true });
-  await page.click('LOGIN CON INTERFACCIA OLI-SCI');
   assert.deepEqual(plain(page.calls), [['signIn', 'olimanager', { callbackUrl: URL_OF_PAGE }, { scope: 'openid email profile api' }]]);
 });
 
-for (const [olimanagerApiScope, message] of [[false, /login con interfaccia oli-sci/], [null, /login con interfaccia oli-sci/], [true, /sessione di olimpiadi-scientifiche è scaduta/]]) {
+for (const [olimanagerApiScope, message] of [[false, /Devi rifare il login/], [null, /Devi rifare il login/], [true, /sessione di olimpiadi-scientifiche è scaduta/]]) {
   test(`an Olimanager page that cannot read Olimanager (scope ${olimanagerApiScope}) asks to log in again, back to the page`, async t => {
     const page = await mount(t, { status: 'authenticated', session: { user: {}, olimanagerApiScope, olimanagerApiReady: false }, requireApiScope: true });
     assert.equal(page.content(), null);
     assert.match(page.text(), message);
-    await page.click('Rientra con interfaccia oli-sci');
+    await page.click('Rientra');
     assert.deepEqual(plain(page.calls), [
       ['signOut', { redirect: false }],
       ['signIn', 'olimanager', { callbackUrl: URL_OF_PAGE }, { scope: 'openid email profile api' }],

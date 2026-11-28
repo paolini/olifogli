@@ -2,23 +2,18 @@
 import { signIn, signOut } from 'next-auth/react'
 import Button from './Button'
 
-const SCOPE = 'openid email profile'
+// Every login asks for the api scope too: pages reading olimpiadi-scientifiche
+// (address book, documents) and transfers need it.
 const API_SCOPE = 'openid email profile api'
 
-// Olimanager login: LOGIN asks only for the identity; «LOGIN CON INTERFACCIA
-// OLI-SCI» asks
-// for the api scope too (Olimanager pages and transfers). Olimanager is a code
-// name: users know the service as «olimpiadi-scientifiche» (oli-sci). With returnHere the
-// user comes back to the current page after the login (the home page does not
-// need it).
+// Olimanager login. Olimanager is a code name: users know the service as
+// «olimpiadi-scientifiche» (oli-sci). With returnHere the user comes back to
+// the current page after the login (the home page does not need it).
 export function LoginForm({ returnHere = false }: { returnHere?: boolean }) {
-    const login = (scope: string) => signIn('olimanager', returnHere ? { callbackUrl: window.location.href } : undefined, { scope })
-    return <div className="flex flex-wrap items-center gap-x-6 gap-y-2 m-5">
-        <Button className="px-10 py-5 rounded text-lg" onClick={async () => { await login(SCOPE) }}><b>LOGIN</b></Button>
-        <div className="flex items-center gap-2">
-            <Button className="px-3 py-1 rounded text-sm" variant="secondary" onClick={async () => { await login(API_SCOPE) }}>LOGIN CON INTERFACCIA OLI-SCI</Button>
-            <span className="text-sm text-gray-600">permette a CD e RD di vedere le informazioni aggiornate sul loro distretto</span>
-        </div>
+    return <div className="m-5">
+        <Button className="px-10 py-5 rounded text-lg" onClick={async () => {
+            await signIn('olimanager', returnHere ? { callbackUrl: window.location.href } : undefined, { scope: API_SCOPE })
+        }}><b>LOGIN</b></Button>
     </div>
 }
 
@@ -31,19 +26,19 @@ export function LoginRequired() {
     </div>
 }
 
-// Asks to log in again with the api scope when Olimanager cannot be read:
-// the scope was not granted or the token has expired (the scope is chosen
-// only at login). Logs out and in again, back to the same page.
+// Asks to log in again when Olimanager cannot be read: the token has expired,
+// or the session comes from a login that did not ask for the api scope yet.
+// Logs out and in again, back to the same page.
 export function OlimanagerLogin({ expired, intro }: { expired: boolean, intro: string }) {
     return <div className="space-y-2">
         <p>{intro} {expired
             ? 'La sessione di olimpiadi-scientifiche è scaduta: devi rifare il login.'
-            : 'Devi fare il login con interfaccia oli-sci.'}</p>
+            : 'Devi rifare il login.'}</p>
         <Button onClick={async () => {
             const callbackUrl = window.location.href
             await signOut({ redirect: false })
             await signIn('olimanager', { callbackUrl }, { scope: API_SCOPE })
-        }}>Rientra con interfaccia oli-sci</Button>
+        }}>Rientra</Button>
     </div>
 }
 

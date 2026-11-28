@@ -60,18 +60,15 @@ async function mountSplash(t, session) {
   return { container, calls };
 }
 
-test('LOGIN asks only for the identity, LOGIN CON INTERFACCIA OLI-SCI for the api scope too', async (t) => {
+test('a single LOGIN asks for the identity and the api scope', async (t) => {
   const { container, calls } = await mountSplash(t, null);
   assert.equal(container.querySelector('input[type="checkbox"]'), null);
-  const button = label => [...container.querySelectorAll('button')].find(b => b.textContent === label);
-  await act(async () => button('LOGIN').click());
+  const buttons = [...container.querySelectorAll('button')];
+  assert.deepEqual(buttons.map(b => b.textContent), ['LOGIN']);
+  await act(async () => buttons[0].click());
   assert.equal(calls.at(-1)[0], 'olimanager');
   assert.equal(calls.at(-1)[1], undefined); // the home page needs no way back
-  assert.equal(calls.at(-1)[2].scope, 'openid email profile');
-  await act(async () => button('LOGIN CON INTERFACCIA OLI-SCI').click());
-  assert.equal(calls.at(-1)[1], undefined);
   assert.equal(calls.at(-1)[2].scope, 'openid email profile api');
-  assert.match(container.textContent, /permette a CD e RD di vedere le informazioni aggiornate sul loro distretto/);
 });
 
 // The section is always there for logged in users: the olympiads when

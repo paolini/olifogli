@@ -96,17 +96,15 @@ se URL di Olimanager e `NEXTAUTH_URL` corrispondono. Se una richiesta fallisce
 dopo l'invio, lo script stampa le credenziali proposte: conservare l'output e
 verificarle con un rilancio normale dopo averle copiate in `.env`.
 
-### Scope `api` per i trasferimenti
+### Scope `api`
 
-Il login richiede normalmente solo `openid email profile`. Per trasferire dati
-verso Olimanager (e per la sezione Olimanager) si usa il pulsante
-«LOGIN CON INTERFACCIA OLI-SCI», più piccolo, accanto a LOGIN, con la
-didascalia «permette a CD e RD di vedere le informazioni aggiornate sul loro
-distretto»: quel login richiede anche lo scope `api`, senza assegnare ulteriori
-ruoli. Nei testi per gli utenti non si usa il nome in codice «Olimanager»: il
+Il pulsante LOGIN, unico, richiede `openid email profile api` (lo stesso scope è
+il default del provider in `app/lib/auth.ts`): lo scope `api` serve alle pagine
+che leggono Olimanager (rubrica, documenti di gara) e ai trasferimenti, e non
+assegna ulteriori ruoli. Nei testi per gli utenti non si usa il nome in codice «Olimanager»: il
 servizio è noto come «olimpiadi-scientifiche» («oli-sci»), col trattino e
-senza articolo. Per cambiare la scelta di una sessione già aperta occorre
-uscire e rifare il login.
+senza articolo. Le sessioni aperte prima di questa scelta, con il solo login di
+identità, vedono al posto di quelle pagine l'invito a rifare il login.
 
 Abbinamenti, risultati ed extra fields usano il token OAuth della sessione
 dell'amministratore, letto solo sul server: il browser non richiede né invia
@@ -242,8 +240,8 @@ selezionabili.
 Dopo «Competizioni» la home mostra la sezione «Olimpiadi scientifiche». Se
 Olimanager si può leggere (`session.olimanagerApiReady`) contiene la tabella delle olimpiadi
 (query `olimanagerOlympiads`, aperta a ogni utente autenticato); altrimenti
-spiega che bisogna fare il login con interfaccia oli-sci, o rifarlo se il
-token è scaduto, con il pulsante «Rientra con interfaccia oli-sci». Le
+spiega che bisogna rifare il login (token scaduto o sessione senza scope
+`api`), con il pulsante «Rientra». Le
 pagine seguono i livelli:
 
 - `/olimanager/<olimpiade>`: le edizioni dell'olimpiade, dalla più recente,

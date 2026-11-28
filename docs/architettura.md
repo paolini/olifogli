@@ -404,8 +404,8 @@ ai filtri non ne tiene conto.
   richiesta fallita in una sessione nulla e la pagina sembrerebbe disconnessa
   fino al ricaricamento. I server verificano comunque la sessione a ogni
   richiesta e il logout si propaga tra le schede.
-- Scope: `openid email profile`; lo scope `api` si richiede solo per trasferire
-  dati verso Olimanager.
+- Scope: `openid email profile api`, a ogni login; lo scope `api` serve a
+  leggere Olimanager e a trasferirvi dati.
 
 ## Log
 

@@ -120,12 +120,12 @@ test('the home section shows Olimanager errors inside the section', async t => {
   assert.equal(page.document.querySelector('[role="alert"]').textContent, 'non raggiungibile');
 });
 
-for (const [expired, message] of [[false, /login con interfaccia oli-sci/], [true, /sessione di olimpiadi-scientifiche è scaduta/]]) {
+for (const [expired, message] of [[false, /Devi rifare il login/], [true, /sessione di olimpiadi-scientifiche è scaduta/]]) {
   test(`without a usable Olimanager token the home section asks to log in (expired ${expired}), without querying`, async t => {
     const page = await mount(t, ({ OlimanagerOlympiads }) => React.createElement(OlimanagerOlympiads, { ready: false, expired }));
     assert.equal(page.document.querySelector('h1').textContent, 'Olimpiadi scientifiche');
     assert.match(page.document.querySelector('p').textContent, message);
-    assert.ok([...page.document.querySelectorAll('button')].some(b => b.textContent === 'Rientra con interfaccia oli-sci'));
+    assert.ok([...page.document.querySelectorAll('button')].some(b => b.textContent === 'Rientra'));
     assert.equal(page.document.querySelector('table'), null);
     assert.deepEqual(page.calls.olympiads, []);
   });

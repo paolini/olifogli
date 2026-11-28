@@ -203,9 +203,9 @@ test('transfer adapter uses each encrypted OAuth session without password login 
   assert.equal(calls.length, 2);
 });
 
-test('provider defaults do not request api scope when login has no explicit scope override', () => {
+test('provider defaults request the api scope too, like the login button', () => {
   const provider = authOptions.providers.find(provider => provider.id === 'olimanager');
-  assert.equal(provider.authorization.params.scope, 'openid email profile');
+  assert.equal(provider.authorization.params.scope, 'openid email profile api');
 });
 
 for (const [scope, message] of [[false, 'non ha lo scope api'], [null, 'non è verificabile'], [undefined, 'non è verificabile']]) {
