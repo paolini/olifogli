@@ -9,10 +9,15 @@ import packageJson from '../package.json'
 const version = packageJson.version
 
 export default function Page() {
-  return <ApolloProviderClient>
-    <BreadcrumbsProvider>
-      <NavBar />
-      <Splash />
-    </BreadcrumbsProvider>
-  </ApolloProviderClient>
+  // Same layout as Page: the navbar stays fixed, the content scrolls below it.
+  return <div className="page-wrapper">
+    <ApolloProviderClient>
+      <BreadcrumbsProvider>
+        <NavBar />
+        <div className="page-content">
+          <Splash />
+        </div>
+      </BreadcrumbsProvider>
+    </ApolloProviderClient>
+  </div>
 }

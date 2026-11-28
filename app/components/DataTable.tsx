@@ -1,22 +1,28 @@
 'use client'
-import { ReactNode, useState } from 'react'
+import { Dispatch, ReactNode, SetStateAction, useState } from 'react'
 import { X } from 'lucide-react'
 
 import Button from './Button'
 import SheetsSortIcon from './SheetsSortIcon'
 import FilterIcon from './FilterIcon'
 
-// Tables in the style of the sheets of a workbook (Sheets.tsx): every column
-// can be sorted and filtered, and only the first rows are shown, with
-// «Mostra più» multiplying them by ten. Rows are filtered and sorted in the
-// browser: fine for a few thousand rows.
+// Tables in the style of the sheets of a workbook: every column can be sorted
+// and filtered, and only the first rows are shown, with «Mostra più»
+// multiplying them by ten. Rows are filtered and sorted in the browser: fine
+// for a few thousand rows.
+//
+// useDataTable holds the logic, with its own state or with state kept by the
+// caller (the sheets of a workbook keep sort and filters in the URL), and
+// returns the filtered rows too (for CSV export, selection). DataTableView
+// draws it; DataTable is the two together.
 
-export type SortState = { field: string, direction: 1 | -1 } | null
+export type SortState = { field: string, direction: number } | null
 
-// The next state of a click on the sort icon: ascending, descending, none.
-export function nextSort(sort: SortState, field: string): SortState {
-    if (!sort || sort.field !== field) return { field, direction: 1 }
-    if (sort.direction === 1) return { field, direction: -1 }
+// The next state of a click on the sort icon: first direction, the opposite,
+// none. Numbers usually start descending (largest first).
+export function nextSort(sort: SortState, field: string, first: 1 | -1 = 1): SortState {
+    if (!sort || sort.field !== field) return { field, direction: first }
+    if (sort.direction === first) return { field, direction: -first }
     return null
 }
 
@@ -31,7 +37,7 @@ export function compareValues(a: string | number | null | undefined, b: string |
  * a click on the funnel and stays open while it is not empty; Escape or the X
  * clears it.
  */
-export function ColumnHeader({ header, sortDirection, onSort, filter, onFilter, filterOpen, onToggleFilter }: {
+export function ColumnHeader({ header, sortDirection, onSort, filter, onFilter, filterOpen, onToggleFilter, className }: {
     header: string
     sortDirection?: number
     onSort: () => void
@@ -39,10 +45,11 @@ export function ColumnHeader({ header, sortDirection, onSort, filter, onFilter, 
     onFilter: (value: string) => void
     filterOpen: boolean
     onToggleFilter: () => void
+    className?: string
 }) {
     const isFiltered = !!filter
     const clear = () => { onFilter(''); if (filterOpen) onToggleFilter() }
-    return <th style={{ position: 'relative', textAlign: 'center' }}>
+    return <th className={className} style={{ position: 'relative' }}>
         <span className="flex items-center justify-center gap-2">
             <span>{header}</span>
             <span className="flex items-center gap-1">
@@ -92,52 +99,102 @@ export type Column<T> = {
     value: (row: T) => string | number | null | undefined
     // What the cell shows; the value as text if absent.
     render?: (row: T) => ReactNode
-    className?: string
+    className?: string | ((row: T) => string | undefined)
     // Long text (names, e-mails, file names): aligned left, the rest is centered.
     long?: boolean
+    // false: a plain header (headerContent, or the header text), no sort nor filter.
+    sortable?: boolean
+    headerContent?: ReactNode
+    // The first click sorts descending (numbers: largest first).
+    descendingFirst?: boolean
 }
 
 export const INITIAL_ROWS = 20
 
-export default function DataTable<T>({ rows, columns, rowKey, unit = 'righe', empty }: {
-    rows: T[]
-    columns: Column<T>[]
+type Filters = Record<string, string>
+
+export function useDataTable<T>(rows: T[], columns: Column<T>[], controlled: {
+    sort?: [SortState, Dispatch<SetStateAction<SortState>>]
+    filters?: [Filters, Dispatch<SetStateAction<Filters>>]
+} = {}) {
+    const ownSort = useState<SortState>(null)
+    const ownFilters = useState<Filters>({})
+    const [sort, setSort] = controlled.sort ?? ownSort
+    const [filters, setFilters] = controlled.filters ?? ownFilters
+    const [filterOpen, setFilterOpen] = useState<string | null>(null)
+    const [limit, setLimit] = useState(INITIAL_ROWS)
+
+    let filtered = rows
+    for (const column of columns) {
+        const filter = filters[column.key]?.toLowerCase()
+        if (filter) filtered = filtered.filter(row => String(column.value(row) ?? '').toLowerCase().includes(filter))
+    }
+    const sortColumn = sort && columns.find(c => c.key === sort.field)
+    if (sort && sortColumn) filtered = [...filtered].sort((a, b) => compareValues(sortColumn.value(a), sortColumn.value(b)) * sort.direction)
+
+    return {
+        rows, columns, filtered, shown: filtered.slice(0, limit), limit,
+        more: () => setLimit(l => l * 10),
+        less: () => setLimit(INITIAL_ROWS),
+        headerProps: (column: Column<T>) => ({
+            header: column.header,
+            className: column.long ? 'long' : undefined,
+            sortDirection: sort?.field === column.key ? sort.direction : undefined,
+            onSort: () => setSort(s => nextSort(s, column.key, column.descendingFirst ? -1 : 1)),
+            filter: filters[column.key] || '',
+            onFilter: (value: string) => { setFilters(f => ({ ...f, [column.key]: value })); setLimit(INITIAL_ROWS) },
+            filterOpen: filterOpen === column.key,
+            onToggleFilter: () => setFilterOpen(open => open === column.key ? null : column.key),
+        }),
+    }
+}
+
+export type DataTableState<T> = ReturnType<typeof useDataTable<T>>
+
+function cellClass<T>(column: Column<T>, row: T) {
+    const className = typeof column.className === 'function' ? column.className(row) : column.className
+    return [className, column.long && 'long'].filter(Boolean).join(' ') || undefined
+}
+
+export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtra, lead }: {
+    table: DataTableState<T>
     rowKey: (row: T) => string
     // Plural noun of the rows, masculine: «12 / 340 download mostrati».
     unit?: string
     empty?: ReactNode
+    // Cells appended to a row, outside the columns.
+    rowExtra?: (row: T) => ReactNode
+    // A first column outside the sortable ones (e.g. selection checkboxes).
+    lead?: { header: ReactNode, cell: (row: T) => ReactNode }
 }) {
-    const [sort, setSort] = useState<SortState>(null)
-    const [filters, setFilters] = useState<Record<string, string>>({})
-    const [filterOpen, setFilterOpen] = useState<string | null>(null)
-    const [limit, setLimit] = useState(INITIAL_ROWS)
-
-    let shown = rows
-    for (const column of columns) {
-        const filter = filters[column.key]?.toLowerCase()
-        if (filter) shown = shown.filter(row => String(column.value(row) ?? '').toLowerCase().includes(filter))
-    }
-    const sortColumn = sort && columns.find(c => c.key === sort.field)
-    if (sort && sortColumn) shown = [...shown].sort((a, b) => compareValues(sortColumn.value(a), sortColumn.value(b)) * sort.direction)
-
-    if (!rows.length) return <>{empty ?? null}</>
+    if (!table.rows.length) return <>{empty ?? null}</>
     return <>
         <table>
-            <thead><tr>{columns.map(column => <ColumnHeader key={column.key} header={column.header}
-                sortDirection={sort?.field === column.key ? sort.direction : undefined}
-                onSort={() => setSort(s => nextSort(s, column.key))}
-                filter={filters[column.key] || ''}
-                onFilter={value => { setFilters(f => ({ ...f, [column.key]: value })); setLimit(INITIAL_ROWS) }}
-                filterOpen={filterOpen === column.key}
-                onToggleFilter={() => setFilterOpen(open => open === column.key ? null : column.key)} />)}</tr></thead>
-            <tbody>{shown.slice(0, limit).map(row => <tr key={rowKey(row)}>
-                {columns.map(column => <td key={column.key} className={[column.className, column.long && 'long'].filter(Boolean).join(' ') || undefined}>
+            <thead><tr>{lead && <th>{lead.header}</th>}{table.columns.map(column => column.sortable === false
+                ? <th key={column.key} className={column.long ? 'long' : undefined}>{column.headerContent ?? column.header}</th>
+                : <ColumnHeader key={column.key} {...table.headerProps(column)} />)}</tr></thead>
+            <tbody>{table.shown.map(row => <tr key={rowKey(row)}>
+                {lead && <td>{lead.cell(row)}</td>}
+                {table.columns.map(column => <td key={column.key} className={cellClass(column, row)}>
                     {column.render ? column.render(row) : column.value(row) ?? ''}
                 </td>)}
+                {rowExtra?.(row)}
             </tr>)}</tbody>
         </table>
-        {!shown.length && <p className="text-gray-600">Nessuna riga corrisponde ai filtri.</p>}
-        <MoreRows shown={limit} total={shown.length} unit={unit}
-            onMore={() => setLimit(l => l * 10)} onLess={() => setLimit(INITIAL_ROWS)} />
+        {!table.filtered.length && <p className="text-gray-600">Nessuna riga corrisponde ai filtri.</p>}
+        <MoreRows shown={table.limit} total={table.filtered.length} unit={unit} onMore={table.more} onLess={table.less} />
     </>
+}
+
+export default function DataTable<T>({ rows, columns, ...props }: {
+    rows: T[]
+    columns: Column<T>[]
+    rowKey: (row: T) => string
+    unit?: string
+    empty?: ReactNode
+    rowExtra?: (row: T) => ReactNode
+    lead?: { header: ReactNode, cell: (row: T) => ReactNode }
+}) {
+    const table = useDataTable(rows, columns)
+    return <DataTableView table={table} {...props} />
 }

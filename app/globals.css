@@ -59,16 +59,25 @@ body {
   color: var(--foreground);
   background: var(--background);
   font-family: Arial, Helvetica, sans-serif;
+  /* La pagina occupa l'altezza della finestra meno gli avvisi globali sopra di
+     essa (es. «aggiornamenti in tempo reale non disponibili»): con 100vh la
+     somma supererebbe la finestra, con una seconda barra di scorrimento. */
+  display: flex;
+  flex-direction: column;
 }
 
 .page-wrapper {
   display: flex;
   flex-direction: column;
-  height: 100vh; /* Fissa l'altezza alla viewport height */
+  flex: 1;
+  min-height: 0;
   background-color: var(--nav-background);
 }
 
 @media print {
+  body {
+    display: block;
+  }
   .page-wrapper {
     height: auto !important;
   }
@@ -79,8 +88,36 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* Una tabella larga non deve allargare la pagina oltre la finestra: scorre
+     qui dentro, e la pagina intera non ha barre di scorrimento proprie. */
+  min-width: 0;
   overflow: auto; /* Abilita lo scroll se il contenuto supera l'altezza */
   background-color: var(--background);
+}
+
+/* Pagine con linguette (raccoglitore): le linguette restano ferme e scorre
+   solo il contenuto sotto di esse. */
+.tabbed-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tabbed-page > .tab-container {
+  flex-shrink: 0;
+}
+
+.tabbed-page > .tab-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+@media print {
+  .tabbed-page > .tab-content {
+    overflow: visible;
+  }
 }
 
 .message ul li {

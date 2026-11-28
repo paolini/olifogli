@@ -83,7 +83,7 @@ export default function Workbook({ workbookId }: { workbookId: ObjectId }) {
         router.replace('?' + params.toString(), { scroll: false })
     }
     
-    return <div>
+    return <div className="tabbed-page">
         <div className="tab-container">
             <button
                 onClick={() => setActiveTab('fogli')}
@@ -133,6 +133,7 @@ export default function Workbook({ workbookId }: { workbookId: ObjectId }) {
             }
         </div>
 
+        <div className="tab-content">
         {activeTab === 'fogli' && <WorkbookSheets workbookId={workbookId} profile={profile}/>}
         {activeTab === 'list' && <WorkbookRanking workbookId={workbookId} />}
         {activeTab === 'distribuzione' && <WorkbookDistribution workbookId={workbookId} />}
@@ -140,5 +141,6 @@ export default function Workbook({ workbookId }: { workbookId: ObjectId }) {
         {activeTab === 'età' && <WorkbookAgeDistribution workbookId={workbookId} />}
         {activeTab === 'temporale' && <WorkbookTimeDistribution workbookId={workbookId} />}
         {activeTab === 'configura' && workbook && <WorkbookConfigure workbook={workbook} profile={profile || null} sheetsCount={sheetsCount} />}
+        </div>
     </div>
 }

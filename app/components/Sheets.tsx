@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, type Dispatch, type SetStateAction } from 'react';
 import { ObjectId } from 'bson';
 
 import Button from './Button'
-import { ColumnHeader, MoreRows, nextSort, INITIAL_ROWS, type SortState } from './DataTable'
+import { DataTableView, useDataTable, type Column, type SortState } from './DataTable'
 import Error from '@/app/components/Error'
 import { schemas } from '../lib/schema'
 import { gql } from '@apollo/client'
@@ -78,66 +78,63 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
     const [decryptSheetsMutation, { loading: decryptSheetsLoading, error: decryptSheetsError }] = useMutation(DECRYPT_SHEETS, { refetchQueries: ['OlimanagerJobs'] })
     const [selectedIds, setSelectedIds] = useState<string[]>([])
     const [lastClickedId, setLastClickedId] = useState<string|null>(null)
-    const [displayLimit, setDisplayLimit] = useState(INITIAL_ROWS)
     const { filterState, columnFilters, setColumnFilters, sort, setSort } = useSheetsFilterWithQuerystring();
-    // Filtro aperto con un clic e ancora vuoto; i filtri non vuoti restano sempre aperti.
-    const [filterMenuOpen, setFilterMenuOpen] = useState<string|null>(null)
     // Modulo per le impostazioni in blocco aperto dal menu delle azioni.
     const [bulkPanel, setBulkPanel] = useState<'commonData'|'permission'|null>(null)
 
     type Sheet = GetSheetsQuery['sheets'][number]
 
     const allSheets: Sheet[] = sheets;
-    // Applica filtro per colonne dinamiche
-    let filteredSheets = filterSheets(filterState, sheets);
-    Object.entries(columnFilters).forEach(([col, val]) => {
-        if (!val) return
-        if (col.startsWith('__')) {
-            filteredSheets = filteredSheets.filter((s: Sheet) => s[col.slice(2) as keyof Sheet]?.toString().toLowerCase().includes(val.toLowerCase()))
-        } else {
-            filteredSheets = filteredSheets.filter((s: Sheet) => (s.commonData?.[col] ?? '').toString().toLowerCase().includes(val.toLowerCase()))
-        }
-    })
-    let sortedSheets = filteredSheets;
-    if (sort) {
-        // sort.field può avere tre varianti:
-        // "__field": è un attributo di sheet
-        // "##field": è un attributo numerico di sheet
-        // "field": è un valore di sheet.commonData
+    // Filtri sopra la tabella (schema, stato, …); quelli per colonna li applica la tabella.
+    const stateFilteredSheets = filterSheets(filterState, sheets);
 
-        const [prefix, field] = sort.field.match(/^(__)|(##)/) 
-            ? [sort.field.slice(0,2), sort.field.slice(2)]
-            : ['', sort.field]
-        const get_field = prefix === ''
-            ? (sheet: Sheet) => (sheet?.commonData?.[field] ?? '')
-            : (sheet: Sheet) => ((sheet as Record<string, unknown>)[field] ?? '');
-        const compare_function = prefix === '##'
-            ? ((av:unknown, bv:unknown) => ((bv as number) - (av as number)) * sort.direction)
-            : ((av:unknown, bv:unknown) => (av as string).localeCompare((bv as string), 'it', { sensitivity: 'base' }) * sort.direction);
-        sortedSheets = [...filteredSheets].sort((a, b) => {
-            const av = get_field(a);
-            const bv = get_field(b);
-            return compare_function(av, bv);
-        });
-    }
-    const displayedSheets = sortedSheets.slice(0, displayLimit);
-
+    // Colonne dei dati comuni presenti nei fogli, più quelle con un filtro attivo.
     const columnsSet = new Set<string>()
-
-    // Colonne presenti nei dati filtrati
-    filteredSheets.forEach(sheet => {
-        if (!sheet.commonData) return
-        Object.keys(sheet.commonData).forEach(key => {
-            if (key === 'info') return
-            columnsSet.add(key)
-        })
+    stateFilteredSheets.forEach(sheet => {
+        Object.keys(sheet.commonData || {}).forEach(key => { if (key !== 'info') columnsSet.add(key) })
     })
-
-    // Colonne con filtro attivo
     Object.keys(columnFilters).forEach(key => {
-        if (columnFilters[key] && !key.startsWith('__')) columnsSet.add(key)
+        if (columnFilters[key] && !key.startsWith('__') && !key.startsWith('##')) columnsSet.add(key)
     })
     const columns = Array.from(columnsSet)
+
+    // Le chiavi delle colonne sono quelle già usate nell'URL (sortField,
+    // columnFilter_…): "__campo" attributo del foglio, "##campo" attributo
+    // numerico (al primo clic il più grande in cima), "campo" dato comune.
+    const number = (key: string, header: string, value: (sheet: Sheet) => number | null | undefined): Column<Sheet> =>
+        ({ key, header, value, descendingFirst: true })
+    const stateOf = (sheet: Sheet) => sheet.locked ? 'finalizzato' : sheet.closed ? 'chiuso' : 'aperto'
+    const tableColumns: Column<Sheet>[] = [
+        { key: '__name', header: 'Nome', value: sheet => sheet.name, long: true,
+            render: sheet => <Link href={`/sheet/${sheet._id}`}>{sheet.name}</Link> },
+        { key: '__schema', header: 'Schema', value: sheet => sheet.schema && schemas[sheet.schema]?.header || 'unknown schema', long: true },
+        ...columns.map((header): Column<Sheet> => ({
+            key: header, header: header.replace('_', ' '), value: sheet => sheet.commonData?.[header] ?? '',
+            // Codici e valori brevi al centro, nomi (scuola, città…) a sinistra.
+            className: sheet => String(sheet.commonData?.[header] ?? '').length > 12 ? 'long' : undefined,
+        })),
+        number('##nRows', 'righe', sheet => sheet.nRows),
+        number('##nValidRows', 'valide', sheet => sheet.nValidRows),
+        number('##anomalies', 'anomalie', sheet => sheet.anomalies),
+        number('##nScanJobs', 'scansioni', sheet => sheet.nScanJobs),
+        number('##nScanSheetJobs', 'scan sheets', sheet => sheet.nScanSheetJobs),
+        ...(profile?.isAdmin ? [{ ...number('##nSyncedRows', 'sincronizzate', sheet => sheet.nSyncedRows), render: (sheet: Sheet) => sheet.nSyncedRows ?? '?' }] : []),
+        { key: '__updatedAt', header: 'aggiornato', value: sheet => sheet.updatedAt ? new Date(sheet.updatedAt).getTime() : null,
+            render: sheet => sheet.updatedAt ? myTimestamp(sheet.updatedAt) : '' },
+        { key: '__stato', header: 'stato', value: stateOf, render: sheet => <span className="flex">
+            {sheet.locked
+                ? <><Lock size={16} className="text-red-600" />&nbsp;finalizzato</>
+                : sheet.closed
+                    ? <><Archive size={16} className="text-orange-500" />&nbsp;chiuso</>
+                    : <><Unlock size={16} className="text-green-600" />&nbsp;aperto</>}
+        </span> },
+    ]
+    const table = useDataTable(stateFilteredSheets, tableColumns, {
+        sort: [sort as SortState, setSort as Dispatch<SetStateAction<SortState>>],
+        filters: [columnFilters, setColumnFilters],
+    })
+    const filteredSheets = table.filtered
+    const displayedSheets = table.shown
 
     // Gestione selezione. La selezione sopravvive ai cambi di filtro: si può
     // selezionare con un filtro, cambiarlo e aggiungere altri fogli. Le azioni
@@ -215,47 +212,18 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
                 <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets}/>
                 <Button onClick={downloadCSV}>download CSV</Button>
             </div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>
-                            <input type="checkbox" checked={allSelected} onChange={toggleAll} />
-                        </th>
-                        {renderTh("__name", "Nome")}
-                        {renderTh("__schema", "Schema")}
-                        {columns.map(header => 
-                            renderTh(header, header)
-                        )}
-                        {renderTh("##nRows", "righe")}
-                        {renderTh("##nValidRows", "valide")}
-                        {renderTh("##anomalies", "anomalie")}
-                        {renderTh("##nScanJobs", "scansioni")}
-                        {renderTh("##nScanSheetJobs", "scan sheets")}
-                        { profile?.isAdmin && renderTh("##nSyncedRows", "sincronizzate") }
-                        {renderTh("__updatedAt", "aggiornato")}
-                        <th>stato</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {displayedSheets.map((sheet) => (
-                        sheet &&
-                        <SheetRow
-                            key={sheet._id?.toString()}
-                            sheet={sheet} 
-                            profile={profile}
-                            commonDataHeaders={columns}
-                            creationDisabled={creationId !== null} 
-                            startCreation={sheetId => setCreationId(sheetId)} 
-                            selected={selectedIdSet.has(sheet._id.toString())}
-                            onCheckboxClick={(e) => handleCheckboxClick(sheet._id, e)}
-                        />
-                    ))}
-                </tbody>
-            </table>
+            <DataTableView table={table} rowKey={sheet => sheet._id.toString()} unit="fogli"
+                lead={{
+                    header: <input type="checkbox" checked={allSelected} onChange={toggleAll} />,
+                    cell: sheet => <input type="checkbox" checked={selectedIdSet.has(sheet._id.toString())} onChange={e => handleCheckboxClick(sheet._id, e)} />,
+                }}
+                rowExtra={sheet =>
+                    // Obsolete: entry point of SheetsCreation.
+                    sheet.schema === 'scuole' && profile?.isAdmin && selectedIdSet.has(sheet._id.toString()) && <td>
+                        <Button disabled={creationId !== null} onClick={() => setCreationId(sheet._id)}>⚙ crea fogli</Button>
+                    </td>} />
             </>
         )}
-        <MoreRows shown={displayLimit} total={filteredSheets.length} unit="fogli"
-            onMore={() => setDisplayLimit(limit => limit*10)} onLess={() => setDisplayLimit(INITIAL_ROWS)} />
         <Error error={deleteWorkbookError} />
         <Error error={deleteSheetsError} />
         <Error error={validateRowsError} />
@@ -316,18 +284,6 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
             'un foglio selezionato non è visibile',
             '% fogli selezionati non sono visibili') +
             ' (nascosti dai filtri o oltre quelli mostrati).'
-    }
-
-    // Chiamata come funzione e non come componente: un componente definito qui
-    // dentro verrebbe rimontato a ogni render, ricreando il campo del filtro.
-    function renderTh(field: string, header: string) {
-        return <ColumnHeader key={field} header={header.replace('_', ' ')}
-            sortDirection={sort?.field === field ? sort.direction : undefined}
-            onSort={() => setSort(s => nextSort(s as SortState, field))}
-            filter={columnFilters[field] || ''}
-            onFilter={value => setColumnFilters(f => ({ ...f, [field]: value }))}
-            filterOpen={filterMenuOpen === field}
-            onToggleFilter={() => setFilterMenuOpen(filterMenuOpen === field ? null : field)} />
     }
 
     async function deleteSelectedSheets() {
@@ -502,57 +458,6 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
         setLastClickedId(idStr)
        }
     }
-
-function SheetRow({sheet, profile, creationDisabled, startCreation, commonDataHeaders, selected, onCheckboxClick}: {
-    sheet: Partial<Sheet> & {_id: ObjectId}, 
-    profile?: {isAdmin?: boolean|null}|null,
-    creationDisabled: boolean, 
-    startCreation: (id: ObjectId) => void,
-    commonDataHeaders: string[],
-    selected: boolean,
-    onCheckboxClick: (e: React.ChangeEvent<HTMLInputElement>) => void
-}) {
-    return <tr key={sheet._id?.toString()}>
-        <td>
-            <input type="checkbox" checked={selected} onChange={onCheckboxClick} />
-        </td>
-        <td className="long">
-            <Link href={`/sheet/${sheet._id}`}>{sheet.name}</Link>
-        </td>
-        <td className="long">
-            {sheet.schema && schemas[sheet.schema]?.header || 'unknown schema'}
-        </td>
-        {commonDataHeaders.map(header => 
-            // Codes and short values centered, names (school, city…) on the left.
-            <td key={header} className={String(sheet.commonData[header] ?? '').length > 12 ? 'long' : undefined}>
-                {sheet.commonData[header] ?? ''}
-            </td>
-        )}
-        <td>{sheet.nRows}</td>
-        <td>{sheet.nValidRows}</td>
-        <td>{sheet.anomalies}</td>
-        <td>{sheet.nScanJobs}</td>
-        <td>{sheet.nScanSheetJobs}</td>
-        { profile?.isAdmin && <td>{sheet.nSyncedRows ?? '?'}</td> }
-        <td>{sheet.updatedAt ? myTimestamp(sheet.updatedAt) : ''}</td>
-        <td className=""><span className="flex">
-            {sheet.locked 
-                ? <><Lock size={16} className="text-red-600" />&nbsp;finalizzato</> 
-                : sheet.closed 
-                    ? <><Archive size={16} className="text-orange-500" />&nbsp;chiuso</> 
-                    : <><Unlock size={16} className="text-green-600" />&nbsp;aperto</>}
-            </span>
-        </td>
-        {/* Obsolete: entry point of SheetsCreation. */}
-        { sheet.schema === 'scuole' && profile?.isAdmin && selected &&
-            <td>
-                <Button disabled={creationDisabled} onClick={() => startCreation(sheet._id)}>
-                    ⚙ crea fogli
-                </Button>
-            </td>
-        }
-    </tr>
-}
 
 function BulkCommonDataSetter({sheets, hiddenCount, onApply, onClose}:{
     sheets: Partial<Sheet>[],
