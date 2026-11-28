@@ -464,8 +464,12 @@ scegliere il server.
 
 Si possono indicare `--year 2026`, `--student EMAIL` e `--teacher EMAIL`. Lo
 studente deve avere un profilo delle superiori (anni scolastici 9–13); la sua
-scuola e gli account vengono riutilizzati. Senza selezione esplicita, lo script
-cerca gli account disponibili nel database.
+scuola e gli account vengono riutilizzati. Senza `--student`, lo script cerca uno
+studente nel database. Senza `--teacher`, sullo staging usa il docente di prova
+`ta@olimanager.it` (password uguale all'email), che diventa referente di
+istituto (RI) dell'iscrizione e amministratore delle sedi: con questo account si
+prova Olifogli dal punto di vista di un RI. Su altre istanze cerca un docente
+nel database.
 
 ### Cosa viene creato
 

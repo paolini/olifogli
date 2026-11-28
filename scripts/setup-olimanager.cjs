@@ -12,6 +12,8 @@ const dotenv = require('dotenv');
 const { parse } = require('parse5');
 
 const DEFAULT_URL = 'https://staging.olimpiadi-scientifiche.it';
+// Public staging test teacher (password equal to the email): the school contact (RI) of the test subscription.
+const STAGING_TEACHER = 'ta@olimanager.it';
 const CALLBACK_PATH = '/api/auth/callback/olimanager';
 const one = (fields, name) => fields[name]?.[0] ?? '';
 const slashless = (value = '') => value.replace(/\/+$/, '');
@@ -440,7 +442,7 @@ Uso: npm run olimanager:setup -- [opzioni]
   --oauth-redirect-uri URI   Predefinito: http://localhost:3000/api/auth/callback/olimanager
   --oauth-regenerate-secret Rigenera il secret sul server (con --apply)
   --year ANNO               Anno dei dati di prova
-  --teacher EMAIL           Docente esistente (altrimenti selezione automatica)
+  --teacher EMAIL           Docente esistente (staging: ta@olimanager.it; altrimenti selezione automatica)
   --student EMAIL           Studente esistente delle superiori
   --output FILE             Manifest JSON senza secret
   --help                    Mostra questo messaggio`;
@@ -459,6 +461,7 @@ function options(argv, env) {
   args.localConfig = env;
   args.username = args.username.trim() || 'admin@olimanager.it';
   args.password = env.OLIMANAGER_SETUP_PASSWORD || (slashless(args.url) === DEFAULT_URL && args.username === 'admin@olimanager.it' ? args.username : '');
+  if (!args.teacher?.trim()) args.teacher = slashless(args.url) === DEFAULT_URL ? STAGING_TEACHER : undefined;
   if (!args.help && !args.password) throw new Error('Impostare OLIMANAGER_SETUP_PASSWORD per l’istanza scelta.');
   return args;
 }
@@ -483,7 +486,7 @@ async function main(argv = process.argv.slice(2), { env = process.env, envPath =
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
-module.exports = { DEFAULT_URL, Olimanager, adminForm, setFields, isoDate, mutationResult, loadProjectEnv,
+module.exports = { DEFAULT_URL, STAGING_TEACHER, Olimanager, adminForm, setFields, isoDate, mutationResult, loadProjectEnv,
   verifyOauthSecret, printEnvChanges, setupOauth,
   archimedeContests, archimedeRows, setup, options, main };
 

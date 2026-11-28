@@ -64,6 +64,11 @@ for (const env of [{}, { OLIMANAGER_SETUP_USERNAME: '', OLIMANAGER_SETUP_PASSWOR
     assert.equal(parsed.password, 'admin@olimanager.it');
   });
 }
+test('staging uses the public test teacher unless another teacher or instance is chosen', () => {
+  assert.equal(setup.options([], {}).teacher, setup.STAGING_TEACHER);
+  assert.equal(setup.options(['--teacher', 'teacher@example.invalid'], {}).teacher, 'teacher@example.invalid');
+  assert.equal(setup.options(['--url', 'http://localhost:8000'], { OLIMANAGER_SETUP_PASSWORD: 'synthetic' }).teacher, undefined);
+});
 test('explicit credentials and target are preserved', () => {
   const parsed = setup.options(['--url', 'http://localhost:8000', '--username', 'admin@example.invalid'], { OLIMANAGER_SETUP_PASSWORD: 'synthetic' });
   assert.equal(parsed.url, 'http://localhost:8000');
