@@ -101,8 +101,8 @@ export default function OlimanagerParticipantImport({ workbookId, done }: { work
                 {job.status === 'awaiting_confirmation' && <>
                     <table><thead><tr><th>Foglio</th><th>Righe presenti</th><th>Righe nuove</th><th>Partecipanti nuovi</th></tr></thead><tbody>
                         {importState.sheets.map(sheet => <tr key={String(sheet.sheetId)} className={sheet.newRows ? 'bg-green-100' : ''}>
-                            <td>{sheet.sheetName}</td><td>{sheet.existingRows}</td><td>{sheet.newRows}</td>
-                            <td>{sheet.participants.length > 0 && <details>
+                            <td className="long">{sheet.sheetName}</td><td>{sheet.existingRows}</td><td>{sheet.newRows}</td>
+                            <td className="long">{sheet.participants.length > 0 && <details>
                                 <summary>elenco</summary>
                                 <ul>{sheet.participants.map((p, i) => <li key={i}>{p}</li>)}</ul>
                             </details>}</td>

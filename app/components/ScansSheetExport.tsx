@@ -125,10 +125,10 @@ export default function ScansPdfExport({sheet, rows}:{
             <table className="border-collapse border border-gray-300 w-auto">
                 <thead>
                     <tr className="bg-gray-100">
-                        <th className="border border-gray-300 px-4 py-2 text-left">Data</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">Contenuto</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">Stato</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">File</th>
+                        <th className="border border-gray-300 px-4 py-2 text-center">Data</th>
+                        <th className="border border-gray-300 px-4 py-2 text-center">Contenuto</th>
+                        <th className="border border-gray-300 px-4 py-2 text-center">Stato</th>
+                        <th className="border border-gray-300 px-4 py-2 text-center">File</th>
                         {canManage && <th className="border border-gray-300 px-4 py-2"></th>}
                     </tr>
                 </thead>
@@ -139,7 +139,7 @@ export default function ScansPdfExport({sheet, rows}:{
                                 <td className="border border-gray-300 px-4 py-2 whitespace-nowrap">
                                     {myTimestamp(job.timestamp)}
                                 </td>
-                                <td className="border border-gray-300 px-4 py-2 whitespace-nowrap">
+                                <td className="border border-gray-300 px-4 py-2 whitespace-nowrap long">
                                     {jobContent(job)}
                                 </td>
                                 <td className="border border-gray-300 px-4 py-2">

@@ -58,12 +58,12 @@ function OlympiadsTable() {
         <Error error={error} />
         {data && <table className="table-auto">
             <thead><tr className="border-b">
-                <th className="text-left p-2 pr-8">Olimpiade</th>
-                <th className="text-left p-2">Sigla</th>
+                <th className="text-center p-2 pr-8">Olimpiade</th>
+                <th className="text-center p-2">Sigla</th>
             </tr></thead>
             <tbody>{data.olimanagerOlympiads.map(olympiad => <tr key={olympiad.id}>
-                <td className="p-2 pr-8"><Link href={olympiadHref(olympiad.id)} className="text-blue-600 hover:text-blue-800">{olympiad.name}</Link></td>
-                <td className="p-2 text-gray-600 font-mono">{olympiad.id}</td>
+                <td className="p-2 pr-8 long"><Link href={olympiadHref(olympiad.id)} className="text-blue-600 hover:text-blue-800">{olympiad.name}</Link></td>
+                <td className="p-2 text-gray-600">{olympiad.id}</td>
             </tr>)}</tbody>
         </table>}
     </>
@@ -92,16 +92,16 @@ export function OlimanagerEditions({ olympiadId }: { olympiadId: string }) {
         {myRoles && <OlympiadRoles roles={myRoles} />}
         <table className="table-auto">
             <thead><tr className="border-b">
-                <th className="text-left p-2 pr-8">Anno scolastico</th>
-                <th className="text-left p-2 pr-8">Nome</th>
-                <th className="text-left p-2">I tuoi ruoli</th>
+                <th className="text-center p-2 pr-8">Anno scolastico</th>
+                <th className="text-center p-2 pr-8">Nome</th>
+                <th className="text-center p-2">I tuoi ruoli</th>
             </tr></thead>
             <tbody>{editions.map(edition => <tr key={edition.id} className="align-top">
                 <td className="p-2 pr-8"><Link href={editionHref(olympiad.id, edition.id)} className="text-blue-600 hover:text-blue-800">{schoolYearLabel(edition)}</Link></td>
-                <td className="p-2 pr-8 text-gray-600">{edition.name}</td>
-                <td className="p-2">{myRoles?.schools.filter(s => s.editionId === edition.id).map(school =>
+                <td className="p-2 pr-8 text-gray-600 long">{edition.name}</td>
+                <td className="p-2 long">{myRoles?.schools.filter(s => s.editionId === edition.id).map(school =>
                     <div key={`${school.code}-${school.name}`}>
-                        RI di {school.name}{school.city && `, ${school.city}`} {school.code && <span className="font-mono text-gray-600">{school.code}</span>}
+                        RI di {school.name}{school.city && `, ${school.city}`} {school.code && <span className="text-gray-600">{school.code}</span>}
                         {!school.valid && <span className="text-gray-600"> (iscrizione non valida)</span>}
                     </div>)}</td>
             </tr>)}</tbody>

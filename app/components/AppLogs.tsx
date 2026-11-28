@@ -168,9 +168,9 @@ export default function AppLogs() {
         {visible.map((entry, index) => <tr key={`${entry.timestamp}-${entry.event}-${index}`}
           className={LEVEL_CLASSES[entry.level] ?? ''} title={`${entry.level} · ${entry.source}`}>
           <td className="whitespace-nowrap">{formatTime(entry.timestamp)}</td>
-          <td>{entry.userEmail ?? (entry.userId ? <code title="utente non più presente">{entry.userId}</code> : '')}</td>
-          <td><code>{entry.event}</code></td>
-          <td className="text-sm">
+          <td className="long">{entry.userEmail ?? (entry.userId ? <code title="utente non più presente">{entry.userId}</code> : '')}</td>
+          <td className="long"><code>{entry.event}</code></td>
+          <td className="text-sm long">
             {Object.entries(entry.data ?? {}).map(([key, value]) => <span key={key} className="mr-3">
               <span className="text-gray-500">{key}</span>={formatValue(value)}
             </span>)}

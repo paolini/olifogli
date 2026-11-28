@@ -184,7 +184,7 @@ function EntryList({ entries, busy, onDelete }: {
               checked={selectedEntries.length === entries.length}
               onChange={e => setSelected(e.target.checked ? entries.map(entry => entry.key) : [])} />
           </th>
-          <th className="text-left">nome</th><th></th><th>file</th><th>dimensione</th><th>ultima modifica</th><th></th>
+          <th className="text-center">nome</th><th></th><th>file</th><th>dimensione</th><th>ultima modifica</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -197,10 +197,10 @@ function EntryList({ entries, busy, onDelete }: {
                 onChange={e => setSelected(list => e.target.checked
                   ? [...list, entry.key] : list.filter(key => key !== entry.key))} />
             </td>
-            <td>
+            <td className="long">
               <Link href={entry.href} className="text-blue-600 hover:underline">📁 {entry.label}</Link>
             </td>
-            <td>{entry.info ?? (sum.jobs > 0 && pluralize(sum.jobs, 'lavoro', 'lavori'))}</td>
+            <td className="long">{entry.info ?? (sum.jobs > 0 && pluralize(sum.jobs, 'lavoro', 'lavori'))}</td>
             <td className="text-right">{sum.files}</td>
             <td className="text-right">{formatSize(sum.size)}</td>
             <td>{myTimestamp(sum.lastModified)}</td>
@@ -411,7 +411,7 @@ function JobFiles({ group, areas, busy, onDeleteAll, onDeleted }: {
                 checked={selectedFiles.length === files.length}
                 onChange={e => setSelected(e.target.checked ? files.map(fileKey) : [])} />
             </th>
-            <th className="text-left">file</th><th>fase</th><th>dimensione</th><th>modifica</th><th></th>
+            <th className="text-center">file</th><th>fase</th><th>dimensione</th><th>modifica</th><th></th>
           </tr>
         </thead>
         <tbody>
@@ -424,7 +424,7 @@ function JobFiles({ group, areas, busy, onDeleteAll, onDeleted }: {
                   onChange={e => setSelected(list => e.target.checked
                     ? [...list, fileKey(file)] : list.filter(key => key !== fileKey(file)))} />
               </td>
-              <td>
+              <td className="long">
                 <div className="flex items-center gap-2">
                   {previews && isImage && <a href={fileUrl(file, false)} target="_blank" rel="noopener noreferrer">
                     <Image src={fileUrl(file, false)} alt="" width={48} height={64} unoptimized

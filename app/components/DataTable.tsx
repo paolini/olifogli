@@ -42,8 +42,8 @@ export function ColumnHeader({ header, sortDirection, onSort, filter, onFilter, 
 }) {
     const isFiltered = !!filter
     const clear = () => { onFilter(''); if (filterOpen) onToggleFilter() }
-    return <th style={{ position: 'relative' }}>
-        <span className="flex items-center justify-between gap-2">
+    return <th style={{ position: 'relative', textAlign: 'center' }}>
+        <span className="flex items-center justify-center gap-2">
             <span>{header}</span>
             <span className="flex items-center gap-1">
                 <span style={{ cursor: 'pointer' }} onClick={onSort}>
@@ -93,6 +93,8 @@ export type Column<T> = {
     // What the cell shows; the value as text if absent.
     render?: (row: T) => ReactNode
     className?: string
+    // Long text (names, e-mails, file names): aligned left, the rest is centered.
+    long?: boolean
 }
 
 export const INITIAL_ROWS = 20
@@ -129,7 +131,7 @@ export default function DataTable<T>({ rows, columns, rowKey, unit = 'righe', em
                 filterOpen={filterOpen === column.key}
                 onToggleFilter={() => setFilterOpen(open => open === column.key ? null : column.key)} />)}</tr></thead>
             <tbody>{shown.slice(0, limit).map(row => <tr key={rowKey(row)}>
-                {columns.map(column => <td key={column.key} className={column.className}>
+                {columns.map(column => <td key={column.key} className={[column.className, column.long && 'long'].filter(Boolean).join(' ') || undefined}>
                     {column.render ? column.render(row) : column.value(row) ?? ''}
                 </td>)}
             </tr>)}</tbody>

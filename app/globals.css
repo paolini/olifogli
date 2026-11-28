@@ -247,6 +247,19 @@ th {
   overflow: hidden;
 }
 
+/* Tables other than the data entry one (.my-table) and the key → value ones
+   (.commondata): headers and cells centered, long text (names, schools, file
+   names, messages) on the left with the class "long" (on a header too, to
+   align it with its column). */
+table:not(.my-table):not(.commondata) th,
+table:not(.my-table):not(.commondata) td {
+  text-align: center;
+}
+table:not(.my-table):not(.commondata) td.long,
+table:not(.my-table):not(.commondata) th.long {
+  text-align: left;
+}
+
 th.createdOn, th.createdBy, th.updatedOn, th.updatedBy,
 td.createdOn, td.createdBy, td.updatedOn, td.updatedBy {
   font-size: 70%;

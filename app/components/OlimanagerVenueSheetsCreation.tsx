@@ -148,10 +148,10 @@ export default function OlimanagerVenueSheetsCreation({ workbookId, done }: { wo
                             const next = new Set(prev); if (e.target.checked) next.add(p.key); else next.delete(p.key); return next
                         })
                     }} /></td>
-                    <td>{s.name}{s.commonData.Nome_scuola ? ` — ${s.commonData.Nome_scuola}` : ''}</td><td>{s.commonData.Distretto}</td>
-                    <td>{p.sheet?.permissions.map(p => `${p.email} (${roleLabel(p.role)})`).join(', ') || '—'}</td>
-                    <td>{s.permissions.map(p => `${p.email} (${roleLabel(p.role)})`).join(', ') || '—'}</td>
-                    <td>{p.action === 'create' ? 'Nuovi accessi indicati nella colonna Olimanager' : p.action === 'update' ? <ul>
+                    <td className="long">{s.name}{s.commonData.Nome_scuola ? ` — ${s.commonData.Nome_scuola}` : ''}</td><td>{s.commonData.Distretto}</td>
+                    <td className="long">{p.sheet?.permissions.map(p => `${p.email} (${roleLabel(p.role)})`).join(', ') || '—'}</td>
+                    <td className="long">{s.permissions.map(p => `${p.email} (${roleLabel(p.role)})`).join(', ') || '—'}</td>
+                    <td className="long">{p.action === 'create' ? 'Nuovi accessi indicati nella colonna Olimanager' : p.action === 'update' ? <ul>
                         {p.assignContest && <li><label>
                             <input type="checkbox" disabled={busy} checked={contestChecked(p)} onChange={e => selectChanges([changeKey(p.key, CONTEST_CHANGE)], e.target.checked)} />{' '}
                             associa al contest #{sheetContest(s)}

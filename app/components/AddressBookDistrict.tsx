@@ -30,15 +30,15 @@ export default function AddressBookDistrict({ district, roles, setRoles, markMis
         {admins.length > 0 && <p><b>RD:</b> {people(admins)}</p>}
         {schools.length > 0 && <table>
             <thead><tr>
-                <th className="text-left">codice</th><th className="text-left">scuola</th>
-                <th className="text-left">città</th><th className="text-left">RI</th><th className="text-left">fogli</th>
+                <th className="text-center">codice</th><th className="text-center">scuola</th>
+                <th className="text-center">città</th><th className="text-center">RI</th><th className="text-center">fogli</th>
             </tr></thead>
             <tbody>{schools.map((e, i) => <tr key={i}>
-                <td className="pr-3 font-mono">{e.code}</td>
-                <td className="pr-3">{e.school}</td>
-                <td className="pr-3">{e.city}{e.province ? ` (${e.province})` : ''}</td>
-                <td className="pr-3"><Person entry={e} /></td>
-                <td>{e.sheets.length ? <SheetLinks sheets={e.sheets} /> : markMissingSheets && <span className="text-red-600">nessun foglio</span>}</td>
+                <td className="pr-3">{e.code}</td>
+                <td className="pr-3 long">{e.school}</td>
+                <td className="pr-3 long">{e.city}{e.province ? ` (${e.province})` : ''}</td>
+                <td className="pr-3 long"><Person entry={e} /></td>
+                <td className="long">{e.sheets.length ? <SheetLinks sheets={e.sheets} /> : markMissingSheets && <span className="text-red-600">nessun foglio</span>}</td>
             </tr>)}</tbody>
         </table>}
         {!entries.length && <p>Nessuna voce corrisponde ai filtri.</p>}

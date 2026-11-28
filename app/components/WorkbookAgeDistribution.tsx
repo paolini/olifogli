@@ -104,7 +104,7 @@ function SchoolsByIndirizzoSection({ sheets }: { sheets: Parameters<typeof schoo
                 {rows.map(row => {
                     const isTotal = row.indirizzo === 'totale'
                     return <tr key={row.indirizzo} className={isTotal ? 'font-bold' : ''}>
-                        <td>{row.indirizzo === 'totale' ? 'Totale' : `${row.indirizzo}: ${INDIRIZZI[row.indirizzo]}`}</td>
+                        <td className="long">{row.indirizzo === 'totale' ? 'Totale' : `${row.indirizzo}: ${INDIRIZZI[row.indirizzo]}`}</td>
                         <td className="text-right">{row.schools}</td>
                         <td className="text-right">{row.biennio}</td>
                         <td className="text-right">{row.triennio}</td>

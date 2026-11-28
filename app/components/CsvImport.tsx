@@ -435,7 +435,7 @@ function CsvTable({data, columns, setData, importRows, done, columnMapping, hasH
                       const isSelected = selectedFirstCol <= colIndex && colIndex <= selectedLastCol;
                       const isWarning = columns[colIndex] && columns[colIndex].type === 'date' && value && !validDate(value);                      
                       return (
-                        <td key={colIndex} style={{backgroundColor: (isSelected ? "#f3ff7a": isWarning ? "#ffb3b3" : "transparent")}}>
+                        <td key={colIndex} className={String(value ?? '').length > 12 ? 'long' : undefined} style={{backgroundColor: (isSelected ? "#f3ff7a": isWarning ? "#ffb3b3" : "transparent")}}>
                           {value}
                         </td>)
                     })}

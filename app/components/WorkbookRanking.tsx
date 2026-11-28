@@ -183,14 +183,14 @@ export default function WorkbookRanking({ workbookId }: { workbookId: ObjectId }
                             <tr key={`${entry.sheetId}-${entry.rank}`} className="hover:bg-gray-50">
                                 <td className="border p-2 text-center">{entry.rank}</td>
                                 <td className="border p-2 text-center font-semibold" style={score_to_color_style(entry.score.toString())}>{Math.round(entry.score)}</td>
-                                <td className="border p-2 text-left w-40 truncate" title={entry.studentSurname}>{entry.studentSurname}</td>
-                                <td className="border p-2 text-left w-40 truncate" title={entry.studentName}>{entry.studentName}</td>
-                                <td className="border p-2 text-left max-w-48 truncate" title={entry.school || ''}>{entry.school}</td>
-                                <td className="border p-2 text-left">{entry.city}</td>
-                                <td className="border p-2 text-left">{entry.district}</td>
+                                <td className="border p-2 long w-40 truncate" title={entry.studentSurname}>{entry.studentSurname}</td>
+                                <td className="border p-2 long w-40 truncate" title={entry.studentName}>{entry.studentName}</td>
+                                <td className="border p-2 long max-w-48 truncate" title={entry.school || ''}>{entry.school}</td>
+                                <td className="border p-2 long">{entry.city}</td>
+                                <td className="border p-2 long">{entry.district}</td>
                                 <td className="border p-2 text-center">{entry.classYear}</td>
                                 <td className="border p-2 text-center">{entry.classSection}</td>
-                                <td className="border p-2 text-left max-w-48 truncate" title={entry.sheetName}><a href={`/sheet/${entry.sheetId}`}>{entry.sheetName}</a></td>
+                                <td className="border p-2 long max-w-48 truncate" title={entry.sheetName}><a href={`/sheet/${entry.sheetId}`}>{entry.sheetName}</a></td>
                             </tr>
                         ))}
                     </tbody>

@@ -516,14 +516,15 @@ function SheetRow({sheet, profile, creationDisabled, startCreation, commonDataHe
         <td>
             <input type="checkbox" checked={selected} onChange={onCheckboxClick} />
         </td>
-        <td>
+        <td className="long">
             <Link href={`/sheet/${sheet._id}`}>{sheet.name}</Link>
         </td>
-        <td>
+        <td className="long">
             {sheet.schema && schemas[sheet.schema]?.header || 'unknown schema'}
         </td>
         {commonDataHeaders.map(header => 
-            <td key={header}>
+            // Codes and short values centered, names (school, city…) on the left.
+            <td key={header} className={String(sheet.commonData[header] ?? '').length > 12 ? 'long' : undefined}>
                 {sheet.commonData[header] ?? ''}
             </td>
         )}

@@ -59,8 +59,8 @@ export default function Users() {
 
     const currentUserId = meData?.me?._id?.toString() || null
     const columns: Column<User>[] = [
-        { key: 'email', header: 'email', value: u => u.email ?? '' },
-        { key: 'name', header: 'nome', value: u => u.name ?? '' },
+        { key: 'email', header: 'email', value: u => u.email ?? '', long: true },
+        { key: 'name', header: 'nome', value: u => u.name ?? '', long: true },
         { key: 'lastLogin', header: 'ultimo accesso', value: u => time(u.lastLogin), render: u => date(u.lastLogin) },
         { key: 'createdAt', header: 'primo accesso', value: u => time(u.createdAt), render: u => date(u.createdAt) },
         { key: 'role', header: 'ruolo', value: roleOf, render: user => profile?.isAdmin

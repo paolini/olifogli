@@ -63,6 +63,16 @@ ws-server.ts              # Server WebSocket
 olifogli-worker.ts        # Worker dei lavori in background
 ```
 
+### Tabelle
+
+Tutte le tabelle tranne quella di immissione dei dati del foglio (`my-table`)
+e quelle chiave → valore (`commondata`) hanno intestazioni e celle centrate; le
+celle con testo lungo (nomi, scuole, email, nomi di file, messaggi) hanno la
+classe `long` e restano a sinistra (`app/globals.css`). I codici, compresi i
+codici meccanografici, usano lo stesso font del resto. Le tabelle con
+ordinamento, filtri e «Mostra più» usano `DataTable`
+(`app/components/DataTable.tsx`), con l'opzione `long` sulle colonne.
+
 ## Dati
 
 I tipi dei documenti sono definiti in `app/lib/models.ts`, che è la fonte di

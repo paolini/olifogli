@@ -72,16 +72,16 @@ export default function Workbooks() {
     <table className="table-auto">
       <thead>
         <tr className="border-b">
-          <th className="text-left p-2 pr-8">Nome</th>
-          <th className="text-left p-2">Fogli</th>
-          { profile?.isAdmin && <th className="text-left p-2">Azioni</th>}
+          <th className="p-2 pr-8 long">Nome</th>
+          <th className="text-center p-2">Fogli</th>
+          { profile?.isAdmin && <th className="text-center p-2">Azioni</th>}
         </tr>
       </thead>
       <tbody>
       {sortedWorkbooks.map((workbook) => (
         workbook && (
           <tr key={workbook._id?.toString()}>
-            <td className="p-2 pr-8">
+            <td className="p-2 pr-8 long">
               <Link href={`/workbook/${workbook._id}`} className="text-blue-600 hover:text-blue-800">
                 {workbook.name}
               </Link>

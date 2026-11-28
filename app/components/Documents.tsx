@@ -176,15 +176,15 @@ function FolderList({ folders }: { folders: MyFolder[] }) {
     const router = useRouter()
     return <table className="table-auto">
         <thead><tr className="border-b">
-            <th className="text-left p-2 pr-8">Fascicolo</th>
-            <th className="text-left p-2 pr-8">Codice</th>
-            <th className="text-left p-2 pr-8">Scuola</th>
+            <th className="text-center p-2 pr-8">Fascicolo</th>
+            <th className="text-center p-2 pr-8">Codice</th>
+            <th className="text-center p-2 pr-8">Scuola</th>
             <th className="text-center p-2">Disponibilità</th>
         </tr></thead>
         <tbody>{folders.flatMap(folder => folder.schools.map(school => <tr key={`${folder._id}-${school.code}`}>
-            <td className="p-2 pr-8">{folder.title}</td>
+            <td className="p-2 pr-8 long">{folder.title}</td>
             <td className="p-2 pr-8">{school.code}</td>
-            <td className="p-2 pr-8">{school.name}{school.city && `, ${school.city}`}</td>
+            <td className="p-2 pr-8 long">{school.name}{school.city && `, ${school.city}`}</td>
             <td className="p-2 text-center">{folder.open
                 ? <><Button className="px-3" onClick={() => router.push(folderHref(folder._id, school.code))}>Apri</Button>
                     {folder.closesAt && <span className="text-gray-600"> fino al {formatDate(folder.closesAt)}</span>}</>
@@ -212,11 +212,11 @@ function OpenedFolder({ folderId, schoolCode }: { folderId: string, schoolCode: 
             {!folder.files.length && <p>Nessun file.</p>}
             {folder.files.length > 0 && <table className="table-auto">
                 <thead><tr className="border-b">
-                    <th className="text-left p-2 pr-8">File</th>
-                    <th className="text-left p-2"></th>
+                    <th className="text-center p-2 pr-8">File</th>
+                    <th className="text-center p-2"></th>
                 </tr></thead>
                 <tbody>{folder.files.map(file => <tr key={String(file._id)}>
-                    <td className="p-2 pr-8">{file.downloadName}</td>
+                    <td className="p-2 pr-8 long">{file.downloadName}</td>
                     <td className="p-2"><a className={linkClass} href={`/documents/download/${String(file._id)}/${encodeURIComponent(folder.schoolCode)}`}>Scarica</a></td>
                 </tr>)}</tbody>
             </table>}
@@ -232,17 +232,17 @@ function FoldersAdmin() {
         <ErrorElement error={error} />
         {data && data.documentFolders.length > 0 && <table className="table-auto">
             <thead><tr className="border-b">
-                <th className="text-left p-2 pr-6">Fascicolo</th>
-                <th className="text-left p-2 pr-6">Edizione</th>
-                <th className="text-left p-2 pr-6">Stato</th>
-                <th className="text-right p-2 pr-6">File</th>
-                <th className="text-right p-2 pr-6">Plichi</th>
-                <th className="text-right p-2 pr-6">Scuole</th>
-                <th className="text-right p-2">Download</th>
+                <th className="text-center p-2 pr-6">Fascicolo</th>
+                <th className="text-center p-2 pr-6">Edizione</th>
+                <th className="text-center p-2 pr-6">Stato</th>
+                <th className="text-center p-2 pr-6">File</th>
+                <th className="text-center p-2 pr-6">Plichi</th>
+                <th className="text-center p-2 pr-6">Scuole</th>
+                <th className="text-center p-2">Download</th>
             </tr></thead>
             <tbody>{data.documentFolders.map(folder => <tr key={String(folder._id)} className="border-b">
-                <td className="p-2 pr-6"><Link className={linkClass} href={folderHref(folder._id)}>{folder.title}</Link></td>
-                <td className="p-2 pr-6 font-mono text-gray-600">{folder.editionId}</td>
+                <td className="p-2 pr-6 long"><Link className={linkClass} href={folderHref(folder._id)}>{folder.title}</Link></td>
+                <td className="p-2 pr-6 text-gray-600">{folder.editionId}</td>
                 <td className="p-2 pr-6">{folderState(folder)}</td>
                 <td className="p-2 pr-6 text-right">{folder.files.length}</td>
                 <td className="p-2 pr-6 text-right">{folder.variants.length}</td>
@@ -318,7 +318,7 @@ function FolderForm({ folder }: { folder: Folder }) {
     return <section className="space-y-2">
         <h2 className="text-lg font-bold">{folder.title}</h2>
         <p className="text-gray-600">
-            Edizione <span className="font-mono">{folder.editionId}</span> ({folder.olympiadId}) · {folderState(folder)} · creato da {folder.createdBy} il {formatDate(folder.createdOn)}
+            Edizione {folder.editionId} ({folder.olympiadId}) · {folderState(folder)} · creato da {folder.createdBy} il {formatDate(folder.createdOn)}
         </p>
         <ErrorElement error={error || deletion.error} />
         <div className="grid grid-cols-[auto_1fr] gap-2 items-center max-w-2xl">
@@ -402,12 +402,12 @@ function Variants({ folder }: { folder: Folder }) {
         {counts.size > 1 && <p className="text-yellow-700">Attenzione: i plichi non hanno tutti lo stesso numero di file.</p>}
         <table className="table-auto">
             <thead><tr className="border-b">
-                <th className="text-left p-2 pr-6">Plico</th>
-                <th className="text-right p-2 pr-6">File</th>
-                <th className="text-right p-2">Scuole</th>
+                <th className="text-center p-2 pr-6">Plico</th>
+                <th className="text-center p-2 pr-6">File</th>
+                <th className="text-center p-2">Scuole</th>
             </tr></thead>
             <tbody>{folder.variants.map(v => <tr key={v.name}>
-                <td className="p-2 pr-6 font-mono">{v.name}</td>
+                <td className="p-2 pr-6">{v.name}</td>
                 <td className="p-2 pr-6 text-right">{v.nFiles}</td>
                 <td className="p-2 text-right">{v.nSchools}</td>
             </tr>)}</tbody>
@@ -429,8 +429,8 @@ function Files({ folder, refetch }: { folder: Folder, refetch: () => unknown }) 
                     <th className="p-2"><input type="checkbox" checked={selected.length === files.length}
                         onChange={e => setSelected(e.target.checked ? files.map(f => String(f._id)) : [])} /></th>
                     <th className="text-center p-2 pr-4">Plico</th>
-                    <th className="text-left p-2 pr-4">Nome file caricato</th>
-                    <th className="text-left p-2 pr-4">Nome file scaricato</th>
+                    <th className="text-center p-2 pr-4">Nome file caricato</th>
+                    <th className="text-center p-2 pr-4">Nome file scaricato</th>
                     <th className="text-center p-2 pr-4">Dimensione</th>
                     <th className="text-center p-2 pr-4">Download</th>
                     <th className="text-center p-2 pr-4">Scarica</th>
@@ -464,9 +464,9 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
     return <>
         <tr className="align-top">
             <td className="p-2"><input type="checkbox" checked={selected} onChange={e => onSelect(e.target.checked)} /></td>
-            <td className="p-2 pr-4 text-center"><input className={`border p-1 w-20 font-mono text-center ${unsaved(variant !== file.variant)}`} list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></td>
-            <td className="p-2 pr-4" title={`caricato il ${formatDate(file.uploadedOn)} da ${file.uploadedBy}`}>{file.filename}</td>
-            <td className="p-2 pr-4"><input className={`border p-1 w-72 ${unsaved(downloadName !== file.downloadName)}`} value={downloadName} onChange={e => setDownloadName(e.target.value)} /></td>
+            <td className="p-2 pr-4 text-center"><input className={`border p-1 w-20 text-center ${unsaved(variant !== file.variant)}`} list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></td>
+            <td className="p-2 pr-4 long" title={`caricato il ${formatDate(file.uploadedOn)} da ${file.uploadedBy}`}>{file.filename}</td>
+            <td className="p-2 pr-4 long"><input className={`border p-1 w-72 ${unsaved(downloadName !== file.downloadName)}`} value={downloadName} onChange={e => setDownloadName(e.target.value)} /></td>
             <td className="p-2 pr-4 text-center">{formatSize(file.size)}</td>
             <td className="p-2 pr-4 text-center">{file.nDownloads}</td>
             <td className="p-2 pr-4 text-center">
@@ -486,7 +486,7 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
                 }}>Elimina</Button>
             </td>
         </tr>
-        {(updating.error || deletion.error) && <tr><td></td><td colSpan={7}><ErrorElement error={updating.error || deletion.error} /></td></tr>}
+        {(updating.error || deletion.error) && <tr><td></td><td className="long" colSpan={7}><ErrorElement error={updating.error || deletion.error} /></td></tr>}
     </>
 }
 
@@ -497,10 +497,10 @@ function Schools({ folderId }: { folderId: string }) {
     const time = (date: unknown) => date ? new Date(date as string).getTime() : null
     const columns: Column<School>[] = [
         { key: 'school', header: 'Scuola', value: s => s.schoolCode ?? 'amministratori',
-            render: s => <Link className={`${linkClass} ${s.schoolCode ? 'font-mono' : ''}`} href={downloadsHref(folderId, s.schoolCode ?? null)}>{s.schoolCode ?? 'amministratori'}</Link> },
-        { key: 'variant', header: 'Plico', value: s => s.variant ?? '', className: 'font-mono' },
+            render: s => <Link className={linkClass} href={downloadsHref(folderId, s.schoolCode ?? null)}>{s.schoolCode ?? 'amministratori'}</Link> },
+        { key: 'variant', header: 'Plico', value: s => s.variant ?? '' },
         { key: 'assignedOn', header: 'Prima apertura', value: s => time(s.assignedOn), render: s => s.assignedOn ? formatDate(s.assignedOn) : '' },
-        { key: 'user', header: 'Aperto da', value: s => s.assignedToEmail ?? '', className: 'text-gray-600' },
+        { key: 'user', header: 'Aperto da', value: s => s.assignedToEmail ?? '', className: 'text-gray-600', long: true },
         { key: 'nDownloads', header: 'Download', value: s => s.nDownloads, className: 'text-right' },
         { key: 'lastDownloadAt', header: 'Ultimo download', value: s => time(s.lastDownloadAt), render: s => s.lastDownloadAt ? formatDate(s.lastDownloadAt) : '' },
     ]
@@ -519,9 +519,9 @@ function SchoolDownloads({ folderId, schoolCode }: { folderId: string, schoolCod
     type Download = NonNullable<typeof data>['documentDownloads'][number]
     const columns: Column<Download>[] = [
         { key: 'at', header: 'Quando', value: d => new Date(d.at).getTime(), render: d => formatDate(d.at) },
-        { key: 'file', header: 'File', value: d => d.filename, render: d => d.filename || <span className="text-gray-600">(eliminato)</span> },
-        { key: 'variant', header: 'Plico', value: d => d.variant, render: d => <span className="font-mono">{d.variant || '—'}</span> },
-        { key: 'user', header: 'Utente', value: d => `${d.userName ?? ''} ${d.userEmail ?? ''}`.trim(), className: 'text-gray-600' },
+        { key: 'file', header: 'File', long: true, value: d => d.filename, render: d => d.filename || <span className="text-gray-600">(eliminato)</span> },
+        { key: 'variant', header: 'Plico', value: d => d.variant, render: d => d.variant || '—' },
+        { key: 'user', header: 'Utente', value: d => `${d.userName ?? ''} ${d.userEmail ?? ''}`.trim(), className: 'text-gray-600', long: true },
         { key: 'sha256', header: 'Versione', value: d => d.sha256.slice(0, 8), className: 'font-mono text-gray-600' },
     ]
     return <div className="p-2 space-y-3">
@@ -529,7 +529,7 @@ function SchoolDownloads({ folderId, schoolCode }: { folderId: string, schoolCod
             { label: folder.data?.documentFolder?.title ?? 'fascicolo', href: folderHref(folderId) },
             { label: schoolCode ?? 'amministratori', title: 'download' },
         ]} />
-        <h2 className="text-lg font-bold">Download {schoolCode ? <>della scuola <span className="font-mono">{schoolCode}</span></> : 'degli amministratori'}</h2>
+        <h2 className="text-lg font-bold">Download {schoolCode ? <>della scuola {schoolCode}</> : 'degli amministratori'}</h2>
         {loading && !data && <Loading />}
         <ErrorElement error={error} />
         {data && <DataTable rows={data.documentDownloads} columns={columns} rowKey={d => String(d._id)} unit="download"
