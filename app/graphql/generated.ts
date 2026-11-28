@@ -1404,7 +1404,7 @@ export type AddRowsMutation = { __typename?: 'Mutation', addRows?: number | null
 export type MyDocumentFoldersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MyDocumentFoldersQuery = { __typename?: 'Query', myDocumentFolders: Array<{ __typename?: 'MyDocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, open: boolean, opensAt: Date, closesAt?: Date | null, schools: Array<{ __typename?: 'MyDocumentSchool', code: string, name: string, city: string, variant?: string | null }> }> };
+export type MyDocumentFoldersQuery = { __typename?: 'Query', myDocumentFolders: Array<{ __typename?: 'MyDocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, open: boolean, opensAt: Date, closesAt?: Date | null, schools: Array<{ __typename?: 'MyDocumentSchool', code: string, name: string, city: string }> }> };
 
 export type OpenDocumentFolderMutationVariables = Exact<{
   folderId: Scalars['ObjectId']['input'];
@@ -2250,7 +2250,6 @@ export const MyDocumentFoldersDocument = gql`
       code
       name
       city
-      variant
     }
   }
 }

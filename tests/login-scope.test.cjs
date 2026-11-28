@@ -52,6 +52,7 @@ async function mountSplash(t, session) {
     './Button': button,
     './GlobalMessage': { default: () => null },
     './Workbooks': { default: () => null },
+    './Documents': { HomeDocuments: ({ ready }) => React.createElement('section', { id: 'documents', 'data-ready': ready }) },
     './LoginForm': loginForm,
     './OlimanagerOlympiads': { OlimanagerOlympiads: ({ ready, expired }) => React.createElement('section', { id: 'olimanager', 'data-ready': ready, 'data-expired': expired }) },
   })[id]);
@@ -78,10 +79,12 @@ test('LOGIN asks only for the identity, LOGIN CON INTERFACCIA OLI-SCI for the ap
 for (const [olimanagerApiScope, olimanagerApiReady, ready, expired] of [
   [true, true, 'true', 'true'], [true, false, 'false', 'true'], [false, false, 'false', 'false'], [null, undefined, 'false', 'false'],
 ]) {
-  test(`the home page passes the Olimanager state to its section (scope ${olimanagerApiScope}, ready ${olimanagerApiReady})`, async (t) => {
+  test(`the home page passes the Olimanager state to its sections (scope ${olimanagerApiScope}, ready ${olimanagerApiReady})`, async (t) => {
     const { container } = await mountSplash(t, { user: { name: 'Docente', email: 'docente@example.org' }, olimanagerApiScope, olimanagerApiReady });
     const section = container.querySelector('#olimanager');
     assert.equal(section.dataset.ready, ready);
     assert.equal(section.dataset.expired, expired);
+    // The documents block reads olimpiadi-scientifiche too.
+    assert.equal(container.querySelector('#documents').dataset.ready, ready);
   });
 }

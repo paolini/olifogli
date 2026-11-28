@@ -9,7 +9,7 @@ import {
     useMyDocumentFoldersQuery, useOpenDocumentFolderMutation, useDocumentFoldersQuery, useDocumentFolderQuery,
     useDocumentAssignmentsQuery, useDocumentDownloadsQuery, useAddDocumentFolderMutation, useUpdateDocumentFolderMutation,
     useDeleteDocumentFolderMutation, useUpdateDocumentFileMutation, useSetDocumentFilesVariantMutation, useDeleteDocumentFileMutation,
-    type DocumentFolderQuery,
+    type DocumentFolderQuery, type MyDocumentFoldersQuery,
 } from '../graphql/generated'
 import Button from './Button'
 import ErrorElement from './Error'
@@ -29,7 +29,7 @@ import useProfile from '../lib/useProfile'
 
 const MY_FOLDERS = gql`
     query MyDocumentFolders {
-        myDocumentFolders { _id title olympiadId editionId open opensAt closesAt schools { code name city variant } }
+        myDocumentFolders { _id title olympiadId editionId open opensAt closesAt schools { code name city } }
     }
 `
 const OPEN_FOLDER = gql`
@@ -131,6 +131,8 @@ export default function Documents() {
     </div>
 }
 
+type MyFolder = MyDocumentFoldersQuery['myDocumentFolders'][number]
+
 function MyFolders() {
     const { data, loading, error } = useMyDocumentFoldersQuery({ fetchPolicy: 'cache-and-network' })
     return <section className="space-y-2">
@@ -138,19 +140,46 @@ function MyFolders() {
         {loading && !data && <Loading />}
         <ErrorElement error={error} />
         {data && !data.myDocumentFolders.length && <p>Non ci sono documenti da scaricare per le tue scuole.</p>}
-        {data?.myDocumentFolders.map(folder => <div key={String(folder._id)} className="space-y-1">
-            <h3 className="font-bold">{folder.title}</h3>
-            {!folder.open
-                ? <p className="text-gray-600">Disponibile dal {formatDate(folder.opensAt)}{folder.closesAt && ` al ${formatDate(folder.closesAt)}`}.</p>
-                : folder.closesAt && <p className="text-gray-600">Disponibile fino al {formatDate(folder.closesAt)}.</p>}
-            {folder.open && <ul className="list-disc pl-6">{folder.schools.map(school => <li key={school.code}>
-                <Link className={linkClass} href={folderHref(folder._id, school.code)}>
-                    {school.name}{school.city && `, ${school.city}`}
-                </Link> <span className="font-mono text-gray-600">{school.code}</span>
-                {school.variant && <span className="text-gray-600"> (variante {school.variant})</span>}
-            </li>)}</ul>}
-        </div>)}
+        {data && <FolderList folders={data.myDocumentFolders} />}
     </section>
+}
+
+// Home page section, shown before the workbooks only when the user has open
+// or upcoming folders. It needs a session that can read olimpiadi-scientifiche;
+// errors are left to the documents page, the home page stays quiet.
+export function HomeDocuments({ ready }: { ready: boolean }) {
+    const { data } = useMyDocumentFoldersQuery({ skip: !ready, fetchPolicy: 'cache-and-network' })
+    if (!data?.myDocumentFolders.length) return null
+    return <div className="p-4 space-y-4">
+        <h1>Documenti di gara</h1>
+        <FolderList folders={data.myDocumentFolders} />
+    </div>
+}
+
+function availability(folder: MyFolder) {
+    if (!folder.open) return `dal ${formatDate(folder.opensAt)}${folder.closesAt ? ` al ${formatDate(folder.closesAt)}` : ''}`
+    return folder.closesAt ? `fino al ${formatDate(folder.closesAt)}` : 'disponibile'
+}
+
+// One row per folder and school; the school opens the folder once it is open.
+function FolderList({ folders }: { folders: MyFolder[] }) {
+    return <table className="table-auto">
+        <thead><tr className="border-b">
+            <th className="text-left p-2 pr-8">Fascicolo</th>
+            <th className="text-left p-2 pr-8">Scuola</th>
+            <th className="text-left p-2">Disponibilità</th>
+        </tr></thead>
+        <tbody>{folders.flatMap(folder => folder.schools.map(school => <tr key={`${folder._id}-${school.code}`}>
+            <td className="p-2 pr-8">{folder.title}</td>
+            <td className="p-2 pr-8">
+                {folder.open
+                    ? <Link className={linkClass} href={folderHref(folder._id, school.code)}>{school.name}{school.city && `, ${school.city}`}</Link>
+                    : <>{school.name}{school.city && `, ${school.city}`}</>}
+                {' '}<span className="font-mono text-gray-600">{school.code}</span>
+            </td>
+            <td className={`p-2 ${folder.open ? '' : 'text-gray-600'}`}>{availability(folder)}</td>
+        </tr>))}</tbody>
+    </table>
 }
 
 // Opening the folder assigns the school its variant (the first time).

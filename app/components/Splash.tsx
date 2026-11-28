@@ -1,6 +1,7 @@
 import { useSession } from "next-auth/react"
 
 import Workbooks from './Workbooks'
+import { HomeDocuments } from './Documents'
 import { OlimanagerOlympiads } from './OlimanagerOlympiads'
 import { LoginForm } from './LoginForm'
 import useProfile from "../lib/useProfile"
@@ -34,6 +35,7 @@ export default function Splash() {
       description="⚙ istruzioni per l'uso della piattaforma"
       collapsed={true}
     />
+    <HomeDocuments ready={session.olimanagerApiReady === true} />
     <Workbooks />
     <OlimanagerOlympiads ready={session.olimanagerApiReady === true} expired={session.olimanagerApiScope === true} />
     <GlobalMessage name="home_footer_message"
