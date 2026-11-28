@@ -179,12 +179,14 @@ function FolderList({ folders }: { folders: MyFolder[] }) {
             <th className="text-center p-2 pr-8">Fascicolo</th>
             <th className="text-center p-2 pr-8">Codice</th>
             <th className="text-center p-2 pr-8">Scuola</th>
+            <th className="text-center p-2 pr-8">Città</th>
             <th className="text-center p-2">Disponibilità</th>
         </tr></thead>
         <tbody>{folders.flatMap(folder => folder.schools.map(school => <tr key={`${folder._id}-${school.code}`}>
             <td className="p-2 pr-8 long">{folder.title}</td>
             <td className="p-2 pr-8">{school.code}</td>
-            <td className="p-2 pr-8 long">{school.name}{school.city && `, ${school.city}`}</td>
+            <td className="p-2 pr-8 long">{school.name}</td>
+            <td className="p-2 pr-8 long">{school.city}</td>
             <td className="p-2 text-center">{folder.open
                 ? <><Button className="px-3" onClick={() => router.push(folderHref(folder._id, school.code))}>Apri</Button>
                     {folder.closesAt && <span className="text-gray-600"> fino al {formatDate(folder.closesAt)}</span>}</>
