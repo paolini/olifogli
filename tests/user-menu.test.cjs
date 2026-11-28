@@ -59,21 +59,21 @@ test('the menu is closed until the email is pressed', async t => {
   assert.equal(menu.document.getElementById('user-menu'), null);
   await menu.toggle();
   assert.equal(menu.button().getAttribute('aria-expanded'), 'true');
-  assert.deepEqual(menu.items(), ['utenti', 'file', 'logs', 'logout']);
+  assert.deepEqual(menu.items(), ['documenti', 'utenti', 'file', 'logs', 'logout']);
   await menu.toggle();
   assert.equal(menu.document.getElementById('user-menu'), null);
 });
 
-test('supervisors see users and logout; other users only logout', async t => {
+test('supervisors see documents, users and logout', async t => {
   const supervisor = await mount(t, { isSupervisor: true });
   await supervisor.toggle();
-  assert.deepEqual(supervisor.items(), ['utenti', 'logout']);
+  assert.deepEqual(supervisor.items(), ['documenti', 'utenti', 'logout']);
 });
 
-test('a user without global roles sees only logout, which signs out to the home page', async t => {
+test('a user without global roles sees documents and logout, which signs out to the home page', async t => {
   const menu = await mount(t, {});
   await menu.toggle();
-  assert.deepEqual(menu.items(), ['logout']);
+  assert.deepEqual(menu.items(), ['documenti', 'logout']);
   await act(async () => { menu.document.querySelector('#user-menu button').click(); });
   // Back to the home page: the current page may need a login.
   assert.deepEqual(JSON.parse(JSON.stringify(menu.signOuts)), [{ callbackUrl: '/' }]);

@@ -1,6 +1,6 @@
 import { MongoClient, WithoutId, ClientSession } from 'mongodb'
 
-import { Account, User, Sheet, Row, Workbook, ScanJob, ScanResults, ScanSheetJob, Setting, OlimanagerJob, OlimanagerJobItem } from './models'
+import { Account, User, Sheet, Row, Workbook, ScanJob, ScanResults, ScanSheetJob, Setting, OlimanagerJob, OlimanagerJobItem, DocumentFile, DocumentAssignment, DocumentDownload } from './models'
 
 const uri: string = process.env.MONGODB_URI || 'mongodb://localhost:27017/olifogli'
 const options: object = {};
@@ -100,6 +100,18 @@ export async function getOlimanagerJobsCollection() {
 
 export async function getOlimanagerJobItemsCollection() {
     return (await getDb()).collection<OlimanagerJobItem>('olimanager_job_items')
+}
+
+export async function getDocumentFilesCollection() {
+    return (await getDb()).collection<DocumentFile>('document_files')
+}
+
+export async function getDocumentAssignmentsCollection() {
+    return (await getDb()).collection<DocumentAssignment>('document_assignments')
+}
+
+export async function getDocumentDownloadsCollection() {
+    return (await getDb()).collection<DocumentDownload>('document_downloads')
 }
 
 /**

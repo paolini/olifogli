@@ -40,6 +40,7 @@ Compose.
 | `./logs` | Log GraphQL su file (`LOG_DIR`) |
 | `./spool`, `./data` | Scambio di PDF e risultati con il worker OMR `oliscan` |
 | `./sheetgenspool`, `./sheetgendata` | Scambio con il generatore di fogli `olisheet` |
+| `./documents` | PDF dei documenti di gara caricati dagli amministratori (`DOCUMENTS_DIR`, vedi [documenti.md](documenti.md)); deve essere scrivibile dall'utente del container (uid 1001), per esempio `sudo install -d -o 1001 -g 1001 documents` prima del primo avvio. Va incluso nei backup |
 
 ## Variabili d'ambiente
 
@@ -74,6 +75,7 @@ per `oliscan` e `olisheet` impostare anche `DB_NAME` se il nome non è `olifogli
 | `SCANS_SPOOL_DIR`, `SCANS_DATA_DIR` | app | Directory condivise con `oliscan`; abilitano l'importazione delle scansioni |
 | `SHEETGENSPOOL_DIR` | app | Directory delle richieste di generazione per `olisheet` (default `/app/sheetgenspool`) |
 | `SHEETGENDATA_DIR` | app | Directory dei PDF generati da `olisheet` (default `/app/sheetgendata`) |
+| `DOCUMENTS_DIR` | app | Directory dei PDF dei documenti di gara (default `/app/documents`), vedi [documenti.md](documenti.md) |
 | `LOG_DIR` | app | Se impostata, i log GraphQL vengono scritti anche su file |
 | `LOG_RETENTION_DAYS` | `logs:cleanup` | Giorni di conservazione dei log (default 30) |
 | `WS_SERVER_PORT` | ws-server | Porta del server WebSocket (default 4001) |

@@ -16,6 +16,7 @@ raccoglitori (workbook), fogli e righe, con permessi assegnati per foglio.
 | [docs/olimanager.md](docs/olimanager.md) | Login OAuth, creazione dei fogli Archimede, dati di prova su staging |
 | [docs/worker.md](docs/worker.md) | Worker dei lavori in background: verifiche, trasferimenti, crittografia |
 | [docs/omr.md](docs/omr.md) | Scansioni OMR e generazione dei fogli con i worker di archiomr |
+| [docs/documenti.md](docs/documenti.md) | Documenti di gara: caricamento, assegnazione alle scuole, download degli RI |
 | [docs/piano-gara-distrettuale.md](docs/piano-gara-distrettuale.md) | Analisi e scelte per fogli e partecipanti della gara distrettuale da Olimanager |
 | [docs/deploy.md](docs/deploy.md) | Produzione: Compose, variabili d'ambiente, aggiornamenti, log |
 | [tests/README.md](tests/README.md) | Test automatici |
@@ -41,11 +42,13 @@ SCANS_SPOOL_DIR=<directory_spool_del_worker_OMR>
 SCANS_DATA_DIR=<directory_dati_del_worker_OMR>
 SHEETGENSPOOL_DIR=<directory_spool_del_generatore_di_fogli>
 SHEETGENDATA_DIR=<directory_pdf_del_generatore_di_fogli>
+DOCUMENTS_DIR=<directory_dei_documenti_di_gara>
 ```
 
-Le ultime quattro directory sono condivise con i worker di archiomr, che leggono
-le scansioni e generano i fogli; come avviarli in locale è descritto in
-[docs/omr.md](docs/omr.md#sviluppo-locale).
+Le quattro directory `SCANS_*` e `SHEETGEN*` sono condivise con i worker di
+archiomr, che leggono le scansioni e generano i fogli; come avviarli in locale è
+descritto in [docs/omr.md](docs/omr.md#sviluppo-locale). `DOCUMENTS_DIR`
+contiene i PDF dei documenti di gara (vedi [docs/documenti.md](docs/documenti.md)).
 
 Le credenziali OAuth si ottengono con lo script descritto in
 [docs/olimanager.md](docs/olimanager.md#applicazione-oauth). L'elenco completo

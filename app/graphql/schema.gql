@@ -530,6 +530,79 @@ type OlimanagerVenueSheetsPreview {
   warnings: [String!]!
 }
 
+"""Regola di accesso a un documento; per ora solo kind "ri"."""
+type DocumentRule {
+  kind: String!
+}
+
+input DocumentRuleInput {
+  kind: String!
+}
+
+"""Documento di gara (docs/documenti.md); solo amministratori. Titolo, edizione, regole e date sono uguali in tutto il gruppo di alternative."""
+type DocumentFile {
+  _id: ObjectId!
+  olympiadId: String!
+  editionId: String!
+  title: String!
+  """Gruppo di alternative; null per un file singolo"""
+  groupId: ObjectId
+  rules: [DocumentRule!]!
+  """Senza data di apertura il file non è disponibile"""
+  opensAt: Timestamp
+  """Senza data di chiusura non chiude"""
+  closesAt: Timestamp
+  open: Boolean!
+  filename: String!
+  size: Int!
+  sha256: String!
+  uploadedBy: String!
+  uploadedOn: Timestamp!
+  """Scuole a cui è stato assegnato (solo nei gruppi)"""
+  nAssignments: Int!
+  nDownloads: Int!
+}
+
+type DocumentAssignment {
+  schoolCode: String!
+  fileId: ObjectId!
+  filename: String!
+  assignedOn: Timestamp!
+  """Email di chi ha fatto il primo download, se l'utente esiste ancora"""
+  assignedToEmail: String
+}
+
+type DocumentDownload {
+  _id: ObjectId!
+  fileId: ObjectId!
+  filename: String!
+  sha256: String!
+  """Assente per i download degli amministratori"""
+  schoolCode: String
+  userEmail: String
+  userName: String
+  at: Timestamp!
+}
+
+type MyDocumentSchool {
+  code: String!
+  name: String!
+  city: String!
+  """Nei gruppi: nome del file assegnato, se la scuola ha già scaricato"""
+  filename: String
+}
+
+"""Documento aperto (file singolo o gruppo di alternative) che l'utente può scaricare per una o più scuole."""
+type MyDocument {
+  """groupId per un gruppo, id del file per un file singolo"""
+  _id: ObjectId!
+  title: String!
+  olympiadId: String!
+  editionId: String!
+  closesAt: Timestamp
+  schools: [MyDocumentSchool!]!
+}
+
 type Query {
   olimanagerVenueSheetChoices: [OlimanagerSheetOlympiad!]!
   """Olimpiadi ed edizioni di Olimanager, per ogni utente autenticato con lo scope api."""
@@ -553,6 +626,16 @@ type Query {
   olimanagerJobItems(jobId: ObjectId!, after: ObjectId, failedOnly: Boolean, limit: Int): [OlimanagerJobItem!]!
   """Solo amministratori: ultima importazione dei partecipanti nel raccoglitore, con l'anteprima."""
   olimanagerImport(workbookId: ObjectId!): OlimanagerImport
+  """Solo amministratori: documenti di gara, dal più recente."""
+  documentFiles: [DocumentFile!]!
+  """Solo amministratori: il file e, se fa parte di un gruppo, le altre alternative."""
+  documentGroup(fileId: ObjectId!): [DocumentFile!]!
+  """Solo amministratori: scuola → file assegnato in un gruppo."""
+  documentAssignments(groupId: ObjectId!): [DocumentAssignment!]!
+  """Solo amministratori: download dei file indicati, dal più recente."""
+  documentDownloads(fileIds: [ObjectId!]!): [DocumentDownload!]!
+  """Documenti aperti che l'utente può scaricare come RI, letti da Olimanager."""
+  myDocuments: [MyDocument!]!
 
   hello: String
   me: User
@@ -606,6 +689,14 @@ type Mutation {
   deleteWorkerFiles(files: [WorkerFileInput!]!): WorkerFileDeletion!
   """Solo amministratori: cancella tutti i file di un gruppo; non modifica il database."""
   deleteWorkerFileGroup(kind: String!, jobId: ObjectId): WorkerFileDeletion!
+  """Solo amministratori: cambia titolo, regole e date (null: nessuna data) del file e di tutto il suo gruppo."""
+  updateDocumentFile(_id: ObjectId!, title: String!, rules: [DocumentRuleInput!]!, opensAt: Timestamp, closesAt: Timestamp): [DocumentFile!]!
+  """Solo amministratori: rende alternative i file indicati (stessa edizione); i nuovi entrano in un gruppo esistente e ne prendono titolo, regole e date."""
+  groupDocumentFiles(fileIds: [ObjectId!]!): [DocumentFile!]!
+  """Solo amministratori: toglie il file dal suo gruppo, se non è assegnato a nessuna scuola."""
+  ungroupDocumentFile(_id: ObjectId!): DocumentFile!
+  """Solo amministratori: solo se il file non è assegnato a nessuna scuola."""
+  deleteDocumentFile(_id: ObjectId!): Boolean!
 
   updateUserRole(userId: ID!, isAdmin: Boolean!, isSupervisor: Boolean!): User
   addSheet(name: String!, schema: String!, workbookId: ObjectId!, permissions: [PermissionInput!]): ObjectId

@@ -232,3 +232,51 @@ export type OlimanagerJobCredential = {
     tag: string
     expiresAt: Date
 }
+
+/**
+ * Documenti di gara (docs/documenti.md). Il file è l'oggetto base; più file
+ * legati da un groupId sono alternative: ogni scuola ne riceve uno, scelto al
+ * suo primo download. Titolo, edizione, regole e date sono uguali in tutto il
+ * gruppo.
+ */
+
+// Per ora un solo tipo: RI di un'iscrizione valida all'edizione del file.
+export type DocumentRule = { kind: 'ri' }
+
+export type DocumentFile = {
+    _id: ObjectId
+    olympiadId: string
+    editionId: string
+    title: string
+    groupId?: ObjectId | null // assente: file singolo
+    rules: DocumentRule[] // vuoto: solo gli amministratori
+    opensAt?: Date | null // senza data di apertura il file non è disponibile
+    closesAt?: Date | null // senza data di chiusura non chiude
+    filename: string
+    size: number
+    sha256: string
+    uploadedBy: string // email; solo informativo
+    uploadedOn: Date
+    updatedBy: string
+    updatedOn: Date
+}
+
+// Unica per (groupId, schoolCode).
+export type DocumentAssignment = {
+    _id: ObjectId
+    groupId: ObjectId
+    schoolCode: string
+    fileId: ObjectId
+    assignedOn: Date
+    assignedTo: ObjectId // utente del primo download
+}
+
+export type DocumentDownload = {
+    _id: ObjectId
+    fileId: ObjectId
+    groupId?: ObjectId // gruppo al momento del download
+    sha256: string
+    userId: ObjectId
+    schoolCode?: string // assente per i download degli amministratori
+    at: Date
+}

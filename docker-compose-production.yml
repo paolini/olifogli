@@ -29,6 +29,7 @@ x-common-env: &common-env
     SCANS_SPOOL_DIR: "/app/spool"
     SCANS_DATA_DIR: "/app/data"
     SHEETGENDATA_DIR: "/app/sheetgendata"
+    DOCUMENTS_DIR: "/app/documents"
     # Segreti letti dal file .env accanto a questo Compose; senza, Compose si ferma.
     NEXTAUTH_SECRET: "${NEXTAUTH_SECRET:?impostare NEXTAUTH_SECRET in .env}"
     NEXTAUTH_URL: "https://olifogli.matb.it"
@@ -57,6 +58,7 @@ x-app-common: &app-common
     - ./data:/app/data
     - ./sheetgenspool:/app/sheetgenspool
     - ./sheetgendata:/app/sheetgendata
+    - ./documents:/app/documents
   networks:
     - backend
   depends_on:
