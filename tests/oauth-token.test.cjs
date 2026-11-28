@@ -121,7 +121,7 @@ test('missing, tampered, expired or tokenless sessions cannot call Olimanager', 
     const req = new NextRequest('http://app.example.invalid/api/test', {
       headers: { cookie: `next-auth.session-token=${cookie}` },
     });
-    await assert.rejects(queryOlimanager(req, '{ users { me { id } } }'), /Sessione OAuth/);
+    await assert.rejects(queryOlimanager(req, '{ users { me { id } } }'), /Sessione di olimpiadi-scientifiche/);
   }
 });
 
@@ -199,7 +199,7 @@ test('transfer adapter uses each encrypted OAuth session without password login 
     assert.deepEqual(JSON.parse(options.body).variables, { contestId: 10 });
   }
   assert.equal(calls.length, 2);
-  await assert.rejects(new OlimanagerApi(new NextRequest('http://app.example.invalid/api/graphql')).query('mutation { transfer }'), /Sessione OAuth/);
+  await assert.rejects(new OlimanagerApi(new NextRequest('http://app.example.invalid/api/graphql')).query('mutation { transfer }'), /Sessione di olimpiadi-scientifiche/);
   assert.equal(calls.length, 2);
 });
 

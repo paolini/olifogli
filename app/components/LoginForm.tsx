@@ -8,7 +8,7 @@ const API_SCOPE = 'openid email profile api'
 // Olimanager login: LOGIN asks only for the identity; «LOGIN CON INTERFACCIA
 // OLI-SCI» asks
 // for the api scope too (Olimanager pages and transfers). Olimanager is a code
-// name: users know the service as «olimpiadi scientifiche» (oli-sci). With returnHere the
+// name: users know the service as «olimpiadi-scientifiche» (oli-sci). With returnHere the
 // user comes back to the current page after the login (the home page does not
 // need it).
 export function LoginForm({ returnHere = false }: { returnHere?: boolean }) {
@@ -37,7 +37,7 @@ export function LoginRequired() {
 export function OlimanagerLogin({ expired, intro }: { expired: boolean, intro: string }) {
     return <div className="space-y-2">
         <p>{intro} {expired
-            ? 'La sessione delle olimpiadi scientifiche è scaduta: devi rifare il login.'
+            ? 'La sessione di olimpiadi-scientifiche è scaduta: devi rifare il login.'
             : 'Devi fare il login con interfaccia oli-sci.'}</p>
         <Button onClick={async () => {
             const callbackUrl = window.location.href
@@ -50,6 +50,6 @@ export function OlimanagerLogin({ expired, intro }: { expired: boolean, intro: s
 // Shown by Page instead of a page that reads Olimanager when it cannot.
 export function ApiScopeRequired({ expired }: { expired: boolean }) {
     return <div className="p-4">
-        <OlimanagerLogin expired={expired} intro="Questa pagina legge i dati delle olimpiadi scientifiche." />
+        <OlimanagerLogin expired={expired} intro="Questa pagina legge i dati di olimpiadi-scientifiche." />
     </div>
 }

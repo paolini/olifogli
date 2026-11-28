@@ -129,17 +129,17 @@ async function allPages(fetchPage: FetchPage): Promise<AddressBookSubscription[]
     const cursors = new Set<string>()
     for (;;) {
         const page = await fetchPage(cursor)
-        if (!page) throw new AddressBookError('Edizione non disponibile su Olimanager.', 'missing_page')
+        if (!page) throw new AddressBookError('Edizione non disponibile su olimpiadi-scientifiche.', 'missing_page')
         subscriptions.push(...page.edges.map(edge => edge.node))
         if (!page.pageInfo.hasNextPage) return subscriptions
         cursor = page.pageInfo.endCursor
-        if (!cursor || cursors.has(cursor)) throw new AddressBookError('Paginazione delle scuole Olimanager non valida.', 'invalid_pagination')
+        if (!cursor || cursors.has(cursor)) throw new AddressBookError('Paginazione delle scuole non valida nella risposta di olimpiadi-scientifiche.', 'invalid_pagination')
         cursors.add(cursor)
     }
 }
 
 const SUBSCRIPTION_FIELDS = 'isValid school { pk externalId name location { city { name province { id } } } } contact { name surname user { email } }'
-export const CURRENT_EDITION_ONLY = 'Olimanager mostra i referenti di istituto (RI) dei tuoi distretti solo per l’edizione corrente.'
+export const CURRENT_EDITION_ONLY = 'olimpiadi-scientifiche mostra i referenti di istituto (RI) dei tuoi distretti solo per l’edizione corrente.'
 
 // Subscriptions of the edition. Olimanager lists them only to edition admins;
 // for the others it returns none, and district admins can read instead the

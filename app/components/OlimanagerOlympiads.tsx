@@ -47,7 +47,7 @@ export function OlimanagerOlympiads({ ready, expired }: { ready: boolean, expire
     return <div className="p-4 space-y-4">
         <h1>Olimpiadi scientifiche</h1>
         {ready ? <OlympiadsTable />
-            : <OlimanagerLogin expired={expired} intro="Per vedere i dati delle olimpiadi scientifiche (rubrica di CD, RD e RI)." />}
+            : <OlimanagerLogin expired={expired} intro="Per vedere i dati di olimpiadi-scientifiche (rubrica di CD, RD e RI)." />}
     </div>
 }
 

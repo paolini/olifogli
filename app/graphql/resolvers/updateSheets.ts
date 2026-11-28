@@ -56,7 +56,7 @@ export default async function updateSheets (_: unknown, { sheets }: MutationUpda
 
         if (sheetInput.locked !== undefined && sheetInput.locked !== null) {
             if (!sheetInput.locked && existingSheet.olimanagerJobId) {
-                throw new Error('Un lavoro Olimanager è attivo su questo foglio: attendere il completamento prima di sbloccarlo.')
+                throw new Error('Una sincronizzazione con olimpiadi-scientifiche è in corso su questo foglio: attendere il completamento prima di sbloccarlo.')
             }
             update.locked = sheetInput.locked
         }

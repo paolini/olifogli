@@ -74,7 +74,7 @@ export default function OlimanagerAddressBook({ olympiadId, editionId, district:
     return <div className="space-y-3 p-2">
         <Warnings warnings={warnings} />
         {!hasSheets && <p>Nessun foglio Olifogli {seesAllSheets ? '' : 'a cui hai accesso '}per i contest di questa edizione.</p>}
-        {!districts.length ? <p>Olimanager non ti mostra nessun contatto per questa edizione.</p>
+        {!districts.length ? <p>olimpiadi-scientifiche non mostra nessun contatto per questa edizione.</p>
             : openDistrict ? <AddressBookDistrict key={districtKey(openDistrict)} district={openDistrict} roles={roles} setRoles={setRoles}
                 markMissingSheets={hasSheets && seesAllSheets} />
             : <AddressBookDistricts districts={districts} roles={roles} setRoles={setRoles}

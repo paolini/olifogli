@@ -108,7 +108,7 @@ function RowSyncIcon({olimanager}: {olimanager?: OlimanagerRowData | null}) {
     const {participantId, contestId, error, resultsUpdatedOn} = olimanager
     if (!participantId && !error) return null
     const info = [
-        participantId && `Olimanager participant_id: ${participantId}`,
+        participantId && `ID partecipante o-s: ${participantId}`,
         contestId && `contest_id: ${contestId}`,
         participantId && `risultati inviati: ${resultsUpdatedOn ? myTimestamp(resultsUpdatedOn) : 'mai'}`,
     ].filter(Boolean).join('\n')

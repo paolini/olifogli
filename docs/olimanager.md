@@ -104,8 +104,9 @@ verso Olimanager (e per la sezione Olimanager) si usa il pulsante
 didascalia «permette a CD e RD di vedere le informazioni aggiornate sul loro
 distretto»: quel login richiede anche lo scope `api`, senza assegnare ulteriori
 ruoli. Nei testi per gli utenti non si usa il nome in codice «Olimanager»: il
-servizio è noto come «olimpiadi scientifiche» («oli-sci»). Per cambiare la
-scelta di una sessione già aperta occorre uscire e rifare il login.
+servizio è noto come «olimpiadi-scientifiche» («oli-sci»), col trattino e
+senza articolo. Per cambiare la scelta di una sessione già aperta occorre
+uscire e rifare il login.
 
 Abbinamenti, risultati ed extra fields usano il token OAuth della sessione
 dell'amministratore, letto solo sul server: il browser non richiede né invia
@@ -315,8 +316,8 @@ restituisce elenchi vuoti, non errori (`fail_silently` dei permessi di
   `CURRENT_EDITION_ONLY`.
 
 Per chi non è amministratore di Olifogli la rubrica nasconde i distretti in cui
-non vede nulla; se non resta niente compare «Olimanager non ti mostra nessun
-contatto per questa edizione».
+non vede nulla; se non resta niente compare «olimpiadi-scientifiche non ti mostra
+nessun contatto per questa edizione».
 
 I fogli invece vengono da Olifogli: amministratori e supervisori vedono tutti
 quelli dell'edizione, gli altri solo quelli su cui hanno un permesso

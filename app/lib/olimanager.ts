@@ -22,10 +22,10 @@ export class OlimanagerGraphQLError extends Error {
 
 function checkOlimanagerToken(token: JWT | null): void {
   if (typeof token?.accessToken !== 'string' || !token.accessToken) {
-    throw new OlimanagerGraphQLError(401, 'Sessione OAuth Olimanager assente. Esci e accedi nuovamente.')
+    throw new OlimanagerGraphQLError(401, 'Sessione di olimpiadi-scientifiche assente: esci e accedi nuovamente.')
   }
   if (typeof token.accessTokenExpiresAt === 'number' && token.accessTokenExpiresAt <= Date.now() / 1000) {
-    throw new OlimanagerGraphQLError(401, 'La sessione delle olimpiadi scientifiche è scaduta. Esci e accedi nuovamente con «LOGIN CON INTERFACCIA OLI-SCI».')
+    throw new OlimanagerGraphQLError(401, 'La sessione di olimpiadi-scientifiche è scaduta. Esci e accedi nuovamente con «LOGIN CON INTERFACCIA OLI-SCI».')
   }
   if (token.accessTokenHasApiScope === false) {
     throw new OlimanagerGraphQLError(403, 'Questa sessione non ha lo scope api. Esci e accedi nuovamente con «LOGIN CON INTERFACCIA OLI-SCI».')

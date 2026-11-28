@@ -52,7 +52,7 @@ test('active job prevents reopening a sheet', async () => {
     }; } },
     './utils': { async get_authenticated_user() { return { isAdmin: true }; }, check_user_is_sheet_admin() {} },
   });
-  await assert.rejects(openSheet(null, { _id: new ObjectId() }, {}), /lavoro Olimanager/);
+  await assert.rejects(openSheet(null, { _id: new ObjectId() }, {}), /sincronizzazione con olimpiadi-scientifiche/);
   assert.equal(writes, 0);
 });
 
@@ -76,7 +76,7 @@ for (const bulk of [false, true]) test(`active job prevents unlocking through ${
     './utils': { async get_authenticated_user() { return { isAdmin: true }; } },
   };
   const resolver = load(`app/graphql/resolvers/${bulk ? 'updateSheets' : 'unlockSheet'}.ts`, dependencies).default;
-  await assert.rejects(resolver(null, bulk ? { sheets: [{ _id: id, locked: false }] } : { _id: id }, {}), /lavoro Olimanager/);
+  await assert.rejects(resolver(null, bulk ? { sheets: [{ _id: id, locked: false }] } : { _id: id }, {}), /sincronizzazione con olimpiadi-scientifiche/);
   assert.equal(writes, 0);
 });
 
