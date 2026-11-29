@@ -369,6 +369,21 @@ L'autosalvataggio conferma una copia normalizzata senza alterare testo e cursore
 della bozza attiva. Le risposte del server eliminano solo le modifiche
 effettivamente salvate, conservando quelle successive.
 
+Ctrl+Z annulla le modifiche alle celle, dalla più recente, fino a 100 passi per
+scheda. Durante la modifica scarta prima la bozza non confermata; altrimenti
+`Table` riporta il cursore sulla cella dell'ultima modifica confermata
+(`UndoEntry` in `undoStack`), ripristina il valore precedente e salva la riga.
+Gli autosalvataggi e le modifiche consecutive della stessa cella formano un solo
+passo. Se nel frattempo la cella è cambiata (per esempio salvata da un altro
+utente) o la riga non c'è più, Ctrl+Z non modifica nulla e mostra un avviso.
+La storia è solo in memoria e si perde ricaricando la pagina.
+
+Le celle hanno `tabIndex={-1}`: ricevono il focus dalla tabella ma non sono
+nell'ordine di tabulazione del browser, così un Tab non gestito non porta il
+focus sulla prima cella del foglio. Quando una riga viene aggiornata da altri,
+`Table` la ricarica mantenendo la sua chiave (`Line.key`), da cui dipendono
+cursore, bozza e storia delle modifiche.
+
 Se un salvataggio fallisce (errore GraphQL, per esempio un conflitto con la
 modifica di un altro utente, o errore di rete), la riga torna modificabile,
 conserva i valori non salvati e mostra l'errore in una riga sotto di essa

@@ -847,3 +847,81 @@ test('regression #60: a created row that arrives before the mutation result is n
   assert.equal(f.lineCount(), 3);
   assert.equal(f.cell('name', 2).textContent, 'N');
 });
+
+test('cells are focused by the table, not by the browser Tab order', async t => {
+  const f = await mountTable(t);
+  assert.equal(f.cell('surname', 0).tabIndex, -1);
+});
+
+test('a created row keeps the cursor when another user updates it', async t => {
+  const f = await mountTable(t);
+  await f.newRow();
+  await f.key('N');
+  await f.key('Escape');
+  assert.equal(f.created.length, 1);
+  await f.receiveExternalChange(f.created[0], { surname: 'Other' });
+  assert.equal(f.cell('surname', 2).textContent, 'Other');
+  assertElement(f.focusCell(), f.cell('name', 2));
+  await f.key('Tab');
+  assertElement(f.focusCell(), f.cell('surname', 2));
+});
+
+test('Ctrl+Z discards a draft that overwrote a cell by mistake', async t => {
+  const f = await mountTable(t);
+  await f.click(f.cell('surname', 0));
+  await f.key('A');
+  assert.equal(f.input().value, 'A');
+  await f.key('z', { ctrlKey: true });
+  assert.equal(f.input(), null);
+  assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+  assertElement(f.focusCell(), f.cell('surname', 0));
+  await f.key('ArrowDown');
+  assert.equal(f.patches.length, 0);
+});
+
+test('Ctrl+Z restores a saved overwritten value, moves the cursor back and saves it', async t => {
+  const f = await mountTable(t);
+  await f.click(f.cell('surname', 0));
+  await f.key('A');
+  await f.key('Tab');
+  await f.key('ArrowDown');
+  assert.equal(f.patches.at(-1).data.surname, 'A');
+  assertElement(f.focusCell(), f.cell('birthDate', 1));
+  await f.key('z', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+  assertElement(f.focusCell(), f.cell('surname', 0));
+  assert.equal(f.patches.at(-1).data.surname, 'Surname0');
+  // Nothing else to undo.
+  await f.key('z', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+});
+
+test('Ctrl+Z undoes edits in reverse order, including cleared cells', async t => {
+  const f = await mountTable(t);
+  await f.click(f.cell('name', 0));
+  await f.key('Delete');
+  await f.key('Tab');
+  await f.key('B');
+  await f.key('Escape');
+  assert.equal(f.cell('name', 0).textContent, '');
+  assert.equal(f.cell('surname', 0).textContent, 'B');
+  await f.key('z', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+  assert.equal(f.cell('name', 0).textContent, '');
+  await f.key('z', { ctrlKey: true });
+  assert.equal(f.cell('name', 0).textContent, 'Name0');
+  assertElement(f.focusCell(), f.cell('name', 0));
+});
+
+test('an autosave snapshot and the final value of an edit are undone in one step', async t => {
+  const f = await mountTable(t);
+  await f.click(f.cell('surname', 0));
+  await f.key('R');
+  await f.change('Ros');
+  await f.autosave();
+  await f.change('Rossi');
+  await f.key('Escape');
+  assert.equal(f.cell('surname', 0).textContent, 'Rossi');
+  await f.key('z', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+});

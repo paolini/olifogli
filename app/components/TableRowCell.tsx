@@ -67,7 +67,7 @@ export function DataCell({hasFocus, field, oldValue, newValue, editor, onEditorC
 
   const className = `${field.css_class}${extra_css?` ${extra_css}` : ''}${hasFocus ? ' focus' : ''}${editor && hasFocus ? ' input-focus' : ''}${changed ? ' modified' : ''}${anomalous ? ' anomalous' : ''}`;
 
-  return <td className={className} tabIndex={1} title={[title, warning].filter(Boolean).join('\n') || undefined} onClick={onClick} style={cursorColor ? {...style, boxShadow: `inset 0 0 0 2px ${cursorColor}`} : style} ref={tdRef}>
+  return <td className={className} tabIndex={-1} title={[title, warning].filter(Boolean).join('\n') || undefined} onClick={onClick} style={cursorColor ? {...style, boxShadow: `inset 0 0 0 2px ${cursorColor}`} : style} ref={tdRef}>
       {editor
         ? <TableCellInput editor={editor} warning={warning} onChange={onEditorChange} onBlur={onEditorBlur} />
         : value}

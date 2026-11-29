@@ -104,6 +104,17 @@ const MOVE_CURSOR_MUTATION = gql`
   }
 `
 
+// A committed cell change that Ctrl+Z can revert. Values are editable values
+// (as shown in the editor), so they compare with `cellValue`.
+type UndoEntry = { lineKey: string, fieldName: string, previous: string, next: string }
+const UNDO_LIMIT = 100
+
+// The editable value of a cell, including unsaved changes.
+function cellValue(line: Line, field: Field): string {
+    const value = line.data[field.name] ?? line.row?.data[field.name] ?? ''
+    return field.clean(field.display(value, value, false).value)
+}
+
 export type OtherCursors = Record<string, { email: string, lineKey: string | null, fieldName: string | null }>
 
 export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownload, csvDownload, setCsvImport, adminEditMode, otherCursors, tabId}: {
@@ -137,6 +148,7 @@ export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownlo
     const acknowledgedLineKeys = useRef(new Set<string>())
     // Messages collected by state updaters, which must stay pure (React may run them twice).
     const pendingAlerts = useRef(new Set<string>())
+    const undoStack = useRef<UndoEntry[]>([])
 
     const apolloClient = useApolloClient()
     const [moveCursorMutation] = useMutation(MOVE_CURSOR_MUTATION)
@@ -318,7 +330,8 @@ export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownlo
                   pendingAlerts.current.add(`La riga che stai modificando è stata modificata. Controlla e ripeti le tue modifiche.`)
                   // r.data viene perso!
                 }
-                lines.push(newLine(incomingRow))
+                // Keep the UI key: focus, editor and undo history refer to it.
+                lines.push({ ...newLine(incomingRow), key: l.key })
                 modified_count++
               }
             } else {
@@ -432,6 +445,12 @@ export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownlo
         const editing = cellEditor.editor.mode === 'editing'
         const input = e.target instanceof HTMLInputElement ? e.target : undefined
         const key = e.key
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key.toLowerCase() === 'z') {
+            e.preventDefault()
+            e.stopPropagation()
+            undo()
+            return
+        }
         if (editing && input) {
             if (e.ctrlKey || e.metaKey || e.altKey) return
             const draft = cellEditor.editor
@@ -565,6 +584,40 @@ export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownlo
         return true
     }
 
+    // Ctrl+Z: an uncommitted draft is discarded first; otherwise the last
+    // committed cell change is reverted, focused and saved.
+    function undo() {
+        const editor = cellEditor.editor
+        if (editor.mode === 'editing') {
+            const line = tableState.lines.find(line => line.key === editor.lineKey)
+            cellEditor.reset()
+            if (line && editor.field.clean(editor.value) !== cellValue(line, editor.field)) return
+        }
+        const entry = undoStack.current.pop()
+        if (!entry) return
+        const line = tableState.lines.find(line => line.key === entry.lineKey)
+        const field = schema.fields.find(field => field.name === entry.fieldName)
+        if (!line || !field || cellValue(line, field) !== entry.next || !canEditCell(field, line.row, adminEditMode, standardAnswers)) {
+            alert('Impossibile annullare: la cella è stata modificata da qualcun altro o la riga non esiste più.')
+            return
+        }
+        goTo(line, field.name)
+        saveLineIfNeeded(commitCell(line.key, field, entry.previous, false))
+    }
+
+    function recordUndo(lineKey: string, fieldName: string, previous: string, next: string) {
+        const stack = undoStack.current
+        const last = stack[stack.length - 1]
+        // Autosave snapshots and repeated edits of the same cell form one step.
+        if (last && last.lineKey === lineKey && last.fieldName === fieldName && last.next === previous) {
+            last.next = next
+            if (last.previous === last.next) stack.pop()
+        } else {
+            stack.push({ lineKey, fieldName, previous, next })
+            if (stack.length > UNDO_LIMIT) stack.shift()
+        }
+    }
+
     function stateMoveFocusTo(prev: TableState, line: Line | undefined, fieldName: string): TableState {
         if (prev.focusLineKey === (line?.key ?? '') && prev.focusFieldName === fieldName) return prev
         return { ...prev, focusLineKey: line?.key ?? '', focusFieldName: fieldName }
@@ -577,9 +630,11 @@ export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownlo
         return field.editingError(value, { absent: context.absent(data), context })
     }
 
-    function commitCell(lineKey: string, field: Field, value: string): Line | undefined {
+    function commitCell(lineKey: string, field: Field, value: string, undoable = true): Line | undefined {
         const line = tableState.lines.find(line => line.key === lineKey)
         if (!line || !canEditCell(field, line.row, adminEditMode, standardAnswers)) return
+        const current = cellValue(line, field)
+        if (undoable && value !== current) recordUndo(lineKey, field.name, current, value)
         const original = line.row?.data[field.name] ?? ''
         const { [field.name]: removed, ...data } = line.data
         // Compare editable values: saved answers can include correction metadata

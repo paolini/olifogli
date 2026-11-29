@@ -178,6 +178,13 @@ async function mountTable(t, { edit = true, standardAnswers = false, synced = fa
     // Apollo can publish a mutation's normalized rows before its promise settles.
     await act(async () => root.render(React.createElement(Table, { ...props, rows: [...serverRows.values()] })));
   }
+  // Another user (or tab) saves the given row (initial or created).
+  async function receiveExternalChange(row, data) {
+    const id = row._id.toString();
+    const current = serverRows.get(id);
+    serverRows.set(id, { ...current, data: { ...current.data, ...data }, updatedOn: new Date(current.updatedOn.getTime() + 1000) });
+    await receiveSavedRows();
+  }
   async function autosave() { await act(async () => { for (const run of [...intervals.values()]) run(); }); }
   async function blur() { await act(async () => dom.window.document.activeElement.blur()); }
   // Applies the recorded modifiers to a cached `rows` list of the given sheet.
@@ -190,7 +197,7 @@ async function mountTable(t, { edit = true, standardAnswers = false, synced = fa
     });
     return Array.from(value, ref => ref.__ref.slice('Row:'.length));
   }
-  return { cell, click, key, change, flushTimers, resolvePatch, resolveAdd, receiveSavedRows, autosave, blur, patches, created, schema, context, failures, cachedRows,
+  return { cell, click, key, change, flushTimers, resolvePatch, resolveAdd, receiveSavedRows, receiveExternalChange, autosave, blur, patches, created, schema, context, failures, cachedRows,
     lineCount: () => container.querySelectorAll('tbody > tr:not(.error):not(.hide-print)').length,
     rowError: () => [...container.querySelectorAll('tbody > tr.error')].map(row => row.textContent).join('\n'),
     error: () => container.querySelector('[role="alert"]')?.textContent ?? '',
