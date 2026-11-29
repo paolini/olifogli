@@ -8,7 +8,7 @@ import Loading from './Loading'
 import { Column, DataTableView, useDataTable } from './DataTable'
 import { Row, RowHistoryEntry, Sheet } from '@/app/graphql/generated'
 import { schemas } from '../lib/schema'
-import { unparseCsv } from '../lib/csv'
+import { csvBlob, unparseCsv } from '../lib/csv'
 import { myTimestamp, pluralize } from '../lib/util'
 
 const ROW_HISTORY = gql`
@@ -166,7 +166,7 @@ export default function RowHistory({ sheet, rows, canRestore }: {
                 ...schema.csv_row(entry.data ?? {}, false)]),
         })
         const link = document.createElement('a')
-        link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+        link.href = URL.createObjectURL(csvBlob(csv))
         link.download = `${sheet.name}_storico_righe_${myTimestamp(new Date()).replace(':', '-').replace(' ', '_')}.csv`
         document.body.appendChild(link)
         link.click()

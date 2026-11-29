@@ -3,7 +3,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Archive, Lock, Unlock } from 'lucide-react'
 import { ADDRESS_BOOK_ROLES, entryCsvRows, entryEmails, type AddressBookEntry, type AddressBookRole, type Sheet } from '../lib/addressBookEntries'
-import { unparseCsv } from '../lib/csv'
+import { csvBlob, unparseCsv } from '../lib/csv'
 import Button from './Button'
 
 // Pieces shared by the district list and the district page of the address book.
@@ -67,7 +67,7 @@ export function BulkActions({ entries }: { entries: AddressBookEntry[] }) {
     }
 
     function downloadCsv() {
-        const blob = new Blob([unparseCsv(entryCsvRows(entries))], { type: 'text/csv;charset=utf-8;' })
+        const blob = csvBlob(unparseCsv(entryCsvRows(entries)))
         const link = document.createElement('a')
         link.href = URL.createObjectURL(blob)
         link.download = 'rubrica.csv'

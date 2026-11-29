@@ -16,7 +16,7 @@ import MDEditor from '@uiw/react-md-editor';
 import SheetsFilter, { filterSheets } from './SheetsFilter';
 import { myTimestamp, pluralize } from '../lib/util';
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery';
-import { unparseCsv } from '../lib/csv'
+import { csvBlob, unparseCsv } from '../lib/csv'
 import { SHEET_CONTEST_KEY } from '../lib/olimanagerVenueSheetConfig'
 
 const DELETE_WORKBOOK = gql`
@@ -183,7 +183,7 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
         }));
 
         const csv = unparseCsv(data);
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const blob = csvBlob(csv);
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
         link.download = 'sheets.csv';

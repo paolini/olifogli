@@ -1,7 +1,7 @@
 import { logDiagnostic } from '../lib/logging'
 import { useState, useEffect } from 'react'
 import { gql, useQuery, useSubscription } from '@apollo/client'
-import { unparseCsv } from '../lib/csv'
+import { csvBlob, unparseCsv } from '../lib/csv'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ObjectId } from 'bson'
 
@@ -409,7 +409,7 @@ function downloadCSVWithPapa(fields: string[], rows: string[][], filename = "dat
         data: rows
     }); // converte array di oggetti o array di array
 
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const blob = csvBlob(csv);
     const url = URL.createObjectURL(blob);
 
     const link = document.createElement("a");

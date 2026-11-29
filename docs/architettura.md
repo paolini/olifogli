@@ -121,6 +121,19 @@ confronta tutti i contatori con i dati (`--fix` li corregge). Non sono modificab
 righe con la mutation `recountSheet` (pulsante **Sincronizza** nel pannello del
 foglio).
 
+### Export CSV
+
+Tutti gli export passano da `unparseCsv` e `csvBlob` (`app/lib/csv.ts`): CSV
+standard (RFC 4180) con separatore `,` e codifica UTF-8 con BOM. Il BOM serve a
+Excel per riconoscere le lettere accentate. Il separatore resta `,` anche se
+Excel in italiano, aperto con doppio clic, si aspetta `;` e mette tutto in una
+colonna: per aprire il file in Excel usare *Dati → Da testo/CSV*, che chiede
+separatore e codifica. Non si usa la riga `sep=,` in testa al file: Excel con
+quella riga ignora il BOM e gli altri programmi la leggono come dati.
+I testi che sembrano formule ricevono un apostrofo iniziale, tolto da
+`unescapeCsvValue` quando il file viene reimportato; numeri e risposta nulla
+`-` restano invariati.
+
 ### Storico delle righe
 
 `row_history` contiene copie delle righe (`RowHistoryEntry` in `models.ts`): gli

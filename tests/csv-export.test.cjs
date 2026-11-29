@@ -13,7 +13,7 @@ new Function('exports', 'require', ts.transpileModule(readFileSync(filename, 'ut
     assert.equal(id, 'papaparse');
     return Papa;
 });
-const { unparseCsv, unescapeCsvValue } = exported;
+const { unparseCsv, unescapeCsvValue, csvBlob } = exported;
 function parse(csv) {
   const result = Papa.parse(csv, { delimiter: ',' });
   assert.deepEqual(result.errors, []);
@@ -36,9 +36,16 @@ for (const shape of ['fields/data', 'objects']) {
     assert.deepEqual(parse(unparseCsv(input)), [fields, values]);
   });
 }
-test('numeric scores stay numeric while negative text is escaped', () => {
-  assert.deepEqual(parse(unparseCsv([{ score: -12, text: '-12', zero: 0, missing: null }])),
-    [['score', 'text', 'zero', 'missing'], ['-12', "'-12", '0', '']]);
+test('plain numbers, including negative ones stored as text, are not escaped', () => {
+  const values = ['-12', '+3', '-3,5', '-0.25', '-.5', '+', '12'];
+  assert.deepEqual(parse(unparseCsv({ fields: values, data: [values] })), [values, values]);
+  assert.deepEqual(parse(unparseCsv([{ score: -12, zero: 0, missing: null }])),
+    [['score', 'zero', 'missing'], ['-12', '0', '']]);
+});
+test('signs followed by anything but a number are escaped', () => {
+  for (const value of ['-1+2', '+1-1', '-A1', '+A1*2', '-3,5,1', '--1', '-1e3', '- 1']) {
+    assert.deepEqual(parse(unparseCsv({ fields: ['x'], data: [[value]] })), [['x'], ["'" + value]]);
+  }
 });
 test('empty exports remain valid', () => {
   assert.equal(unparseCsv([]), '');
@@ -58,4 +65,14 @@ test('import keeps apostrophes that were not added by the export', () => {
 });
 test('files exported by earlier versions import the empty answer as "-"', () => {
   assert.equal(unescapeCsvValue("'-"), '-');
+});
+test('downloaded files start with the UTF-8 BOM and import without it', async () => {
+  const csv = unparseCsv({ fields: ['Città', 'r1'], data: [['Forlì', '-']] });
+  const bytes = new Uint8Array(await csvBlob(csv).arrayBuffer());
+  assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+  assert.equal(csvBlob(csv).type, 'text/csv;charset=utf-8;');
+  // FileReader.readAsText decodes as UTF-8 and drops the BOM, like TextDecoder.
+  assert.deepEqual(parse(new TextDecoder().decode(bytes)), [['Città', 'r1'], ['Forlì', '-']]);
+  // Papa Parse strips it from strings too.
+  assert.deepEqual(parse('\uFEFF' + csv), [['Città', 'r1'], ['Forlì', '-']]);
 });
