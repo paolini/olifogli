@@ -1,4 +1,4 @@
-// NEXTAUTH_SECRET protects sessions, OAuth delegations and the key transport of
+// NEXTAUTH_SECRET protects sessions and the key transport of
 // sheet encryption. A missing or placeholder value (like the ones in the
 // example Compose files or the build-only value of the Dockerfile) must stop
 // the service instead of running with a publicly known secret.

@@ -38,8 +38,10 @@ npm run olifogli:worker -- --once  # elabora al massimo un lavoro ed esce
 
 Il worker carica la configurazione `.env*` come Next.js, rispettando le
 variabili esportate e `NODE_ENV`. Usa gli stessi `MONGODB_URI`,
-`NEXTAUTH_SECRET` e `REDIS_URL` dell'applicazione; per i lavori Olimanager serve
-anche `OLIMANAGER_GRAPHQL_ENDPOINT`. Servono le transazioni MongoDB, quindi un
+`NEXTAUTH_SECRET` e `REDIS_URL` dell'applicazione; per i lavori Olimanager
+servono anche `OLIMANAGER_GRAPHQL_ENDPOINT`, `OLIMANAGER_URL`,
+`OLIMANAGER_OAUTH_CLIENT_ID` e `OLIMANAGER_OAUTH_CLIENT_SECRET`, per rinnovare
+il token. Servono le transazioni MongoDB, quindi un
 replica set (già previsto dal Compose).
 
 In produzione l'immagine include `olifogli-worker.js` e i Compose di esempio
@@ -92,8 +94,8 @@ indice univoco `(jobId, rowId)`; dopo la preparazione la selezione non viene pi�
 ricalcolata.
 
 Stati: `queued` → `preparing` → `running` → `completed`,
-`completed_with_errors` oppure `failed`. Un lavoro Olimanager il cui token è
-scaduto passa a `needs_login` (vedi sotto). Ogni item conserva stato, tentativi,
+`completed_with_errors` oppure `failed`. Un lavoro Olimanager il cui token non
+si può più rinnovare passa a `needs_login` (vedi sotto). Ogni item conserva stato, tentativi,
 esito, campi anagrafici diversi ed eventuale errore. Gli errori dei lavori
 restano negli item e non sovrascrivono `row.olimanager.error`, che riguarda i
 trasferimenti effettivi.
@@ -117,15 +119,22 @@ scadenza della lease; un arresto regolare la rende subito disponibile. Gli item
 già completati non vengono rieseguiti. Gli indici vengono creati in modo
 idempotente all'accodamento e all'avvio del worker.
 
-### Token OAuth delegato
+### Delega OAuth
 
-Il token OAuth viene delegato al singolo lavoro, cifrato con `NEXTAUTH_SECRET` e
-vincolato a utente, lavoro ed endpoint. La collezione privata
-`olimanager_job_credentials` non è esposta via GraphQL; le credenziali sono
-eliminate alla conclusione o alla scadenza.
+All'accodamento l'app controlla che l'amministratore possa leggere Olimanager
+(rinnovando il token se serve) e registra una delega in
+`olimanager_job_credentials` (`delegateJobAccess`): lavoro, utente che lo ha
+accodato e scadenza dopo 7 giorni. La delega non contiene token: finché esiste,
+il worker usa il token dell'utente salvato in `accounts`, rinnovandolo quando
+serve con lo stesso servizio e lo stesso lock dell'app (vedi
+[olimanager.md](olimanager.md#rinnovo-del-token)), quindi un lavoro lungo non
+si ferma alla scadenza del token e un rinnovo fatto dall'app non lo
+interrompe. La collezione privata non è esposta via GraphQL; la delega è
+eliminata alla conclusione o alla scadenza. Le deleghe cifrate delle versioni
+precedenti non valgono più e portano a `needs_login`.
 
-Se il token scade o viene rifiutato, il lavoro passa a `needs_login` mantenendo
-i fogli riservati. Lo stesso amministratore può rifare il login con scope `api`
+Se il token non si può più rinnovare o viene rifiutato, il lavoro passa a
+`needs_login` mantenendo i fogli riservati. Lo stesso amministratore può rifare il login con scope `api`
 e premere **Riprendi con la sessione attuale**: il worker prosegue dalle sole
 righe ancora da elaborare.
 
@@ -225,7 +234,7 @@ lavoro tramite l'opzione `runImport`.
 1. **Preparazione**: legge il contest da Olimanager, scrive un item per ogni riga
    da creare (con `rowId` già assegnato e i dati in `importData`) e le
    segnalazioni in `warnings`, poi passa a `awaiting_confirmation` eliminando la
-   delega OAuth e liberando i fogli. Se il token scade il lavoro va in
+   delega OAuth e liberando i fogli. Se il token non si può rinnovare il lavoro va in
    `needs_login`; la ripresa rifà la lettura da capo. Se non c'è nulla da
    aggiungere il lavoro è subito `completed`.
 2. **Conferma** (`confirmOlimanagerImport`): riserva di nuovo i fogli e rimette
@@ -292,5 +301,5 @@ dei lavori. Si può poi lanciare una verifica sul collegamento appena creato.
 Accedere con scope `api` e scegliere una riga valida, finalizzata e già
 collegata. Usare **Invia risultati su olimanager** e controllare
 **Risultati inviati** nel pannello. Confrontare il totale del partecipante su
-staging e la data di sincronizzazione locale. Un token scaduto segue lo stesso
+staging e la data di sincronizzazione locale. Un token non rinnovabile segue lo stesso
 percorso `needs_login` delle altre operazioni.

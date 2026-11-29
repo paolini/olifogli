@@ -92,6 +92,7 @@ type OlimanagerMetadata = {
     status?: number
     redirected?: boolean
     errors?: unknown
+    outcome?: 'refreshed' | 'login_required' | 'unavailable'
 }
 
 // GraphQL errors of an Olimanager response: field paths (list indices become
@@ -126,7 +127,7 @@ export function errorStatus(error: unknown): number | null {
 }
 
 export function logOlimanagerEvent(
-    event: 'oauth_login' | 'graphql_auth' | 'graphql_response' | 'graphql_errors',
+    event: 'oauth_login' | 'oauth_refresh' | 'graphql_auth' | 'graphql_response' | 'graphql_errors',
     metadata: OlimanagerMetadata,
 ): void {
     const boolean = (value: unknown) => typeof value === 'boolean' ? value : null
@@ -142,6 +143,12 @@ export function logOlimanagerEvent(
     switch (event) {
         case 'oauth_login':
             fields = { hasApiScope: boolean(metadata.hasApiScope), expiresInSeconds: number(metadata.expiresInSeconds) }
+            break
+        case 'oauth_refresh':
+            fields = {
+                outcome: ['refreshed', 'login_required', 'unavailable'].includes(metadata.outcome as string) ? metadata.outcome : null,
+                status: number(metadata.status), hasApiScope: boolean(metadata.hasApiScope), expiresInSeconds: number(metadata.expiresInSeconds),
+            }
             break
         case 'graphql_auth':
             fields = {
@@ -159,5 +166,5 @@ export function logOlimanagerEvent(
             break
         default: return
     }
-    serverLog(event === 'graphql_errors' ? 'warn' : 'info', `olimanager.${event}`, fields)
+    serverLog(event === 'graphql_errors' || (event === 'oauth_refresh' && metadata.outcome !== 'refreshed') ? 'warn' : 'info', `olimanager.${event}`, fields)
 }

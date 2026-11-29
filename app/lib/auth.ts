@@ -1,7 +1,9 @@
 import { logDiagnostic, logOlimanagerEvent } from './logging'
 import type { AuthOptions, NextAuthOptions } from "next-auth"
 
+import { ObjectId } from "mongodb"
 import { getUsersCollection, getAccountsCollection } from "@/app/lib/mongodb"
+import { findOlimanagerAccount, hasApiScope, olimanagerAccountStatus } from "./olimanagerToken"
 
 const { 
   OLIMANAGER_OAUTH_CLIENT_ID, 
@@ -14,8 +16,8 @@ export type OLIMANAGER_TOKEN = {
   user_id?: string
   name?: string | null
   email?: string | null
-  accessToken?: string
-  accessTokenExpiresAt?: number | null
+  // Scope granted at login, used only for accounts saved before the scope was
+  // stored in `accounts`; the OAuth tokens themselves are only in `accounts`.
   accessTokenHasApiScope?: boolean | null
   is_admin?: boolean
 }
@@ -127,17 +129,18 @@ export const authOptions: AuthOptions = {
           token.email = user.email
       }    
 
-      // ad ogni richiesta
-      // Memorizza l'access token, se disponibile
+      // Sessions opened before the tokens moved to `accounts` still carry them.
+      const legacy = token as OLIMANAGER_TOKEN & { accessToken?: unknown, accessTokenExpiresAt?: unknown }
+      delete legacy.accessToken
+      delete legacy.accessTokenExpiresAt
+
+      // solo al login: i token OAuth restano sul server, in `accounts`
       if (account?.access_token) {
-        token.accessToken = account.access_token
-        token.accessTokenExpiresAt = account.expires_at ?? null
-        token.accessTokenHasApiScope = typeof account.scope === 'string'
-          ? account.scope.split(/\s+/).includes('api') : null
+        token.accessTokenHasApiScope = hasApiScope(account.scope)
         logOlimanagerEvent('oauth_login', {
           hasApiScope: token.accessTokenHasApiScope,
-          expiresInSeconds: token.accessTokenExpiresAt === null
-            ? null : Math.floor(token.accessTokenExpiresAt - Date.now() / 1000),
+          expiresInSeconds: typeof account.expires_at === 'number'
+            ? Math.floor(account.expires_at - Date.now() / 1000) : null,
         })
       }
 
@@ -150,15 +153,20 @@ export const authOptions: AuthOptions = {
     }) {
       // console.log("Session callback:", JSON.stringify({ session, token }, null, 2))
       if (token.user_id && session.user) session.user._id = token.user_id
-      // This callback also supplies /api/auth/session to the browser.
-      // OAuth credentials must remain in the encrypted, HttpOnly JWT cookie.
-      session.olimanagerApiScope = typeof token.accessTokenHasApiScope === 'boolean'
-        ? token.accessTokenHasApiScope : null
-      // Whether Olimanager can be read right now: same checks as
-      // checkOlimanagerToken, without exposing the token or its expiry.
-      session.olimanagerApiReady = typeof token.accessToken === 'string' && !!token.accessToken
-        && token.accessTokenHasApiScope === true
-        && !(typeof token.accessTokenExpiresAt === 'number' && token.accessTokenExpiresAt <= Date.now() / 1000)
+      // This callback also supplies /api/auth/session to the browser: it
+      // says whether Olimanager can be read (with a valid or refreshable
+      // token, see olimanagerToken.ts), never exposing tokens or expiry.
+      const fallbackScope = typeof token.accessTokenHasApiScope === 'boolean' ? token.accessTokenHasApiScope : null
+      let status = { scope: fallbackScope, ready: false }
+      if (token.user_id && ObjectId.isValid(token.user_id)) {
+        try {
+          status = olimanagerAccountStatus(await findOlimanagerAccount(await getAccountsCollection(), new ObjectId(token.user_id)), fallbackScope)
+        } catch (error) {
+          logDiagnostic('auth.olimanager_account_unavailable', error, 'warn')
+        }
+      }
+      session.olimanagerApiScope = status.scope
+      session.olimanagerApiReady = status.ready
       return session
     },
 
@@ -209,11 +217,13 @@ export const authOptions: AuthOptions = {
               accessToken: account.access_token,
               refreshToken: account.refresh_token,
               expiresAt: account.expires_at ? new Date(account.expires_at * 1000) : null,
+              ...(typeof account.scope === 'string' ? { scope: account.scope } : {}),
               idToken: account.id_token,
               updatedAt: new Date(),
               school: user?.school || null,
               roles: user?.roles || [],
-            }
+            },
+            $unset: { refreshLockedUntil: '' },
           },
           { upsert: true }
         )

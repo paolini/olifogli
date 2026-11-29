@@ -1,5 +1,5 @@
-import { getOlimanagerJobAccess } from '@/app/lib/olimanager'
-import { protectJobAccess } from '@/app/lib/olimanagerJobCredentials'
+import { requireOlimanagerApiSession } from '@/app/lib/olimanager'
+import { delegateJobAccess } from '@/app/lib/olimanagerJobCredentials'
 import { ObjectId } from 'mongodb'
 import { getDb, withTransaction, getOlimanagerJobsCollection, getOlimanagerJobItemsCollection, getSheetsCollection, getRowsCollection } from '@/app/lib/mongodb'
 import { queueOlimanagerJob, resumeOlimanagerCheck as resumeJob } from '@/app/lib/olimanagerJobs'
@@ -13,8 +13,9 @@ async function requestJob(targets: { rowIds?: ObjectId[] | null, sheetIds?: Obje
     const endpoint = process.env.OLIMANAGER_GRAPHQL_ENDPOINT
     if (!endpoint) throw new Error('Configurare OLIMANAGER_GRAPHQL_ENDPOINT prima di accodare il lavoro.')
     if (!context.req) throw new Error('Il lavoro Olimanager richiede una sessione OAuth HTTP.')
-    const access = await getOlimanagerJobAccess(context.req)
-    return queueOlimanagerJob(await getDb(), withTransaction, user, targets, endpoint, job => protectJobAccess(job, access), operation)
+    // The session user must be able to read olimanager now (the token is refreshed if needed).
+    await requireOlimanagerApiSession(context.req)
+    return queueOlimanagerJob(await getDb(), withTransaction, user, targets, endpoint, delegateJobAccess, operation)
 }
 
 export async function requestOlimanagerCheck(_: unknown, targets: { rowIds?: ObjectId[] | null, sheetIds?: ObjectId[] | null }, context: Context) {
@@ -66,6 +67,7 @@ export async function resumeOlimanagerCheck(_: unknown, { jobId }: { jobId: Obje
     if (!context.req) throw new Error('La ripresa richiede una sessione OAuth HTTP.')
     const endpoint = process.env.OLIMANAGER_GRAPHQL_ENDPOINT
     if (!endpoint) throw new Error('Configurare OLIMANAGER_GRAPHQL_ENDPOINT.')
-    const access = await getOlimanagerJobAccess(context.req)
-    return resumeJob(await getDb(), withTransaction, user, jobId, job => protectJobAccess(job, access), endpoint)
+    // The session user must be able to read olimanager now (the token is refreshed if needed).
+    await requireOlimanagerApiSession(context.req)
+    return resumeJob(await getDb(), withTransaction, user, jobId, delegateJobAccess, endpoint)
 }

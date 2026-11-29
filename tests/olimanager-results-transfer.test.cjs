@@ -15,7 +15,8 @@ function load(file, dependencies) {
   return exports;
 }
 const endpoint = 'https://staging.example.invalid/graphql/';
-const access = { accessToken: 'synthetic-private-token', expiresAt: Date.now() / 1000 + 3600 };
+// The delegated token of the job; `expired` stands for a delegation that only a new login can renew.
+const access = Object.assign(async () => 'synthetic-private-token', { accessToken: 'synthetic-private-token' });
 const job = { endpoint, operation: 'update_results' };
 const row = () => ({ data: { name: 'Ada', surname: 'Lovelace', birthDate: '05/01/2010', classYear: '3', classSection: 'B', score: '10' },
   olimanager: { participantId: '326', contestId: '10' }, error: '' });
@@ -28,6 +29,7 @@ function fixture({ results = scores(), participant = node(), allowed = true, res
     validationContext: () => ({ contest_id: 10, school_external_id: () => 'TEST0001', absent: data => data.variant === '000' }) };
   const dependencies = { './schema': { schemas: { test: schema } } };
   const remote = load('app/lib/olimanagerRemoteCheck.ts', dependencies);
+  if (credential === 'expired') credential = async () => { throw new remote.LoginRequired(); };
   const validation = load('app/lib/olimanagerJobValidation.ts', dependencies);
   const { createResultsSender } = load('app/lib/olimanagerResultsTransfer.ts', {
     ...dependencies, './olimanagerRemoteCheck': remote, './olimanagerJobValidation': validation,
@@ -114,7 +116,7 @@ for (const stage of ['read', 'mutation']) test(`HTTP 401 during ${stage} request
 });
 
 test('expired credentials and changed destinations cannot send results', async () => {
-  const f = fixture({ credential: { ...access, expiresAt: 1 } });
+  const f = fixture({ credential: 'expired' });
   assert.equal((await f.send(row())).result, 'needs_login'); assert.equal(f.calls.length, 0);
   assert.throws(() => f.createResultsSender(job, access, { ...f.options, endpoint: 'https://other.invalid/graphql/' }), /endpoint/);
 });

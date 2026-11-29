@@ -17,7 +17,8 @@ function load(file, dependencies) {
 }
 const endpoint = 'https://staging.example.invalid/graphql/';
 const job = { endpoint, operation: 'match_or_create_participants' };
-const access = { accessToken: 'synthetic-private-token', expiresAt: Date.now() / 1000 + 3600 };
+// The delegated token of the job; `expired` stands for a delegation that only a new login can renew.
+const access = Object.assign(async () => 'synthetic-private-token', { accessToken: 'synthetic-private-token' });
 const row = () => ({ data: { name: ' Ada ', surname: 'Lovelace', birthDate: '5/1/2010', classYear: '3', classSection: 'B' }, error: '' });
 const sheet = { schema: 'test', commonData: {} }, workbook = { commonData: {} };
 const success = (created = true, multiple = false) => ({ data: { participants: { matchOrCreateParticipant: {
@@ -30,6 +31,7 @@ function fixture({ created = true, multiple = false, respond, credential = acces
   }) };
   const dependencies = { './schema': { schemas: { test: schema } } };
   const remote = load('app/lib/olimanagerRemoteCheck.ts', dependencies);
+  if (credential === 'expired') credential = async () => { throw new remote.LoginRequired(); };
   const validation = load('app/lib/olimanagerJobValidation.ts', dependencies);
   const { createParticipantMatcher } = load('app/lib/olimanagerParticipantMatch.ts', {
     ...dependencies, './olimanagerRemoteCheck': remote, './olimanagerJobValidation': validation,
@@ -101,7 +103,7 @@ for (const status of [401, 403, 500]) test(`HTTP ${status} never fabricates a pa
 });
 
 test('expired credentials and changed destinations cannot invoke the mutation', async () => {
-  const f = fixture({ credential: { ...access, expiresAt: 1 } });
+  const f = fixture({ credential: 'expired' });
   assert.equal((await f.match(row())).result, 'needs_login');
   assert.equal(f.calls.length, 0);
   assert.throws(() => f.createParticipantMatcher(job, access, { ...f.options, endpoint: 'https://other.invalid/graphql/' }), /endpoint/);

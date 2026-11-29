@@ -1,5 +1,5 @@
-import { getOlimanagerJobAccess } from '@/app/lib/olimanager'
-import { protectJobAccess } from '@/app/lib/olimanagerJobCredentials'
+import { requireOlimanagerApiSession } from '@/app/lib/olimanager'
+import { delegateJobAccess } from '@/app/lib/olimanagerJobCredentials'
 import { getDb, withTransaction, getOlimanagerJobsCollection, getOlimanagerJobItemsCollection, getSheetsCollection, getWorkbooksCollection } from '@/app/lib/mongodb'
 import { queueOlimanagerJob, confirmParticipantImport, cancelParticipantImport } from '@/app/lib/olimanagerJobs'
 import { isParticipantImportSchema, SHEET_CONTEST_KEY } from '@/app/lib/olimanagerVenueSheetConfig'
@@ -19,9 +19,10 @@ export async function requestOlimanagerImport(_: unknown, { workbookId, schema, 
     const sheets = await (await getSheetsCollection()).find({ workbookId, schema, [`commonData.${SHEET_CONTEST_KEY}`]: String(contestId) },
         { projection: { _id: 1 } }).toArray()
     if (!sheets.length) throw new Error('Nessun foglio del raccoglitore ha questo schema e contest: crearli prima da Olimanager.')
-    const access = await getOlimanagerJobAccess(context.req)
+    // The session user must be able to read olimanager now (the token is refreshed if needed).
+    await requireOlimanagerApiSession(context.req)
     return queueOlimanagerJob(await getDb(), withTransaction, user, { sheetIds: sheets.map(sheet => sheet._id) }, endpoint,
-        job => protectJobAccess(job, access), 'import_participants', { workbookId, importSchema: schema, importContestId: contestId })
+        delegateJobAccess, 'import_participants', { workbookId, importSchema: schema, importContestId: contestId })
 }
 
 export async function confirmOlimanagerImport(_: unknown, { jobId }: { jobId: ObjectId }, context: Context) {

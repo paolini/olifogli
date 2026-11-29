@@ -68,8 +68,8 @@ per `oliscan` e `olisheet` impostare anche `DB_NAME` se il nome non è `olifogli
 | `REDIS_URL` | app, ws-server, worker | Connessione Redis (default `redis://127.0.0.1:6379`) |
 | `NEXTAUTH_SECRET` | app, ws-server, worker | Segreto delle sessioni; deve essere identico in tutti i servizi. Se manca o è un valore di esempio (`...`, `dummysecret`, …; vedi `app/lib/sessionSecret.ts`) i servizi non partono |
 | `NEXTAUTH_URL` | app, ws-server | URL pubblico dell'applicazione |
-| `OLIMANAGER_URL` | app | URL di Olimanager per il login OAuth, vedi [olimanager.md](olimanager.md#login-oauth) |
-| `OLIMANAGER_OAUTH_CLIENT_ID`, `OLIMANAGER_OAUTH_CLIENT_SECRET` | app | Credenziali dell'applicazione OAuth |
+| `OLIMANAGER_URL` | app, worker | URL di Olimanager per il login OAuth e il rinnovo dei token, vedi [olimanager.md](olimanager.md#login-oauth) |
+| `OLIMANAGER_OAUTH_CLIENT_ID`, `OLIMANAGER_OAUTH_CLIENT_SECRET` | app, worker | Credenziali dell'applicazione OAuth |
 | `OLIMANAGER_GRAPHQL_ENDPOINT` | app, worker | Endpoint GraphQL di Olimanager |
 | `ADMIN_EMAILS` | app | Email separate da virgole: all'avvio i relativi utenti ricevono `isAdmin` |
 | `SCANS_SPOOL_DIR`, `SCANS_DATA_DIR` | app | Directory condivise con `oliscan`; abilitano l'importazione delle scansioni |
@@ -231,6 +231,9 @@ Per le chiamate a Olimanager il log del server riporta lo status HTTP di ogni
 risposta (`olimanager.graphql_response`) e, se la risposta contiene errori
 GraphQL, `olimanager.graphql_errors` con il numero di errori, i percorsi dei
 campi falliti (gli indici delle liste diventano `#`) e i codici, mai i messaggi.
+Ogni rinnovo del token OAuth produce `olimanager.oauth_refresh` con l'esito
+(`outcome`: `refreshed`, oppure `login_required` e `unavailable` come `warn`),
+lo status HTTP e la durata del nuovo token, mai i token.
 Se il caricamento della rubrica fallisce, `olimanager.address_book_failed`
 indica la fase (`stage`: `editions`, `zones`, `edition_subscriptions`,
 `zone_subscriptions`, `build`, `sheets`), il tipo di errore, lo status HTTP e,

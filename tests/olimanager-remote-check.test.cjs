@@ -17,12 +17,13 @@ function load(file, dependencies = {}) {
   } });
   return exports;
 }
-const { protectJobAccess, unprotectJobAccess } = load('app/lib/olimanagerJobCredentials.ts');
-const { createRemoteInspector, compareParticipant } = load('app/lib/olimanagerRemoteCheck.ts', {
+const { delegateJobAccess, isJobDelegated } = load('app/lib/olimanagerJobCredentials.ts');
+const { createRemoteInspector, compareParticipant, LoginRequired } = load('app/lib/olimanagerRemoteCheck.ts', {
   './schema': { schemas: { test: { validationContext() { return { contest_id: 10, school_external_id: () => 'TEST0001' }; } } } },
 });
 const endpoint = 'https://provider.example.invalid/graphql/';
-const access = { accessToken: 'synthetic-private-token', expiresAt: Math.floor(Date.now() / 1000) + 3600 };
+// The delegated token of the job.
+const access = Object.assign(async () => 'synthetic-private-token', { accessToken: 'synthetic-private-token' });
 const job = () => ({ _id: new ObjectId(), createdBy: new ObjectId(), endpoint });
 const row = () => ({ data: { name: 'Salvatore', surname: 'Amato', birthDate: '19/12/2008', classYear: '3', classSection: 'X' },
   olimanager: { participantId: '325', contestId: '10' } });
@@ -48,18 +49,33 @@ function fixture({ allowed = true, nodes = [participant()], respond } = {}) {
   return { inspect: value => inspect(value, { schema: 'test', commonData: {} }, { commonData: {} }), calls };
 }
 
-test('delegation is encrypted, randomized and bound to job, author and endpoint', () => {
-  const original = job(), secret = 'synthetic-encryption-key';
-  const protectedAccess = protectJobAccess(original, access, secret);
-  assert.ok(!JSON.stringify(protectedAccess).includes(access.accessToken));
-  assert.equal(unprotectJobAccess(original, protectedAccess, secret).accessToken, access.accessToken);
-  assert.notEqual(protectJobAccess(original, access, secret).ciphertext, protectedAccess.ciphertext);
-  for (const modified of [{ ...original, _id: new ObjectId() }, { ...original, createdBy: new ObjectId() }, { ...original, endpoint: 'https://other.invalid/graphql/' }]) {
-    assert.throws(() => unprotectJobAccess(modified, protectedAccess, secret), /delega OAuth/);
-  }
-  assert.throws(() => unprotectJobAccess(original, protectedAccess, 'another-key'), /delega OAuth/);
-  assert.throws(() => protectJobAccess(original, { ...access, expiresAt: 1 }, secret), /scaduto/);
-  assert.throws(() => protectJobAccess(original, access), /NEXTAUTH_SECRET/);
+test('delegation names the author of the job, holds no token and expires', () => {
+  const original = job(), now = Date.now();
+  const credential = delegateJobAccess(original, now);
+  assert.deepEqual(Object.keys(credential).sort(), ['_id', 'expiresAt', 'userId']);
+  assert.ok(credential.userId.equals(original.createdBy));
+  assert.equal(isJobDelegated(original, credential, now), true);
+  assert.equal(isJobDelegated(original, credential, credential.expiresAt.getTime()), false);
+  assert.equal(isJobDelegated({ ...original, _id: new ObjectId() }, credential, now), false);
+  assert.equal(isJobDelegated({ ...original, createdBy: new ObjectId() }, credential, now), false);
+  // Encrypted delegations of earlier versions carry no userId: a new login is needed.
+  assert.equal(isJobDelegated(original, { _id: original._id, ciphertext: 'x', expiresAt: credential.expiresAt }, now), false);
+  assert.equal(isJobDelegated(original, null, now), false);
+});
+
+test('a token revoked by a refresh elsewhere is retried once with the new one', async () => {
+  const tokens = [];
+  const rotating = async rejected => rejected ? 'synthetic-new-token' : 'synthetic-old-token';
+  const inspect = createRemoteInspector(job(), rotating, { endpoint, wait: async () => {}, request: async (url, options) => {
+    const token = options.headers.Authorization.replace('Bearer ', '');
+    tokens.push(token);
+    if (token === 'synthetic-old-token') return new Response('', { status: 401 });
+    const body = JSON.parse(options.body);
+    return new Response(JSON.stringify({ data: body.query.includes('Permissions') ? permissionData()
+      : { participants: { participants: { edges: [{ node: participant() }] } } } }));
+  } });
+  assert.equal((await inspect(row(), { schema: 'test', commonData: {} }, { commonData: {} })).result, 'matched');
+  assert.deepEqual(tokens.slice(0, 2), ['synthetic-old-token', 'synthetic-new-token']);
 });
 
 test('matching participant is read with OAuth and comparison never changes the row', async () => {
@@ -118,7 +134,7 @@ for (const [status, outcome] of [[401, 'needs_login'], [403, 'unverifiable'], [4
 
 test('expired/missing delegation and changed endpoints fail without disclosing the token', async () => {
   const options = { endpoint, request() { assert.fail('No remote request'); }, wait: async () => {} };
-  for (const credential of [null, { ...access, expiresAt: 1 }]) {
+  for (const credential of [null, async () => { throw new LoginRequired(); }]) {
     const inspect = createRemoteInspector(job(), credential, options);
     assert.equal((await inspect(row(), { schema: 'test' }, {})).result, 'needs_login');
   }

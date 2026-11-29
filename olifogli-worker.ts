@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { unprotectJobAccess } from './app/lib/olimanagerJobCredentials'
+import { isJobDelegated } from './app/lib/olimanagerJobCredentials'
+import { getOlimanagerAccessToken, OlimanagerLoginRequired } from './app/lib/olimanagerToken'
 import { createResultsSender } from './app/lib/olimanagerResultsTransfer'
 import { createParticipantMatcher } from './app/lib/olimanagerParticipantMatch'
-import { createOlimanagerRequester, createRemoteInspector } from './app/lib/olimanagerRemoteCheck'
+import { CheckFailed, createOlimanagerRequester, createRemoteInspector, LoginRequired, type OlimanagerAccess } from './app/lib/olimanagerRemoteCheck'
 import { createParticipantImportRunner, fetchContestParticipants } from './app/lib/olimanagerParticipantImport'
 import { loadEnvConfig } from '@next/env'
 import { MongoClient } from 'mongodb'
@@ -90,9 +91,19 @@ async function main() {
         const processed = await runWorkerLoop({ once: values.once, shouldStop: () => stopping, delay,
             onError: (error, failures) => logDiagnostic('olifogli.worker.iteration_failed', error, failures > 1 ? 'warn' : 'error'),
             iteration: async () => {
-                const delegatedAccess = async (job: import('./app/lib/models').OlimanagerJob) => {
+                // The tokens of the administrator who queued the job, refreshed when needed.
+                const delegatedAccess = async (job: import('./app/lib/models').OlimanagerJob): Promise<OlimanagerAccess | null> => {
                     const credential = await db.collection<import('./app/lib/models').OlimanagerJobCredential>('olimanager_job_credentials').findOne({ _id: job._id })
-                    return credential ? unprotectJobAccess(job, credential) : null
+                    if (!isJobDelegated(job, credential)) return null
+                    const accounts = db.collection<Omit<import('./app/lib/models').Account, '_id'>>('accounts')
+                    return async rejected => {
+                        try {
+                            return await getOlimanagerAccessToken(accounts, job.createdBy, { rejected })
+                        } catch (error) {
+                            if (error instanceof OlimanagerLoginRequired) throw new LoginRequired()
+                            throw new CheckFailed('Rinnovo del token di olimpiadi-scientifiche non riuscito: esito non verificabile.')
+                        }
+                    }
                 }
                 const processed = await runNextOlimanagerJob(db, transaction, {
                     workerId, encryptionKeys, validate: validateOlimanagerJobRow, shouldStop: () => stopping,

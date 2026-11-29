@@ -1,5 +1,8 @@
 import { logOlimanagerEvent } from './logging'
-import { getToken, type JWT } from "next-auth/jwt"
+import { getToken } from "next-auth/jwt"
+import { ObjectId } from "mongodb"
+import { getAccountsCollection } from "./mongodb"
+import { getOlimanagerAccessToken, OlimanagerLoginRequired, OlimanagerTokenUnavailable } from "./olimanagerToken"
 import type { NextRequest } from "next/server"
 const OLIMANAGER_GRAPHQL_URL = `${process.env.OLIMANAGER_GRAPHQL_ENDPOINT}`
 
@@ -20,32 +23,30 @@ export class OlimanagerGraphQLError extends Error {
   }
 }
 
-function checkOlimanagerToken(token: JWT | null): void {
-  if (typeof token?.accessToken !== 'string' || !token.accessToken) {
+async function sessionUserId(req: NextRequest): Promise<ObjectId> {
+  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
+  if (typeof token?.user_id !== 'string' || !ObjectId.isValid(token.user_id)) {
     throw new OlimanagerGraphQLError(401, 'Sessione di olimpiadi-scientifiche assente: esci e accedi nuovamente.')
   }
-  if (typeof token.accessTokenExpiresAt === 'number' && token.accessTokenExpiresAt <= Date.now() / 1000) {
-    throw new OlimanagerGraphQLError(401, 'La sessione di olimpiadi-scientifiche è scaduta. Esci e accedi nuovamente.')
-  }
-  if (token.accessTokenHasApiScope === false) {
-    throw new OlimanagerGraphQLError(403, 'Questa sessione non ha lo scope api. Esci e accedi nuovamente.')
-  }
-  if (token.accessTokenHasApiScope !== true) {
-    throw new OlimanagerGraphQLError(403, 'Lo scope api della sessione non è verificabile. Esci e accedi nuovamente.')
+  return new ObjectId(token.user_id)
+}
+
+/** The user's access token, refreshed if needed (olimanagerToken.ts), or an error to show. */
+async function accessToken(userId: ObjectId, rejected?: string): Promise<string> {
+  try {
+    return await getOlimanagerAccessToken(await getAccountsCollection(), userId, { rejected })
+  } catch (error) {
+    if (error instanceof OlimanagerLoginRequired) throw new OlimanagerGraphQLError(401, error.message)
+    if (error instanceof OlimanagerTokenUnavailable) throw new OlimanagerGraphQLError(503, error.message)
+    throw error
   }
 }
 
-export async function requireOlimanagerApiSession(req: NextRequest): Promise<void> {
-  checkOlimanagerToken(await getToken({ req, secret: process.env.NEXTAUTH_SECRET }))
-}
-
-export async function getOlimanagerJobAccess(req: NextRequest): Promise<{ accessToken: string, expiresAt: number }> {
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
-  checkOlimanagerToken(token)
-  if (typeof token!.accessTokenExpiresAt !== 'number' || !Number.isFinite(token!.accessTokenExpiresAt)) {
-    throw new OlimanagerGraphQLError(401, 'Scadenza del token non disponibile. Esci e accedi nuovamente prima di accodare una verifica.')
-  }
-  return { accessToken: token!.accessToken as string, expiresAt: token!.accessTokenExpiresAt }
+/** Checks that Olimanager can be read on behalf of the user of the session, refreshing the token if needed. */
+export async function requireOlimanagerApiSession(req: NextRequest): Promise<ObjectId> {
+  const userId = await sessionUserId(req)
+  await accessToken(userId)
+  return userId
 }
 
 export async function queryOlimanager<T = unknown>(
@@ -53,11 +54,8 @@ export async function queryOlimanager<T = unknown>(
   query: string,
   variables?: Record<string, unknown>
 ): Promise<T> {
-  // Read credentials on the server without exposing them in the public session.
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
-  const accessToken = token?.accessToken
-  const expiresInSeconds = typeof token?.accessTokenExpiresAt === 'number'
-    ? Math.floor(token.accessTokenExpiresAt - Date.now() / 1000) : null
+  // Tokens are read on the server only, never exposed in the public session.
+  const userId = await sessionUserId(req)
   const endpointOrigin = (value: string | undefined) => {
     try { return new URL(value || '').origin } catch { return null }
   }
@@ -65,27 +63,25 @@ export async function queryOlimanager<T = unknown>(
   const providerOrigin = endpointOrigin(process.env.OLIMANAGER_URL)
   // Allowlisted metadata only: never log tokens, cookies, queries or response bodies.
   logOlimanagerEvent('graphql_auth', {
-    hasSession: !!token,
-    hasAccessToken: typeof accessToken === 'string' && !!accessToken,
-    hasApiScope: typeof token?.accessTokenHasApiScope === 'boolean'
-      ? token.accessTokenHasApiScope : null,
-    expiresInSeconds,
-    accessTokenExpired: expiresInSeconds === null ? null : expiresInSeconds <= 0,
+    hasSession: true,
     graphqlOrigin,
     providerOrigin,
     sameOrigin: graphqlOrigin && providerOrigin ? graphqlOrigin === providerOrigin : null,
   })
-  checkOlimanagerToken(token)
 
-  const res = await fetch(OLIMANAGER_GRAPHQL_URL, {
+  const request = (token: string) => fetch(OLIMANAGER_GRAPHQL_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ query, variables }),
     cache: "no-store", // dati autenticati, evita cache di default di fetch in RSC
   })
+  const token = await accessToken(userId)
+  let res = await request(token)
+  // A refresh elsewhere revokes the previous token at once: retry once with a new one.
+  if (res.status === 401) res = await request(await accessToken(userId, token))
   logOlimanagerEvent('graphql_response', {
     status: res.status,
     redirected: res.redirected,

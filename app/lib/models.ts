@@ -9,6 +9,8 @@ export type Account = {
     refreshToken?: string
     idToken: string
     expiresAt?: Date | null
+    scope?: string // scope concessi; assente negli account salvati prima del rinnovo dei token
+    refreshLockedUntil?: Date // rinnovo del token in corso (app/lib/olimanagerToken.ts)
     updatedAt?: Date | null
 }
 
@@ -236,12 +238,12 @@ export type OlimanagerCheckResult = {
     competitorId?: string
 }
 
+// OAuth delegation of a job: while it exists, the worker may read olimanager
+// with the tokens of the administrator who queued the job (job.createdBy).
 // Private collection, never exposed through GraphQL or websocket payloads.
 export type OlimanagerJobCredential = {
     _id: ObjectId
-    ciphertext: string
-    iv: string
-    tag: string
+    userId: ObjectId
     expiresAt: Date
 }
 

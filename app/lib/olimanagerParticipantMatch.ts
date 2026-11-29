@@ -1,5 +1,5 @@
 import type { OlimanagerCheckResult, OlimanagerJob, Row, Sheet, Workbook } from './models'
-import type { DelegatedOlimanagerAccess } from './olimanagerJobCredentials'
+import type { OlimanagerAccess } from './olimanagerRemoteCheck'
 import { schemas } from './schema'
 import { validateOlimanagerJobRow } from './olimanagerJobValidation'
 import { CheckFailed, LoginRequired, createOlimanagerRequester, createRemoteInspector } from './olimanagerRemoteCheck'
@@ -29,7 +29,7 @@ type MatchData = { participants?: { matchOrCreateParticipant?: {
     multipleCompetitorsMatched?: boolean
 } } }
 
-export function createParticipantMatcher(job: OlimanagerJob, access: DelegatedOlimanagerAccess | null,
+export function createParticipantMatcher(job: OlimanagerJob, access: OlimanagerAccess | null,
     options: Parameters<typeof createOlimanagerRequester>[2] = {},
 ) {
     const query = createOlimanagerRequester(job, access, options)

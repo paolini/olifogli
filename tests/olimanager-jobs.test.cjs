@@ -190,7 +190,7 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
   await t.test('remote checks persist per-row outcomes, pause for login and resume only pending rows', async t => {
     const f = await fixture(t);
     const endpoint = 'https://provider.invalid/graphql/';
-    const protect = job => ({ _id: job._id, ciphertext: 'test', iv: 'test', tag: 'test', expiresAt: new Date(Date.now() + 60000) });
+    const protect = job => ({ _id: job._id, userId: job.createdBy, expiresAt: new Date(Date.now() + 60000) });
     const job = await core.queueOlimanagerCheck(f.db, f.transaction, f.user, { sheetIds: [f.sheet._id] }, endpoint, protect);
     let calls = 0;
     const firstPass = [];
@@ -231,7 +231,7 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
   await t.test('participant creation persists links atomically, resumes after login and never repeats completed items', async t => {
     const f = await fixture(t);
     const endpoint = 'https://provider.invalid/graphql/';
-    const protect = job => ({ _id: job._id, ciphertext: 'test', iv: 'test', tag: 'test', expiresAt: new Date(Date.now() + 60000) });
+    const protect = job => ({ _id: job._id, userId: job.createdBy, expiresAt: new Date(Date.now() + 60000) });
     const job = await core.queueOlimanagerJob(f.db, f.transaction, f.user, { sheetIds: [f.sheet._id] }, endpoint, protect, 'match_or_create_participants');
     assert.equal(job.operation, 'match_or_create_participants');
     const processed = [];
@@ -266,7 +266,7 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
 
   await t.test('replacing an existing participant link keeps the previous version in the row history', async t => {
     const f = await fixture(t, 2);
-    const protect = job => ({ _id: job._id, ciphertext: 'test', iv: 'test', tag: 'test', expiresAt: new Date(Date.now() + 60000) });
+    const protect = job => ({ _id: job._id, userId: job.createdBy, expiresAt: new Date(Date.now() + 60000) });
     await f.db.collection('rows').updateOne({ _id: f.rows[0]._id }, { $set: { olimanager: { participantId: '100', contestId: '10', error: '' } } });
     await core.queueOlimanagerJob(f.db, f.transaction, f.user, { sheetIds: [f.sheet._id] }, 'https://provider.invalid/graphql/', protect, 'match_or_create_participants');
     await f.run({ createInspector: async () => async row => ({ result: 'linked', participantId: row._id.equals(f.rows[0]._id) ? '200' : '300', contestId: '10' }) });
@@ -283,7 +283,7 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
   await t.test('a lost lease cannot persist a remote creation or count it as completed', async t => {
     const f = await fixture(t, 1);
     const endpoint = 'https://provider.invalid/graphql/';
-    const protect = job => ({ _id: job._id, ciphertext: 'test', iv: 'test', tag: 'test', expiresAt: new Date(Date.now() + 60000) });
+    const protect = job => ({ _id: job._id, userId: job.createdBy, expiresAt: new Date(Date.now() + 60000) });
     await core.queueOlimanagerJob(f.db, f.transaction, f.user, { sheetIds: [f.sheet._id] }, endpoint, protect, 'match_or_create_participants');
     let time = Date.now();
     await f.run({ now: () => new Date(time), createInspector: async () => async () => {
@@ -307,7 +307,7 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
       await f.db.collection('rows').updateOne({ _id: row._id }, { $set: { olimanager: { participantId: String(326 + index), contestId: '10', error: '' } } });
     }
     const endpoint = 'https://provider.invalid/graphql/';
-    const protect = job => ({ _id: job._id, ciphertext: 'test', iv: 'test', tag: 'test', expiresAt: new Date(Date.now() + 60000) });
+    const protect = job => ({ _id: job._id, userId: job.createdBy, expiresAt: new Date(Date.now() + 60000) });
     const queueResults = targets => core.queueOlimanagerJob(f.db, f.transaction, f.user, targets, endpoint, protect, 'update_results');
     return { ...f, endpoint, protect, queueResults };
   }

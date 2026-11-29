@@ -170,7 +170,7 @@ test('MongoDB participant import integration', { skip: !integrationUri }, async 
     let fetches = 0;
     const fetchContest = async () => { fetches++; return contest; };
     const queue = () => core.queueOlimanagerJob(db, transaction, user, { sheetIds: [pisa._id, lucca._id] }, 'https://provider.invalid/graphql/',
-      job => ({ _id: job._id, iv: 'x', ciphertext: 'x', tag: 'x', expiresAt: new Date(Date.now() + 3600_000) }),
+      job => ({ _id: job._id, userId: job.createdBy, expiresAt: new Date(Date.now() + 3600_000) }),
       'import_participants', { workbookId: workbook._id, importSchema: 'distrettuale', importContestId: 27 });
     const run = (fetch = fetchContest) => core.runNextOlimanagerJob(db, transaction, { workerId: 'test', validate() {},
       runImport: imports.createParticipantImportRunner(fetch) });

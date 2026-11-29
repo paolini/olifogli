@@ -40,10 +40,11 @@ Tutte le pagine tranne la home richiedono il login, e passano da `Page`
 ricevuto o se la sessione scade, la pagina non viene montata e al suo posto
 compare il modulo di login (`LoginForm`), che dopo il login riporta alla stessa
 pagina (`callbackUrl`). Le pagine che leggono Olimanager (`requireApiScope`)
-richiedono anche un token valido con lo scope `api` (`olimanagerApiReady`): se
-lo scope manca o il token è scaduto, un pulsante fa logout e di nuovo login con
-lo scope, tornando alla stessa pagina. Lo scope si sceglie infatti solo al
-login.
+richiedono anche lo scope `api` e un token valido o rinnovabile
+(`olimanagerApiReady`, vedi [Rinnovo del token](#rinnovo-del-token)): se lo
+scope manca o il token non si può più rinnovare, un pulsante fa logout e di
+nuovo login con lo scope, tornando alla stessa pagina. Lo scope si sceglie
+infatti solo al login.
 
 ### Applicazione OAuth
 
@@ -106,18 +107,48 @@ servizio è noto come «olimpiadi-scientifiche» («oli-sci»), col trattino e
 senza articolo. Le sessioni aperte prima di questa scelta, con il solo login di
 identità, vedono al posto di quelle pagine l'invito a rifare il login.
 
-Abbinamenti, risultati ed extra fields usano il token OAuth della sessione
-dell'amministratore, letto solo sul server: il browser non richiede né invia
-username o password. Restano necessari i privilegi amministrativi locali e i
-permessi richiesti da Olimanager per ciascuna operazione.
+Abbinamenti, risultati ed extra fields usano il token OAuth dell'utente,
+letto solo sul server: il browser non richiede né invia username o password.
+Restano necessari i privilegi amministrativi locali e i permessi richiesti da
+Olimanager per ciascuna operazione.
 
 La sessione pubblica espone solo `olimanagerApiScope` (true/false, oppure null
-per sessioni non verificabili) e `olimanagerApiReady` (token presente, con lo
-scope `api` e non scaduto, con gli stessi controlli del server), senza il token
-né la sua scadenza. I comandi di trasferimento
-restano visibili: scope e scadenza vengono controllati sul server quando si
-tenta un trasferimento, prima di elaborare le righe o contattare Olimanager. Se
-il controllo fallisce compare il messaggio con le istruzioni per rifare il login.
+per sessioni non verificabili) e `olimanagerApiReady` (scope `api` e token
+valido o rinnovabile), senza token né scadenza. I comandi di trasferimento
+restano visibili: il token viene ottenuto (e se serve rinnovato) sul server
+quando si tenta un trasferimento, prima di elaborare le righe o contattare
+Olimanager. Se non si può, compare il messaggio con le istruzioni per rifare il
+login.
+
+### Rinnovo del token
+
+L'access token di Olimanager dura 10 ore (default di django-oauth-toolkit,
+verificato su staging), la sessione di Olifogli 30 giorni. Per non far rifare
+il login, il token viene rinnovato con il refresh token
+(`app/lib/olimanagerToken.ts`, `getOlimanagerAccessToken`):
+
+- I token stanno solo sul server, nell'account dell'utente in `accounts`
+  (`accessToken`, `refreshToken`, `expiresAt`, `scope`), uno per utente e
+  condiviso tra i suoi dispositivi; il cookie di sessione non li contiene più
+  (quelli delle sessioni precedenti vengono tolti alla prima richiesta). Ogni
+  login li sostituisce.
+- Un token che scade entro 2 minuti viene rinnovato (`grant_type=refresh_token`
+  su `/o/token/`, client Confidential con autenticazione Basic).
+- Olimanager **ruota** il refresh token: dopo un rinnovo il vecchio refresh
+  token risponde `invalid_grant` e il vecchio access token 401, subito. Per
+  questo il rinnovo prende un lock nell'account (`refreshLockedUntil`, 30
+  secondi): app e worker che chiedono il token nello stesso momento aspettano
+  quello nuovo invece di rinnovare a loro volta.
+- Una richiesta che riceve 401 con un token ancora valido (revocato da un
+  rinnovo appena fatto altrove) chiede il token nuovo e riprova una volta.
+- Se il rinnovo risponde `invalid_grant` il refresh token viene cancellato e
+  serve un nuovo login; per errori temporanei (rete, HTTP 5xx, `invalid_client`)
+  si ottiene un errore 503 e il refresh token resta.
+- Gli account salvati prima di questa modifica non hanno `scope`: la sessione
+  usa quello del login e il primo rinnovo lo registra.
+
+Il log `olimanager.oauth_refresh` registra l'esito (`refreshed`,
+`login_required`, `unavailable`), mai i token.
 
 I fogli devono essere finalizzati (`locked`) dall'amministratore prima di
 abbinamenti, invio risultati o aggiornamento degli extra fields: la sola
@@ -240,8 +271,8 @@ selezionabili.
 Dopo «Competizioni» la home mostra la sezione «Olimpiadi scientifiche». Se
 Olimanager si può leggere (`session.olimanagerApiReady`) contiene la tabella delle olimpiadi
 (query `olimanagerOlympiads`, aperta a ogni utente autenticato); altrimenti
-spiega che bisogna rifare il login (token scaduto o sessione senza scope
-`api`), con il pulsante «Rientra». Le
+spiega che bisogna rifare il login (token non più rinnovabile o sessione senza
+scope `api`), con il pulsante «Rientra». Le
 pagine seguono i livelli:
 
 - `/olimanager/<olimpiade>`: le edizioni dell'olimpiade, dalla più recente,
@@ -387,14 +418,14 @@ Olimanager**, scelgono schema e contest tra quelli dei fogli del raccoglitore e
 premono **Leggi i partecipanti da Olimanager**. L'operazione è un lavoro del
 worker (`import_participants`, vedi [worker.md](worker.md)) in due fasi:
 
-1. **Anteprima.** Con il token OAuth delegato il worker legge contest, distretti,
+1. **Anteprima.** Con la delega OAuth il worker legge contest, distretti,
    venue e tutti i partecipanti (pagine da 100, `fetchContestParticipants`).
    Richiede che l'account sia staff o amministratore dell'olimpiade, perché un
    elenco parziale sembrerebbe completo. Ogni partecipante va nel foglio con il
    nome del distretto della sua sede ufficiale, ricavato come nella creazione
    dei fogli (`venueSheetNames`, le sottosedi seguono la venue principale). Le
    righe da creare sono salvate negli item del lavoro e il lavoro passa a
-   `awaiting_confirmation`: il token viene eliminato e i fogli non restano
+   `awaiting_confirmation`: la delega viene eliminata e i fogli non restano
    riservati. La pagina mostra per foglio righe presenti, righe nuove e l'elenco
    dei nuovi partecipanti, più le segnalazioni.
 2. **Creazione.** **Importa N righe** (`confirmOlimanagerImport`) riserva di

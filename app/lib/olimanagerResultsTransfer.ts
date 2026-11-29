@@ -1,5 +1,5 @@
 import type { OlimanagerCheckResult, OlimanagerJob, OlimanagerResultsSnapshot, OlimanagerResultDifference, Row, Sheet, Workbook } from './models'
-import type { DelegatedOlimanagerAccess } from './olimanagerJobCredentials'
+import type { OlimanagerAccess } from './olimanagerRemoteCheck'
 import { schemas } from './schema'
 import { validateOlimanagerJobRow } from './olimanagerJobValidation'
 import { CheckFailed, LoginRequired, createOlimanagerRequester, createRemoteInspector } from './olimanagerRemoteCheck'
@@ -16,7 +16,7 @@ const UPDATE_RESULTS = `mutation BulkUpdateResults($contestId: Int!, $problemRes
 type ResultsData = { participants?: { bulkUpdateResults?: { __typename: string } } }
 const graphqlInt = (value: number) => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647
 
-export function createResultsSender(job: OlimanagerJob, access: DelegatedOlimanagerAccess | null,
+export function createResultsSender(job: OlimanagerJob, access: OlimanagerAccess | null,
     options: Parameters<typeof createOlimanagerRequester>[2] = {},
 ) {
     const query = createOlimanagerRequester(job, access, options)

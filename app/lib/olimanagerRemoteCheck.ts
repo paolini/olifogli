@@ -1,5 +1,4 @@
 import type { OlimanagerCheckResult, Row, Sheet, Workbook, OlimanagerJob, OlimanagerResultsSnapshot } from './models'
-import type { DelegatedOlimanagerAccess } from './olimanagerJobCredentials'
 import { schemas } from './schema'
 
 const PERMISSIONS = `query OlimanagerCheckPermissions($contestId: Int!) {
@@ -24,6 +23,11 @@ type QueryData = { users?: { me?: { isStaff: boolean } },
     contests?: { contests: { id: number, edition: { olympiad: { admin: object | null } } }[] },
     participants?: { participants?: { edges: { node: Participant }[] } } }
 export class LoginRequired extends Error {}
+/**
+ * The delegated access token of a job, refreshed when needed; `rejected` is a
+ * token olimanager refused. Throws LoginRequired when only a new login helps.
+ */
+export type OlimanagerAccess = (rejected?: string) => Promise<string>
 export class CheckFailed extends Error {}
 const text = (value: string | null | undefined) => (value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('it-IT')
 function date(value: string | undefined | null) {
@@ -47,7 +51,7 @@ export function compareParticipant(row: Row, participant: Participant, contestId
         : { ...ids, result: 'matched', differences: [] }
 }
 
-export function createOlimanagerRequester(job: OlimanagerJob, access: DelegatedOlimanagerAccess | null, {
+export function createOlimanagerRequester(job: OlimanagerJob, access: OlimanagerAccess | null, {
     endpoint = process.env.OLIMANAGER_GRAPHQL_ENDPOINT, request = fetch, now = () => Date.now(),
     wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)),
 } = {}) {
@@ -59,16 +63,20 @@ export function createOlimanagerRequester(job: OlimanagerJob, access: DelegatedO
     }
     let lastRequest: number | null = null
     return async function query<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-        if (!access || access.expiresAt * 1000 <= now()) throw new LoginRequired()
+        if (!access) throw new LoginRequired()
         if (lastRequest !== null) await wait(Math.max(0, 250 - (now() - lastRequest)))
-        if (access.expiresAt * 1000 <= now()) throw new LoginRequired()
         lastRequest = now()
-        let response: Response
-        try {
-            response = await request(job.endpoint, { method: 'POST', redirect: 'error', cache: 'no-store',
-                signal: AbortSignal.timeout(15_000), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access.accessToken}` },
-                body: JSON.stringify({ query, variables }) })
-        } catch { throw new CheckFailed('Connessione a Olimanager non riuscita: esito non verificabile.') }
+        const send = async (token: string) => {
+            try {
+                return await request(job.endpoint, { method: 'POST', redirect: 'error', cache: 'no-store',
+                    signal: AbortSignal.timeout(15_000), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                    body: JSON.stringify({ query, variables }) })
+            } catch { throw new CheckFailed('Connessione a Olimanager non riuscita: esito non verificabile.') }
+        }
+        const token = await access()
+        let response = await send(token)
+        // A refresh elsewhere revokes the previous token at once: retry once with a new one.
+        if (response.status === 401) response = await send(await access(token))
         if (response.status === 401) throw new LoginRequired()
         if (response.status === 403) throw new CheckFailed('Permessi insufficienti su Olimanager: esito non verificabile.')
         if (!response.ok) throw new CheckFailed(`Olimanager ha restituito HTTP ${response.status}: esito non verificabile.`)
@@ -79,7 +87,7 @@ export function createOlimanagerRequester(job: OlimanagerJob, access: DelegatedO
     }
 }
 
-export function createRemoteInspector(job: OlimanagerJob, access: DelegatedOlimanagerAccess | null,
+export function createRemoteInspector(job: OlimanagerJob, access: OlimanagerAccess | null,
     options: Parameters<typeof createOlimanagerRequester>[2] = {},
     request = createOlimanagerRequester(job, access, options),
     includeResults = false,
