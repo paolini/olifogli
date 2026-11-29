@@ -98,6 +98,14 @@ type Folder = NonNullable<DocumentFolderQuery['documentFolder']>
 type FolderFile = Folder['files'][number]
 
 const linkClass = 'text-blue-600 hover:text-blue-800'
+
+// Downloads a file served by a route handler (Content-Disposition: attachment)
+// without leaving the page; the Next router would request it as a page.
+function download(href: string) {
+    const a = document.createElement('a')
+    a.href = href
+    a.click()
+}
 const formatSize = (size: number) => size < 1024 * 1024 ? `${Math.ceil(size / 1024)} kB` : `${(size / 1024 / 1024).toFixed(1)} MB`
 const formatDate = (date: string | Date | null | undefined) => date ? myTimestamp(date) : '—'
 // Navbar breadcrumbs: «documenti», then the folder and the school.
@@ -219,7 +227,7 @@ function OpenedFolder({ folderId, schoolCode }: { folderId: string, schoolCode: 
                 </tr></thead>
                 <tbody>{folder.files.map(file => <tr key={String(file._id)}>
                     <td className="p-2 pr-8 long">{file.downloadName}</td>
-                    <td className="p-2"><a className={linkClass} href={`/documents/download/${String(file._id)}/${encodeURIComponent(folder.schoolCode)}`}>Scarica</a></td>
+                    <td className="p-2"><Button className="px-3" onClick={() => download(`/documents/download/${String(file._id)}/${encodeURIComponent(folder.schoolCode)}`)}>Scarica</Button></td>
                 </tr>)}</tbody>
             </table>}
         </>}
