@@ -576,6 +576,8 @@ type DocumentFile {
   uploadedBy: String!
   uploadedOn: Timestamp!
   nDownloads: Int!
+  """Già scaricato da una scuola o nel plico di una scuola: si elimina solo con force"""
+  inUse: Boolean!
 }
 
 type DocumentVariant {
@@ -622,7 +624,7 @@ type DocumentSchool {
 type DocumentDownload {
   _id: ObjectId!
   fileId: ObjectId!
-  """Nome attuale del file, vuoto se è stato eliminato"""
+  """Nome attuale del file o, se è stato eliminato, quello che aveva"""
   filename: String!
   variant: String!
   sha256: String!
@@ -769,8 +771,8 @@ type Mutation {
   updateDocumentFile(_id: ObjectId!, downloadName: String!, variant: String!): DocumentFile!
   """Solo amministratori: imposta il plico dei file indicati (vuoto: per tutte le scuole)."""
   setDocumentFilesVariant(fileIds: [ObjectId!]!, variant: String!): Boolean!
-  """Solo amministratori."""
-  deleteDocumentFile(_id: ObjectId!): Boolean!
+  """Solo amministratori; un file in uso (inUse) si elimina solo con force: restano i download delle scuole."""
+  deleteDocumentFile(_id: ObjectId!, force: Boolean): Boolean!
   """RI: apre il fascicolo per una sua scuola; alla prima apertura assegna il plico."""
   openDocumentFolder(folderId: ObjectId!, schoolCode: String!): OpenedDocumentFolder!
 

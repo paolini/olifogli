@@ -302,4 +302,5 @@ export type DocumentDownload = {
     userId: ObjectId
     schoolCode?: string // assente per i download degli amministratori
     at: Date
+    deletedFilename?: string // nome scaricato del file, se è stato eliminato
 }

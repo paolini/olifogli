@@ -93,8 +93,12 @@ aveva ancora aperto il fascicolo). Un fascicolo senza plichi non ha
 assegnazioni.
 
 Quello che le scuole hanno ricevuto deve restare noto: un file già scaricato da
-una scuola, o il cui plico è già assegnato a una scuola, non si può eliminare
-né spostare in un altro plico; il nome scaricato invece si può sempre cambiare.
+una scuola, o il cui plico è già assegnato a una scuola (`inUse`), non si può
+spostare in un altro plico; il nome scaricato invece si può sempre cambiare.
+Un file così si può eliminare solo dopo una conferma esplicita
+(`deleteDocumentFile` con `force`): le scuole non lo vedono più, ma i loro
+download restano nel registro, con il nome che il file aveva
+(`deletedFilename`); i download degli amministratori vengono cancellati.
 Un fascicolo già aperto da una scuola non si può eliminare. Si possono
 aggiungere file anche dopo l'apertura: le scuole del loro plico li vedono
 subito.

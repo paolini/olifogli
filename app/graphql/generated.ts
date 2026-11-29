@@ -96,7 +96,7 @@ export type DocumentDownload = {
   _id: Scalars['ObjectId']['output'];
   at: Scalars['Timestamp']['output'];
   fileId: Scalars['ObjectId']['output'];
-  /** Nome attuale del file, vuoto se è stato eliminato */
+  /** Nome attuale del file o, se è stato eliminato, quello che aveva */
   filename: Scalars['String']['output'];
   /** Assente per i download degli amministratori */
   schoolCode?: Maybe<Scalars['String']['output']>;
@@ -114,6 +114,8 @@ export type DocumentFile = {
   downloadName: Scalars['String']['output'];
   /** Nome con cui è stato caricato */
   filename: Scalars['String']['output'];
+  /** Già scaricato da una scuola o nel plico di una scuola: si elimina solo con force */
+  inUse: Scalars['Boolean']['output'];
   nDownloads: Scalars['Int']['output'];
   sha256: Scalars['String']['output'];
   size: Scalars['Int']['output'];
@@ -219,7 +221,7 @@ export type Mutation = {
   cryptSheets?: Maybe<Scalars['Boolean']['output']>;
   decryptSheets?: Maybe<Scalars['Boolean']['output']>;
   deleteAllRows?: Maybe<Scalars['Int']['output']>;
-  /** Solo amministratori. */
+  /** Solo amministratori; un file in uso (inUse) si elimina solo con force: restano i download delle scuole. */
   deleteDocumentFile: Scalars['Boolean']['output'];
   /** Solo amministratori: solo se nessuna scuola ha ancora aperto il fascicolo. */
   deleteDocumentFolder: Scalars['Boolean']['output'];
@@ -353,6 +355,7 @@ export type MutationDeleteAllRowsArgs = {
 
 export type MutationDeleteDocumentFileArgs = {
   _id: Scalars['ObjectId']['input'];
+  force?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -1460,19 +1463,19 @@ export type OpenDocumentFolderMutationVariables = Exact<{
 
 export type OpenDocumentFolderMutation = { __typename?: 'Mutation', openDocumentFolder: { __typename?: 'OpenedDocumentFolder', _id: ObjectId, title: string, closesAt?: Date | null, schoolCode: string, schoolName: string, variant?: string | null, files: Array<{ __typename?: 'MyDocumentFile', _id: ObjectId, downloadName: string }> } };
 
-export type DocumentFolderFieldsFragment = { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> };
+export type DocumentFolderFieldsFragment = { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number, inUse: boolean }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> };
 
 export type DocumentFoldersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type DocumentFoldersQuery = { __typename?: 'Query', documentFolders: Array<{ __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> }> };
+export type DocumentFoldersQuery = { __typename?: 'Query', documentFolders: Array<{ __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number, inUse: boolean }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> }> };
 
 export type DocumentFolderQueryVariables = Exact<{
   _id: Scalars['ObjectId']['input'];
 }>;
 
 
-export type DocumentFolderQuery = { __typename?: 'Query', documentFolder?: { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> } | null };
+export type DocumentFolderQuery = { __typename?: 'Query', documentFolder?: { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number, inUse: boolean }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> } | null };
 
 export type DocumentSchoolsQueryVariables = Exact<{
   folderId: Scalars['ObjectId']['input'];
@@ -1507,7 +1510,7 @@ export type UpdateDocumentFolderMutationVariables = Exact<{
 }>;
 
 
-export type UpdateDocumentFolderMutation = { __typename?: 'Mutation', updateDocumentFolder: { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> } };
+export type UpdateDocumentFolderMutation = { __typename?: 'Mutation', updateDocumentFolder: { __typename?: 'DocumentFolder', _id: ObjectId, title: string, olympiadId: string, editionId: string, opensAt?: Date | null, closesAt?: Date | null, open: boolean, createdBy: string, createdOn: Date, updatedOn: Date, nSchools: number, nDownloads: number, rules: Array<{ __typename?: 'DocumentRule', kind: string }>, files: Array<{ __typename?: 'DocumentFile', _id: ObjectId, filename: string, downloadName: string, variant: string, size: number, sha256: string, uploadedBy: string, uploadedOn: Date, nDownloads: number, inUse: boolean }>, variants: Array<{ __typename?: 'DocumentVariant', name: string, nFiles: number, nSchools: number }> } };
 
 export type DeleteDocumentFolderMutationVariables = Exact<{
   _id: Scalars['ObjectId']['input'];
@@ -1535,6 +1538,7 @@ export type SetDocumentFilesVariantMutation = { __typename?: 'Mutation', setDocu
 
 export type DeleteDocumentFileMutationVariables = Exact<{
   _id: Scalars['ObjectId']['input'];
+  force?: InputMaybe<Scalars['Boolean']['input']>;
 }>;
 
 
@@ -2191,6 +2195,7 @@ export const DocumentFolderFieldsFragmentDoc = gql`
     uploadedBy
     uploadedOn
     nDownloads
+    inUse
   }
   variants {
     name
@@ -2743,8 +2748,8 @@ export type SetDocumentFilesVariantMutationHookResult = ReturnType<typeof useSet
 export type SetDocumentFilesVariantMutationResult = Apollo.MutationResult<SetDocumentFilesVariantMutation>;
 export type SetDocumentFilesVariantMutationOptions = Apollo.BaseMutationOptions<SetDocumentFilesVariantMutation, SetDocumentFilesVariantMutationVariables>;
 export const DeleteDocumentFileDocument = gql`
-    mutation DeleteDocumentFile($_id: ObjectId!) {
-  deleteDocumentFile(_id: $_id)
+    mutation DeleteDocumentFile($_id: ObjectId!, $force: Boolean) {
+  deleteDocumentFile(_id: $_id, force: $force)
 }
     `;
 export type DeleteDocumentFileMutationFn = Apollo.MutationFunction<DeleteDocumentFileMutation, DeleteDocumentFileMutationVariables>;
@@ -2763,6 +2768,7 @@ export type DeleteDocumentFileMutationFn = Apollo.MutationFunction<DeleteDocumen
  * const [deleteDocumentFileMutation, { data, loading, error }] = useDeleteDocumentFileMutation({
  *   variables: {
  *      _id: // value for '_id'
+ *      force: // value for 'force'
  *   },
  * });
  */
@@ -6469,6 +6475,7 @@ export type DocumentFileResolvers<ContextType = any, ParentType extends Resolver
   _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
   downloadName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   filename?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  inUse?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   nDownloads?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   sha256?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   size?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;

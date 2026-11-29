@@ -45,7 +45,7 @@ const OPEN_FOLDER = gql`
 const FOLDER_FIELDS = gql`
     fragment DocumentFolderFields on DocumentFolder {
         _id title olympiadId editionId rules { kind } opensAt closesAt open createdBy createdOn updatedOn
-        files { _id filename downloadName variant size sha256 uploadedBy uploadedOn nDownloads }
+        files { _id filename downloadName variant size sha256 uploadedBy uploadedOn nDownloads inUse }
         variants { name nFiles nSchools }
         nSchools nDownloads
     }
@@ -91,7 +91,7 @@ const SET_VARIANT = gql`
     mutation SetDocumentFilesVariant($fileIds: [ObjectId!]!, $variant: String!) { setDocumentFilesVariant(fileIds: $fileIds, variant: $variant) }
 `
 const DELETE_FILE = gql`
-    mutation DeleteDocumentFile($_id: ObjectId!) { deleteDocumentFile(_id: $_id) }
+    mutation DeleteDocumentFile($_id: ObjectId!, $force: Boolean) { deleteDocumentFile(_id: $_id, force: $force) }
 `
 
 type Folder = NonNullable<DocumentFolderQuery['documentFolder']>
@@ -490,8 +490,10 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
                     if (result.data) await refetch()
                 }}>Salva</Button>}
                 <Button variant="danger" onClick={async () => {
-                    if (!confirm(`Eliminare il file «${file.filename}»?`)) return
-                    const result = await deleteFile({ variables: { _id: file._id } })
+                    if (!confirm(file.inUse
+                        ? `Il file «${file.filename}» è già stato scaricato da una scuola o il suo plico è già assegnato: le scuole non lo vedranno più. I loro download restano nel registro. Eliminarlo comunque?`
+                        : `Eliminare il file «${file.filename}»?`)) return
+                    const result = await deleteFile({ variables: { _id: file._id, force: file.inUse } })
                     if (result.data?.deleteDocumentFile) await refetch()
                 }}>Elimina</Button>
             </td>
