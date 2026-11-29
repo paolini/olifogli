@@ -268,7 +268,7 @@ selezionabili.
 
 ## Sezione Olimanager e rubrica di CD, RD e RI
 
-Dopo «Competizioni» la home mostra la sezione «Olimpiadi scientifiche». Se
+Dopo «Partecipanti e correzione» e «Testo della gara» la home mostra la sezione «Olimpiadi scientifiche». Se
 Olimanager si può leggere (`session.olimanagerApiReady`) contiene la tabella delle olimpiadi
 (query `olimanagerOlympiads`, aperta a ogni utente autenticato); altrimenti
 spiega che bisogna rifare il login (token non più rinnovabile o sessione senza

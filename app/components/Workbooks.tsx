@@ -1,7 +1,7 @@
 "use client"
 
 import { logDiagnostic } from '../lib/logging'
-import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import Error from './Error'
 import Loading from './Loading'
 import { gql, useMutation } from '@apollo/client'
@@ -37,6 +37,7 @@ const DELETE_WORKBOOK = gql`
 
 export default function Workbooks() {
   const profile = useProfile()
+  const router = useRouter()
   const { loading, error, data, refetch } = useGetWorkbooksQuery()
   const [deleteWorkbook] = useMutation(DELETE_WORKBOOK, {
     refetchQueries: ['GetWorkbooks']
@@ -68,13 +69,13 @@ export default function Workbooks() {
   const sortedWorkbooks = [...workbooks].reverse()
 
   return <div className="p-4 space-y-4">
-    <h1>Competizioni</h1>
+    <h1>Partecipanti e correzione</h1>
     <table className="table-auto">
       <thead>
         <tr className="border-b">
           <th className="p-2 pr-8 long">Nome</th>
-          <th className="text-center p-2">Fogli</th>
-          { profile?.isAdmin && <th className="text-center p-2">Azioni</th>}
+          <th className="text-center p-2 pr-8">Fogli</th>
+          <th className="p-2"></th>
         </tr>
       </thead>
       <tbody>
@@ -82,24 +83,24 @@ export default function Workbooks() {
         workbook && (
           <tr key={workbook._id?.toString()}>
             <td className="p-2 pr-8 long">
-              <Link href={`/workbook/${workbook._id}`} className="text-blue-600 hover:text-blue-800">
-                {workbook.name}
-              </Link>
+              {workbook.name}
             </td>
-            <td className="p-2 text-gray-600 text-center">
+            <td className="p-2 pr-8 text-gray-600 text-center">
               {workbook.sheetsCount}
             </td>
-            { profile?.isAdmin && 
             <td className="p-2">
-              {workbook.sheetsCount === 0 && workbook._id && workbook.name && (
-                <Button 
-                  onClick={() => handleDeleteWorkbook(workbook._id?.toString(), workbook.name)}
-                  className="bg-red-500 hover:bg-red-600 text-white text-sm px-2 py-1"
-                >
-                  Elimina
-                </Button>
-              )}
-            </td>}
+              <div className="flex gap-2">
+                <Button className="px-3" onClick={() => router.push(`/workbook/${workbook._id}`)}>Apri</Button>
+                {profile?.isAdmin && workbook.sheetsCount === 0 && workbook._id && workbook.name && (
+                  <Button
+                    onClick={() => handleDeleteWorkbook(workbook._id?.toString(), workbook.name)}
+                    className="bg-red-500 hover:bg-red-600 text-white text-sm px-2 py-1"
+                  >
+                    Elimina
+                  </Button>
+                )}
+              </div>
+            </td>
           </tr>
         )
       ))}

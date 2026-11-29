@@ -35,8 +35,8 @@ export default function Splash() {
       description="⚙ istruzioni per l'uso della piattaforma"
       collapsed={true}
     />
-    <HomeDocuments ready={session.olimanagerApiReady === true} />
     <Workbooks />
+    <HomeDocuments ready={session.olimanagerApiReady === true} />
     <OlimanagerOlympiads ready={session.olimanagerApiReady === true} expired={session.olimanagerApiScope === true} />
     <GlobalMessage name="home_footer_message"
       description="Messaggio a piè di pagina della home page"

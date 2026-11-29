@@ -1,7 +1,7 @@
 # Documenti di gara
 
 Gli amministratori di Olifogli caricano i PDF con i testi della gara; i
-referenti di istituto (RI) li scaricano dalla pagina `/documents` («documenti»
+referenti di istituto (RI) li scaricano dalla pagina `/documents` («testi»
 nel menu utente). Issue #99.
 
 ## Fascicoli, file e plichi
@@ -51,7 +51,7 @@ e la data di apertura (ed eventualmente di chiusura), ma senza i collegamenti
 alle scuole finché non si apre. Un fascicolo chiuso non compare più.
 
 Chi ha fascicoli aperti o in arrivo li vede anche nella home page, nella sezione
-«Documenti di gara» prima dei raccoglitori (`HomeDocuments` in
+«Testo della gara» dopo «Partecipanti e correzione» (`HomeDocuments` in
 `app/components/Documents.tsx`): una tabella con fascicolo, codice
 meccanografico, scuola, città e disponibilità; quando il fascicolo è aperto, nella
 disponibilità compare «Apri», che apre il fascicolo per quella scuola. Senza

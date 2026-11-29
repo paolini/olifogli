@@ -108,8 +108,8 @@ function download(href: string) {
 }
 const formatSize = (size: number) => size < 1024 * 1024 ? `${Math.ceil(size / 1024)} kB` : `${(size / 1024 / 1024).toFixed(1)} MB`
 const formatDate = (date: string | Date | null | undefined) => date ? myTimestamp(date) : '—'
-// Navbar breadcrumbs: «documenti», then the folder and the school.
-const ROOT_CRUMB: Breadcrumb = { label: 'documenti', title: 'documenti di gara', href: '/documents' }
+// Navbar breadcrumbs: «testi», then the folder and the school.
+const ROOT_CRUMB: Breadcrumb = { label: 'testi', title: 'testo della gara', href: '/documents' }
 const Crumbs = ({ crumbs }: { crumbs: Breadcrumb[] }) => <HeaderBreadcrumbs breadcrumbs={[ROOT_CRUMB, ...crumbs]} />
 
 // Value of ?downloads= for the downloads of administrators (not a school code).
@@ -158,7 +158,7 @@ type MyFolder = MyDocumentFoldersQuery['myDocumentFolders'][number]
 function MyFolders() {
     const { data, loading, error } = useMyDocumentFoldersQuery({ fetchPolicy: 'cache-and-network' })
     return <section className="space-y-2">
-        <h2 className="text-lg font-bold">I tuoi documenti</h2>
+        <h2 className="text-lg font-bold">I tuoi testi</h2>
         {loading && !data && <Loading />}
         <ErrorElement error={error} />
         {data && !data.myDocumentFolders.length && <p>Non ci sono documenti da scaricare per le tue scuole.</p>}
@@ -173,7 +173,7 @@ export function HomeDocuments({ ready }: { ready: boolean }) {
     const { data } = useMyDocumentFoldersQuery({ skip: !ready, fetchPolicy: 'cache-and-network' })
     if (!data?.myDocumentFolders.length) return null
     return <div className="p-4 space-y-4">
-        <h1>Documenti di gara</h1>
+        <h1>Testo della gara</h1>
         <FolderList folders={data.myDocumentFolders} />
     </div>
 }
