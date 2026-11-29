@@ -71,7 +71,10 @@ celle con testo lungo (nomi, scuole, email, nomi di file, messaggi) hanno la
 classe `long` e restano a sinistra (`app/globals.css`). I codici, compresi i
 codici meccanografici, usano lo stesso font del resto. Le tabelle con
 ordinamento, filtri e «Mostra più» usano `DataTable`
-(`app/components/DataTable.tsx`), con l'opzione `long` sulle colonne. Le icone
+(`app/components/DataTable.tsx`), con l'opzione `long` sulle colonne:
+l'allineamento è deciso per colonna, mai in base al valore della cella. Nella
+tabella dei fogli nome, schema e attributi dei fogli (`commonData`) sono a
+sinistra; contatori, data e stato al centro. Le icone
 di ordinamento, filtro e «nascondi la colonna» compaiono al passaggio del mouse
 sull'intestazione (le icone attive restano accanto al titolo); sopra la tabella
 un pulsante «N colonne nascoste» apre l'elenco delle colonne nascoste, dove un

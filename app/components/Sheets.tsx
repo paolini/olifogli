@@ -114,8 +114,9 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
         { key: '__schema', header: 'Schema', value: sheet => sheet.schema && schemas[sheet.schema]?.header || 'unknown schema', long: true },
         ...columns.map((header): Column<Sheet> => ({
             key: header, header: header.replace('_', ' '), value: sheet => sheet.commonData?.[header] ?? '',
-            // Codici e valori brevi al centro, nomi (scuola, città…) a sinistra.
-            className: sheet => String(sheet.commonData?.[header] ?? '').length > 12 ? 'long' : undefined,
+            // Gli attributi dei fogli sono sempre a sinistra, intestazione compresa;
+            // contatori, data e stato restano al centro.
+            long: true,
         })),
         number('##nRows', 'righe', sheet => sheet.nRows),
         number('##nValidRows', 'valide', sheet => sheet.nValidRows),
