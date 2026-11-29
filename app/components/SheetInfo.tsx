@@ -11,6 +11,7 @@ import { myTimestamp, pluralize } from '../lib/util'
 import { schemas } from '../lib/schema'
 import { SHEET_CONTEST_KEY } from '../lib/olimanagerVenueSheetConfig'
 import GlobalMessage from './GlobalMessage'
+import RowHistory from './RowHistory'
 
 const DELETE_SHEET = gql`
     mutation DeleteSheet($_id: ObjectId!) {
@@ -65,6 +66,12 @@ export default function SheetInfo({sheet,data,profile}:{
     profile: User | null
 }) {
     const [recountSheet, {loading: recounting, error: recountError, reset: recountReset}] = useMutation(RECOUNT_SHEET)
+    const [showRowHistory, setShowRowHistory] = useState(false)
+    // Managers and editors (and admins) see the row history; restoring is
+    // editing the sheet (check_user_can_edit_rows on the server).
+    const canEdit = !!profile && sheet.permissions?.some(p => p.email === profile.email && (p.role === 'editor' || p.role === 'manager'))
+    const canSeeRowHistory = !!profile?.isAdmin || canEdit
+    const canRestoreRowHistory = !!profile?.isAdmin || (canEdit && !sheet.closed && !sheet.locked)
     const rows = data?.rows
     const n_valid_rows = rows?.filter(r => !r.error).length || 0
     
@@ -89,6 +96,12 @@ export default function SheetInfo({sheet,data,profile}:{
         </div>
         
         <SheetConfigure sheet={sheet} profile={profile} sheetContainsErrors={sheetContainsErrors} />
+        {canSeeRowHistory && <div className="my-4">
+            <Button variant="secondary" onClick={() => setShowRowHistory(show => !show)}>
+                {showRowHistory ? 'Nascondi lo storico delle righe' : 'Apri lo storico delle righe (cancellate e modificate)'}
+            </Button>
+            {showRowHistory && <RowHistory sheet={sheet} rows={rows} canRestore={canRestoreRowHistory} />}
+        </div>}
     </>
 
     async function syncNormalizedData() {

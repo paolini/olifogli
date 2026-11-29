@@ -256,6 +256,25 @@ type Row {
   sourceTabId: String
 }
 
+"""Voce dello storico delle righe (`row_history`): una riga cancellata o la versione precedente di una riga modificata."""
+type RowHistoryEntry {
+  """Id della voce, da passare a restoreRowHistory."""
+  _id: ObjectId!
+  rowId: ObjectId!
+  """deleted oppure modified."""
+  reason: String!
+  """Quando la riga è stata cancellata o modificata."""
+  at: Timestamp!
+  by: String!
+  error: String
+  data: Data!
+  """La riga è cifrata: i campi sensibili sono troncati."""
+  encrypted: Boolean!
+  """Versione già ripristinata (le cancellazioni ripristinate non sono elencate)."""
+  restoredOn: Timestamp
+  restoredBy: String
+}
+
 type User {
   _id: ObjectId!
   uid: Int
@@ -695,6 +714,8 @@ type Query {
   sheets(workbookId: ObjectId): [Sheet!]!
   sheet(sheetId: ObjectId!): Sheet
   rows(sheetId: ObjectId!): [Row!]!
+  """Responsabili, aiutanti e amministratori: righe cancellate non ancora ripristinate e versioni precedenti delle righe modificate del foglio, dalla più recente."""
+  rowHistory(sheetId: ObjectId!): [RowHistoryEntry!]!
   workbookDistributionReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String): [DistributionReport!]!
   workbookExerciseReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String): [ExerciseReport!]!
   workbookRankingReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, limit: Int, orderBy: String, orderDirection: Int): [RankingReport!]!
@@ -765,6 +786,8 @@ type Mutation {
   deleteRow(_id: ObjectId!): ObjectId
   deleteRows(ids: [ObjectId!]!): Int
   deleteAllRows(sheetId: ObjectId!): Int
+  """Chi può modificare le righe del foglio: ripristina le voci dello storico indicate (righe cancellate o versioni precedenti). Restituisce il numero di voci ripristinate."""
+  restoreRowHistory(sheetId: ObjectId!, ids: [ObjectId!]!): Int!
   addRows(sheetId: ObjectId!, columns: [String!]!, rows: [[String!]!]!): Int
   validateRows(sheetId: ObjectId!): Int
   

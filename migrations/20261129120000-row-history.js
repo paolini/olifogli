@@ -11,6 +11,10 @@ module.exports = {
   async up(db) {
     const { ObjectId } = require('mongodb');
     const history = db.collection('row_history');
+    // Indexes first: each upsert below looks up its key by rowId.
+    await history.createIndex({ sheetId: 1, at: -1 }, { name: 'sheetId_1_at_-1' });
+    await history.createIndex({ rowId: 1, at: -1 }, { name: 'rowId_1_at_-1' });
+    await history.createIndex({ at: 1 }, { name: 'at_1' });
     let ops = [];
     let copied = 0;
     const flush = async () => {
@@ -31,9 +35,6 @@ module.exports = {
     }
     await flush();
     console.log(`Copied ${copied} deleted rows to row_history`);
-    await history.createIndex({ sheetId: 1, at: -1 }, { name: 'sheetId_1_at_-1' });
-    await history.createIndex({ rowId: 1, at: -1 }, { name: 'rowId_1_at_-1' });
-    await history.createIndex({ at: 1 }, { name: 'at_1' });
     try { await db.collection('deleted_rows').drop(); } catch {}
   },
 

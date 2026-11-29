@@ -253,6 +253,8 @@ export type Mutation = {
   requestOlimanagerMatch: OlimanagerJob;
   requestOlimanagerResults: OlimanagerJob;
   requestScanSheetGeneration?: Maybe<Scalars['Boolean']['output']>;
+  /** Chi può modificare le righe del foglio: ripristina le voci dello storico indicate (righe cancellate o versioni precedenti). Restituisce il numero di voci ripristinate. */
+  restoreRowHistory: Scalars['Int']['output'];
   resumeOlimanagerCheck: OlimanagerJob;
   /** Solo amministratori: imposta il plico dei file indicati (vuoto: per tutte le scuole). */
   setDocumentFilesVariant: Scalars['Boolean']['output'];
@@ -495,6 +497,12 @@ export type MutationRequestOlimanagerResultsArgs = {
 
 export type MutationRequestScanSheetGenerationArgs = {
   selectedRowIds?: InputMaybe<Array<Scalars['ObjectId']['input']>>;
+  sheetId: Scalars['ObjectId']['input'];
+};
+
+
+export type MutationRestoreRowHistoryArgs = {
+  ids: Array<Scalars['ObjectId']['input']>;
   sheetId: Scalars['ObjectId']['input'];
 };
 
@@ -907,6 +915,8 @@ export type Query = {
   olimanagerVenueSheetChoices: Array<OlimanagerSheetOlympiad>;
   /** Stato dei worker archiomr, uno per tipo (oliscan, olisheet). */
   omrWorkerStatus: Array<OmrWorkerStatus>;
+  /** Responsabili, aiutanti e amministratori: righe cancellate non ancora ripristinate e versioni precedenti delle righe modificate del foglio, dalla più recente. */
+  rowHistory: Array<RowHistoryEntry>;
   rows: Array<Row>;
   scanJobs: Array<ScanJob>;
   scanResults: Array<ScanResults>;
@@ -986,6 +996,11 @@ export type QueryOlimanagerJobsArgs = {
 
 export type QueryOlimanagerMyRolesArgs = {
   olympiadId: Scalars['String']['input'];
+};
+
+
+export type QueryRowHistoryArgs = {
+  sheetId: Scalars['ObjectId']['input'];
 };
 
 
@@ -1127,6 +1142,26 @@ export type Row = {
   sourceTabId?: Maybe<Scalars['String']['output']>;
   updatedBy: Scalars['String']['output'];
   updatedOn: Scalars['Timestamp']['output'];
+};
+
+/** Voce dello storico delle righe (`row_history`): una riga cancellata o la versione precedente di una riga modificata. */
+export type RowHistoryEntry = {
+  __typename?: 'RowHistoryEntry';
+  /** Id della voce, da passare a restoreRowHistory. */
+  _id: Scalars['ObjectId']['output'];
+  /** Quando la riga è stata cancellata o modificata. */
+  at: Scalars['Timestamp']['output'];
+  by: Scalars['String']['output'];
+  data: Scalars['Data']['output'];
+  /** La riga è cifrata: i campi sensibili sono troncati. */
+  encrypted: Scalars['Boolean']['output'];
+  error?: Maybe<Scalars['String']['output']>;
+  /** deleted oppure modified. */
+  reason: Scalars['String']['output'];
+  restoredBy?: Maybe<Scalars['String']['output']>;
+  /** Versione già ripristinata (le cancellazioni ripristinate non sono elencate). */
+  restoredOn?: Maybe<Scalars['Timestamp']['output']>;
+  rowId: Scalars['ObjectId']['output'];
 };
 
 export type ScanJob = {
@@ -1624,6 +1659,21 @@ export type OmrWorkerStatusQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type OmrWorkerStatusQuery = { __typename?: 'Query', omrWorkerStatus: Array<{ __typename?: 'OmrWorkerStatus', type: string, running: boolean, activeWorkers: number, lastSeenAt?: Date | null, instances: Array<{ __typename?: 'OmrWorkerInstance', version: string, state: string, jobId?: ObjectId | null, busySince?: Date | null, stuck: boolean }> }> };
+
+export type RowHistoryQueryVariables = Exact<{
+  sheetId: Scalars['ObjectId']['input'];
+}>;
+
+
+export type RowHistoryQuery = { __typename?: 'Query', rowHistory: Array<{ __typename?: 'RowHistoryEntry', _id: ObjectId, rowId: ObjectId, reason: string, at: Date, by: string, error?: string | null, data: any, encrypted: boolean, restoredOn?: Date | null, restoredBy?: string | null }> };
+
+export type RestoreRowHistoryMutationVariables = Exact<{
+  sheetId: Scalars['ObjectId']['input'];
+  ids: Array<Scalars['ObjectId']['input']> | Scalars['ObjectId']['input'];
+}>;
+
+
+export type RestoreRowHistoryMutation = { __typename?: 'Mutation', restoreRowHistory: number };
 
 export type ScanJobsQueryVariables = Exact<{
   sheetId: Scalars['ObjectId']['input'];
@@ -3526,6 +3576,87 @@ export type OmrWorkerStatusQueryHookResult = ReturnType<typeof useOmrWorkerStatu
 export type OmrWorkerStatusLazyQueryHookResult = ReturnType<typeof useOmrWorkerStatusLazyQuery>;
 export type OmrWorkerStatusSuspenseQueryHookResult = ReturnType<typeof useOmrWorkerStatusSuspenseQuery>;
 export type OmrWorkerStatusQueryResult = Apollo.QueryResult<OmrWorkerStatusQuery, OmrWorkerStatusQueryVariables>;
+export const RowHistoryDocument = gql`
+    query RowHistory($sheetId: ObjectId!) {
+  rowHistory(sheetId: $sheetId) {
+    _id
+    rowId
+    reason
+    at
+    by
+    error
+    data
+    encrypted
+    restoredOn
+    restoredBy
+  }
+}
+    `;
+
+/**
+ * __useRowHistoryQuery__
+ *
+ * To run a query within a React component, call `useRowHistoryQuery` and pass it any options that fit your needs.
+ * When your component renders, `useRowHistoryQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useRowHistoryQuery({
+ *   variables: {
+ *      sheetId: // value for 'sheetId'
+ *   },
+ * });
+ */
+export function useRowHistoryQuery(baseOptions: Apollo.QueryHookOptions<RowHistoryQuery, RowHistoryQueryVariables> & ({ variables: RowHistoryQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<RowHistoryQuery, RowHistoryQueryVariables>(RowHistoryDocument, options);
+      }
+export function useRowHistoryLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<RowHistoryQuery, RowHistoryQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<RowHistoryQuery, RowHistoryQueryVariables>(RowHistoryDocument, options);
+        }
+export function useRowHistorySuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<RowHistoryQuery, RowHistoryQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<RowHistoryQuery, RowHistoryQueryVariables>(RowHistoryDocument, options);
+        }
+export type RowHistoryQueryHookResult = ReturnType<typeof useRowHistoryQuery>;
+export type RowHistoryLazyQueryHookResult = ReturnType<typeof useRowHistoryLazyQuery>;
+export type RowHistorySuspenseQueryHookResult = ReturnType<typeof useRowHistorySuspenseQuery>;
+export type RowHistoryQueryResult = Apollo.QueryResult<RowHistoryQuery, RowHistoryQueryVariables>;
+export const RestoreRowHistoryDocument = gql`
+    mutation RestoreRowHistory($sheetId: ObjectId!, $ids: [ObjectId!]!) {
+  restoreRowHistory(sheetId: $sheetId, ids: $ids)
+}
+    `;
+export type RestoreRowHistoryMutationFn = Apollo.MutationFunction<RestoreRowHistoryMutation, RestoreRowHistoryMutationVariables>;
+
+/**
+ * __useRestoreRowHistoryMutation__
+ *
+ * To run a mutation, you first call `useRestoreRowHistoryMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRestoreRowHistoryMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [restoreRowHistoryMutation, { data, loading, error }] = useRestoreRowHistoryMutation({
+ *   variables: {
+ *      sheetId: // value for 'sheetId'
+ *      ids: // value for 'ids'
+ *   },
+ * });
+ */
+export function useRestoreRowHistoryMutation(baseOptions?: Apollo.MutationHookOptions<RestoreRowHistoryMutation, RestoreRowHistoryMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<RestoreRowHistoryMutation, RestoreRowHistoryMutationVariables>(RestoreRowHistoryDocument, options);
+      }
+export type RestoreRowHistoryMutationHookResult = ReturnType<typeof useRestoreRowHistoryMutation>;
+export type RestoreRowHistoryMutationResult = Apollo.MutationResult<RestoreRowHistoryMutation>;
+export type RestoreRowHistoryMutationOptions = Apollo.BaseMutationOptions<RestoreRowHistoryMutation, RestoreRowHistoryMutationVariables>;
 export const ScanJobsDocument = gql`
     query ScanJobs($sheetId: ObjectId!) {
   scanJobs(sheetId: $sheetId) {
@@ -6141,6 +6272,7 @@ export type ResolversTypes = {
   ReportEntry: ResolverTypeWrapper<Omit<ReportEntry, 'rowId' | 'sheetId'> & { rowId: ResolversTypes['ObjectId'], sheetId: ResolversTypes['ObjectId'] }>;
   ReportEntrySheet: ResolverTypeWrapper<ReportEntrySheet>;
   Row: ResolverTypeWrapper<Omit<Row, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
+  RowHistoryEntry: ResolverTypeWrapper<Omit<RowHistoryEntry, '_id' | 'rowId'> & { _id: ResolversTypes['ObjectId'], rowId: ResolversTypes['ObjectId'] }>;
   ScanJob: ResolverTypeWrapper<Omit<ScanJob, '_id' | 'sheetId'> & { _id: ResolversTypes['ObjectId'], sheetId: ResolversTypes['ObjectId'] }>;
   ScanMessage: ResolverTypeWrapper<ScanMessage>;
   ScanResults: ResolverTypeWrapper<Omit<ScanResults, '_id' | 'jobId'> & { _id: ResolversTypes['ObjectId'], jobId: ResolversTypes['ObjectId'] }>;
@@ -6230,6 +6362,7 @@ export type ResolversParentTypes = {
   ReportEntry: Omit<ReportEntry, 'rowId' | 'sheetId'> & { rowId: ResolversParentTypes['ObjectId'], sheetId: ResolversParentTypes['ObjectId'] };
   ReportEntrySheet: ReportEntrySheet;
   Row: Omit<Row, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
+  RowHistoryEntry: Omit<RowHistoryEntry, '_id' | 'rowId'> & { _id: ResolversParentTypes['ObjectId'], rowId: ResolversParentTypes['ObjectId'] };
   ScanJob: Omit<ScanJob, '_id' | 'sheetId'> & { _id: ResolversParentTypes['ObjectId'], sheetId: ResolversParentTypes['ObjectId'] };
   ScanMessage: ScanMessage;
   ScanResults: Omit<ScanResults, '_id' | 'jobId'> & { _id: ResolversParentTypes['ObjectId'], jobId: ResolversParentTypes['ObjectId'] };
@@ -6453,6 +6586,7 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   requestOlimanagerMatch?: Resolver<ResolversTypes['OlimanagerJob'], ParentType, ContextType, Partial<MutationRequestOlimanagerMatchArgs>>;
   requestOlimanagerResults?: Resolver<ResolversTypes['OlimanagerJob'], ParentType, ContextType, Partial<MutationRequestOlimanagerResultsArgs>>;
   requestScanSheetGeneration?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationRequestScanSheetGenerationArgs, 'sheetId'>>;
+  restoreRowHistory?: Resolver<ResolversTypes['Int'], ParentType, ContextType, RequireFields<MutationRestoreRowHistoryArgs, 'ids' | 'sheetId'>>;
   resumeOlimanagerCheck?: Resolver<ResolversTypes['OlimanagerJob'], ParentType, ContextType, RequireFields<MutationResumeOlimanagerCheckArgs, 'jobId'>>;
   setDocumentFilesVariant?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationSetDocumentFilesVariantArgs, 'fileIds' | 'variant'>>;
   unlockSheet?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationUnlockSheetArgs, '_id'>>;
@@ -6762,6 +6896,7 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   olimanagerOlympiads?: Resolver<Array<ResolversTypes['OlimanagerSheetOlympiad']>, ParentType, ContextType>;
   olimanagerVenueSheetChoices?: Resolver<Array<ResolversTypes['OlimanagerSheetOlympiad']>, ParentType, ContextType>;
   omrWorkerStatus?: Resolver<Array<ResolversTypes['OmrWorkerStatus']>, ParentType, ContextType>;
+  rowHistory?: Resolver<Array<ResolversTypes['RowHistoryEntry']>, ParentType, ContextType, RequireFields<QueryRowHistoryArgs, 'sheetId'>>;
   rows?: Resolver<Array<ResolversTypes['Row']>, ParentType, ContextType, RequireFields<QueryRowsArgs, 'sheetId'>>;
   scanJobs?: Resolver<Array<ResolversTypes['ScanJob']>, ParentType, ContextType, RequireFields<QueryScanJobsArgs, 'sheetId'>>;
   scanResults?: Resolver<Array<ResolversTypes['ScanResults']>, ParentType, ContextType, RequireFields<QueryScanResultsArgs, 'jobId'>>;
@@ -6822,6 +6957,20 @@ export type RowResolvers<ContextType = any, ParentType extends ResolversParentTy
   sourceTabId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   updatedBy?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updatedOn?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type RowHistoryEntryResolvers<ContextType = any, ParentType extends ResolversParentTypes['RowHistoryEntry'] = ResolversParentTypes['RowHistoryEntry']> = {
+  _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
+  at?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
+  by?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  data?: Resolver<ResolversTypes['Data'], ParentType, ContextType>;
+  encrypted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  error?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  restoredBy?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  restoredOn?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
+  rowId?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -7071,6 +7220,7 @@ export type Resolvers<ContextType = any> = {
   ReportEntry?: ReportEntryResolvers<ContextType>;
   ReportEntrySheet?: ReportEntrySheetResolvers<ContextType>;
   Row?: RowResolvers<ContextType>;
+  RowHistoryEntry?: RowHistoryEntryResolvers<ContextType>;
   ScanJob?: ScanJobResolvers<ContextType>;
   ScanMessage?: ScanMessageResolvers<ContextType>;
   ScanResults?: ScanResultsResolvers<ContextType>;

@@ -141,9 +141,41 @@ della modifica:
   della sincronizzazione (`resultsUpdatedOn`, errori) e non creano copie.
 
 Lo storico di una riga, cancellazione compresa, si legge per `rowId` ordinando
-per `at` (indici `{ rowId, at }` e `{ sheetId, at }`). `restoredOn` e
-`restoredBy` sono previsti per segnare le cancellazioni annullate da un
-ripristino. I lavori `crypt_sheets` e `decrypt_sheets`, dopo le righe, cifrano o
+per `at` (indici `{ rowId, at }` e `{ sheetId, at }`).
+
+**Storico nel pannello.** Responsabili, aiutanti e amministratori trovano in
+fondo al pannello del foglio il pulsante **Apri lo storico delle righe**
+(`RowHistory.tsx`). Elenca in un'unica tabella le righe cancellate non ancora
+ripristinate e le versioni precedenti delle righe modificate (query
+`rowHistory`, controllo `check_user_can_view_row_history`), anche a foglio
+chiuso. Nelle versioni precedenti sono evidenziati i valori diversi dalla riga
+attuale. La casella «solo l'ultima voce di ogni riga» lascia per ogni riga la
+voce più recente. L'elenco filtrato si scarica in CSV.
+
+Il ripristino (mutation `restoreRowHistory`) richiede di poter modificare le
+righe (`check_user_can_edit_rows`: non su fogli chiusi o finalizzati, salvo gli
+amministratori). Avviene in una transazione e segna le voci con `restoredOn` e
+`restoredBy`. Si possono ripristinare insieme più voci, cancellazioni e
+versioni, purché di righe diverse: altrimenti la richiesta è rifiutata. Dal
+pannello si ripristinano in blocco le voci mostrate dai filtri.
+
+- **riga cancellata**: la reinserisce con il suo `_id` originale, ricalcola la
+  validazione (i dati comuni del foglio possono essere cambiati) e aggiorna i
+  contatori. Le righe cifrate si ripristinano come sono state salvate, con i
+  campi sensibili troncati e senza ricalcolo. Salta le voci la cui riga esiste
+  di nuovo.
+- **versione precedente**: sostituisce i dati della riga attuale con quelli
+  della versione, come una modifica: controllo su `updatedOn`, ricalcolo,
+  contatori e copia della versione sostituita nello storico, così anche il
+  ripristino si può annullare. Riporta solo i dati, non il collegamento
+  Olimanager, e rispetta i campi protetti delle righe importate da Olimanager
+  come `patchRow`. È rifiutato se la riga è stata cancellata (va prima
+  ripristinata la cancellazione) o se la riga o la versione sono cifrate.
+
+Dopo il ripristino pubblica `sheetUpdated`, così le tabelle aperte ricaricano
+righe e contatori.
+
+I lavori `crypt_sheets` e `decrypt_sheets`, dopo le righe, cifrano o
 decifrano con la stessa chiave anche lo storico dei fogli riservati
 (`cryptRowHistory` in `olimanagerJobs.ts`), comprese le righe cancellate; le
 voci non elaborate rendono il lavoro `completed_with_errors` e un nuovo lavoro

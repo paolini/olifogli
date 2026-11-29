@@ -27,6 +27,8 @@ import workbookCommonData from './resolvers/workbookCommonData'
 import sheets from './resolvers/sheets'
 import sheet from './resolvers/sheet'
 import rows from './resolvers/rows'
+import rowHistory from './resolvers/rowHistory'
+import restoreRowHistory from './resolvers/restoreRowHistory'
 import scanJobs from './resolvers/scanJobs'
 import scanSheetJobs from './resolvers/scanSheetJobs'
 import scanResults from './resolvers/scanResults'
@@ -107,6 +109,7 @@ export const resolvers: Resolvers = {
     sheets,
     sheet,
     rows,
+    rowHistory,
     scanJobs,
     scanSheetJobs,
     scanResults,
@@ -169,6 +172,7 @@ export const resolvers: Resolvers = {
     patchRow,
     deleteRow,
     deleteRows,
+    restoreRowHistory,
     deleteAllRows,
     addRows,
     deleteScan,

@@ -13,8 +13,10 @@ const SESSION = { synthetic: 'session' };
 
 function matches(doc, filter) {
   return Object.entries(filter).every(([key, condition]) => {
+    if (key === '$or') return condition.some(alternative => matches(doc, alternative));
     const value = doc[key];
     if (condition && typeof condition === 'object' && '$in' in condition) return condition.$in.some(c => String(c) === String(value));
+    if (condition && typeof condition === 'object' && '$exists' in condition) return (value !== undefined) === condition.$exists;
     if (condition === null) return value === undefined || value === null;
     if (condition instanceof Date) return value instanceof Date && value.getTime() === condition.getTime();
     return String(value) === String(condition);
@@ -25,7 +27,19 @@ function collection(name, store, log) {
   const docs = () => store[name];
   const check = (op, options) => { if (store.inTransaction && options?.session !== SESSION) throw new Error(`${name}.${op} without session`); log.push(`${name}.${op}`); };
   return {
-    find(filter, options) { check('find', options); return { toArray: async () => docs().filter(d => matches(d, filter)).map(d => ({ ...d })) }; },
+    find(filter, options) {
+      check('find', options);
+      let order = null;
+      const cursor = {
+        sort(spec) { order = spec; return cursor; },
+        toArray: async () => {
+          const found = docs().filter(d => matches(d, filter)).map(d => ({ ...d }));
+          const [[key, direction] = []] = Object.entries(order ?? {});
+          return key ? found.sort((a, b) => (a[key] - b[key]) * direction) : found;
+        },
+      };
+      return cursor;
+    },
     async findOne(filter, options) { check('findOne', options); const doc = docs().find(d => matches(d, filter)); return doc ? { ...doc } : null; },
     async distinct(field, filter) { return [...new Map(docs().filter(d => matches(d, filter)).map(d => [String(d[field]), d[field]])).values()]; },
     async updateOne(filter, update, options) {
@@ -42,6 +56,10 @@ function collection(name, store, log) {
         if (op.replaceOne) { store[name] = docs().filter(d => !matches(d, op.replaceOne.filter)); docs().push({ ...op.replaceOne.replacement }); }
         if (op.updateOne) await this.updateOne(op.updateOne.filter, op.updateOne.update, options);
       }
+    },
+    async updateMany(filter, update, options) {
+      check('updateMany', options);
+      for (const doc of docs().filter(d => matches(d, filter))) Object.assign(doc, update.$set ?? {});
     },
     async deleteMany(filter, options) { check('deleteMany', options); store[name] = docs().filter(d => !matches(d, filter)); },
     async insertOne(doc, options) { check('insertOne', options); docs().push({ ...doc }); },
@@ -74,7 +92,8 @@ function fixture() {
     getDb: async () => ({ collection: name => collection(name, store, log) }),
     async withTransaction(run) {
       store.inTransaction = true;
-      const backup = structuredClone(Object.fromEntries(Object.entries(store).filter(([, v]) => Array.isArray(v))));
+      // Shallow copies keep the ObjectId instances (structuredClone drops their prototype).
+      const backup = Object.fromEntries(Object.entries(store).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.map(d => ({ ...d }))]));
       try { return await run(SESSION); }
       catch (error) { Object.assign(store, backup); throw error; }
       finally { store.inTransaction = false; }
@@ -244,4 +263,143 @@ test('validateRows keeps the previous version of the rows whose entered values i
   assert.deepEqual(f.store.row_history.map(entry => String(entry.rowId)).sort(),
     [f.store.rows[0], f.store.rows[2]].map(row => String(row._id)).sort());
   assert.ok(f.store.row_history.every(entry => entry.reason === 'modified' && entry.data.name === 'x'));
+});
+
+test('restoreRowHistory puts the rows back with their _id and counters, and marks the versions as restored', async () => {
+  const f = fixture();
+  const [synced, odd] = f.store.rows;
+  await f.call('deleteRows', { ids: [synced._id, odd._id] });
+  assert.deepEqual(counters(f.sheet()), [1, 0, 0, 0]);
+
+  const listed = await f.call('rowHistory', { sheetId: f.sheetId });
+  assert.equal(listed.length, 2);
+  assert.ok(listed.every(entry => entry.reason === 'deleted' && entry.by === 'admin@example.org' && entry.encrypted === false));
+
+  f.published.length = 0;
+  assert.equal(await f.call('restoreRowHistory', { sheetId: f.sheetId, ids: listed.map(entry => entry._id) }), 2);
+  assert.deepEqual(f.store.rows.map(row => String(row._id)).sort(), [synced, odd, f.store.rows[0]].map(row => String(row._id)).sort());
+  assert.deepEqual(counters(f.sheet()), [3, 2, 1, 0]); // anomalies recomputed: the stored ones were 1 and 2
+  const restored = f.store.rows.find(row => String(row._id) === String(synced._id));
+  assert.equal(restored.updatedBy, 'admin@example.org');
+  assert.equal(restored.rowId, undefined);
+  assert.equal(restored.reason, undefined);
+  assert.ok(f.store.row_history.filter(e => e.reason === 'deleted').every(e => e.restoredBy === 'admin@example.org' && e.restoredOn));
+  assert.ok(f.published.some(event => event.topic.startsWith('SHEET_UPDATED')));
+
+  // Already restored: nothing changes.
+  assert.equal(await f.call('restoreRowHistory', { sheetId: f.sheetId, ids: listed.map(entry => entry._id) }), 0);
+  assert.equal(f.store.rows.length, 3);
+  assert.deepEqual(await f.call('rowHistory', { sheetId: f.sheetId }), []);
+});
+
+test('restoreRowHistory validates the rows again, keeps encrypted rows as stored and skips rows that exist', async () => {
+  const f = fixture();
+  const [first, second, third] = f.store.rows;
+  await f.call('deleteRows', { ids: [first._id, second._id, third._id] });
+  const [entryFirst, entrySecond, entryThird] = [first, second, third].map(row => f.store.row_history.find(e => String(e.rowId) === String(row._id)));
+  entryFirst.data = { name: 'bad' };
+  Object.assign(entrySecond, { encrypted_data: 'cifrato', data: { name: 'bad' }, error: '', anomalies: 2 });
+  f.store.rows.push({ ...third }); // the same _id is back in the sheet
+  f.sheet().nRows += 1;
+  const otherSheet = { ...entryThird, _id: new ObjectId(), rowId: new ObjectId(), sheetId: new ObjectId() };
+  f.store.row_history.push(otherSheet);
+
+  const listed = await f.call('rowHistory', { sheetId: f.sheetId });
+  assert.equal(listed.find(e => String(e._id) === String(entrySecond._id)).encrypted, true);
+  assert.equal(await f.call('restoreRowHistory', { sheetId: f.sheetId,
+    ids: [entryFirst._id, entrySecond._id, entryThird._id, otherSheet._id] }), 2);
+  const byId = id => f.store.rows.find(row => String(row._id) === String(id));
+  assert.equal(byId(first._id).error, 'non valido');
+  assert.equal(byId(second._id).error, ''); // not recomputed
+  assert.equal(byId(second._id).encrypted_data, 'cifrato');
+  assert.deepEqual(counters(f.sheet()), [3, 1, 1, 2]); // the first row was synced
+  assert.equal(entryThird.restoredOn, undefined);
+  assert.equal(otherSheet.restoredOn, undefined);
+});
+
+test('row history: editors see it even on a closed sheet, only an editable sheet allows restoring', async () => {
+  const f = fixture();
+  await f.call('deleteRows', { ids: [f.store.rows[0]._id] });
+  const [entry] = f.store.row_history;
+  const user = f.store.users[0];
+  user.isAdmin = false;
+  const forbidden = error => error.extensions?.code === 'FORBIDDEN';
+
+  f.sheet().permissions = [{ email: user.email, role: 'viewer' }];
+  await assert.rejects(f.call('rowHistory', { sheetId: f.sheetId }), forbidden);
+  await assert.rejects(f.call('restoreRowHistory', { sheetId: f.sheetId, ids: [entry._id] }), forbidden);
+
+  f.sheet().permissions = [{ email: user.email, role: 'editor' }];
+  f.sheet().closed = true;
+  assert.equal((await f.call('rowHistory', { sheetId: f.sheetId })).length, 1);
+  await assert.rejects(f.call('restoreRowHistory', { sheetId: f.sheetId, ids: [entry._id] }), forbidden);
+
+  f.sheet().closed = false;
+  assert.equal(await f.call('restoreRowHistory', { sheetId: f.sheetId, ids: [entry._id] }), 1);
+});
+
+test('restoreRowHistory brings a row back to a previous version and keeps the current one', async () => {
+  const f = fixture();
+  const target = f.store.rows[0];
+  await f.call('patchRow', { _id: target._id, updatedOn: target.updatedOn, data: { name: 'bad', surname: 'y' } });
+  assert.deepEqual(counters(f.sheet()), [3, 1, 1, 2]);
+  const [version] = await f.call('rowHistory', { sheetId: f.sheetId });
+  assert.equal(version.reason, 'modified');
+  assert.equal(version.data.name, 'x');
+
+  f.published.length = 0;
+  assert.equal(await f.call('restoreRowHistory', { sheetId: f.sheetId, ids: [version._id] }), 1);
+  const row = f.store.rows.find(r => String(r._id) === String(target._id));
+  assert.equal(JSON.stringify(row.data), JSON.stringify({ name: 'x' })); // the whole data of the version, not merged
+  assert.equal(row.error, '');
+  assert.deepEqual(counters(f.sheet()), [3, 2, 1, 2]);
+  assert.ok(f.published.some(event => event.topic.startsWith('SHEET_UPDATED')));
+  // The replaced version is in the history, the restored one is marked.
+  const listed = await f.call('rowHistory', { sheetId: f.sheetId });
+  assert.equal(listed.length, 2);
+  assert.equal(JSON.stringify(listed.find(e => !e.restoredOn).data), JSON.stringify({ name: 'bad', surname: 'y' }));
+  assert.equal(listed.find(e => String(e._id) === String(version._id)).restoredBy, 'admin@example.org');
+});
+
+test('restoreRowHistory refuses versions of deleted, encrypted or protected rows', async () => {
+  const f = fixture();
+  const [first, second, third] = f.store.rows;
+  for (const row of [first, second, third]) {
+    await f.call('patchRow', { _id: row._id, updatedOn: row.updatedOn, data: { name: 'nuovo' } });
+  }
+  const versionOf = row => f.store.row_history.find(e => String(e.rowId) === String(row._id));
+  await f.call('deleteRow', { _id: first._id });
+  await assert.rejects(f.call('restoreRowHistory', { sheetId: f.sheetId, ids: [versionOf(first)._id] }), /ripristinare prima la riga cancellata/);
+
+  f.store.rows.find(r => String(r._id) === String(second._id)).encrypted_data = 'cifrato';
+  await assert.rejects(f.call('restoreRowHistory', { sheetId: f.sheetId, ids: [versionOf(second)._id] }), /cifrata/);
+
+  f.store.rows.find(r => String(r._id) === String(third._id)).olimanager = { participantId: '1', error: '' };
+  versionOf(third).data = { name: 'x', surname: 'diverso' };
+  const user = f.store.users[0];
+  user.isAdmin = false;
+  f.sheet().permissions = [{ email: user.email, role: 'editor' }];
+  await assert.rejects(f.call('restoreRowHistory', { sheetId: f.sheetId, ids: [versionOf(third)._id] }), /importata da olimpiadi-scientifiche/);
+  assert.ok(f.store.row_history.every(e => !e.restoredOn));
+});
+
+test('restoreRowHistory restores deleted rows and versions of different rows together, never two entries of one row', async () => {
+  const f = fixture();
+  const [first, second] = f.store.rows;
+  await f.call('patchRow', { _id: first._id, updatedOn: first.updatedOn, data: { name: 'uno' } });
+  const updated = f.store.rows.find(r => String(r._id) === String(first._id));
+  await f.call('patchRow', { _id: first._id, updatedOn: updated.updatedOn, data: { name: 'due' } });
+  await f.call('deleteRow', { _id: second._id });
+  const listed = await f.call('rowHistory', { sheetId: f.sheetId });
+  const versions = listed.filter(e => e.reason === 'modified');
+  assert.equal(versions.length, 2);
+
+  await assert.rejects(f.call('restoreRowHistory', { sheetId: f.sheetId, ids: versions.map(e => e._id) }), /più voci della stessa riga/);
+  assert.ok(f.store.row_history.every(e => !e.restoredOn));
+
+  const deleted = listed.find(e => e.reason === 'deleted');
+  const oldest = versions.find(e => e.data.name === 'x');
+  assert.equal(await f.call('restoreRowHistory', { sheetId: f.sheetId, ids: [deleted._id, oldest._id] }), 2);
+  assert.equal(f.store.rows.length, 3);
+  assert.equal(f.store.rows.find(r => String(r._id) === String(first._id)).data.name, 'x');
 });

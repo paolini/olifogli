@@ -83,6 +83,16 @@ export function check_user_can_view_sheet(user: User, sheet: Partial<Sheet>|null
 }
 
 /**
+ * Controlla se l'utente può vedere lo storico delle righe di un foglio:
+ * responsabili, aiutanti e amministratori, anche se il foglio è chiuso.
+ */
+export function check_user_can_view_row_history(user: User, sheet: Partial<Sheet>|null): asserts sheet is NonNullable<Sheet> {
+  if (!sheet) throw new UserInputError('foglio inesistente')
+  const permission = getUserPermissionOnSheet(user, sheet)
+  if (permission !== 'manager' && permission !== 'editor') throw new ForbiddenError('non autorizzato')
+}
+
+/**
  * Controlla se l'utente può modificare le righe di un foglio
  * Blocca se il foglio è chiuso o locked (a meno che non sia admin di sistema)
  */
