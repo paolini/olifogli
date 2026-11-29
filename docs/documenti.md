@@ -51,7 +51,7 @@ e la data di apertura (ed eventualmente di chiusura), ma senza i collegamenti
 alle scuole finché non si apre. Un fascicolo chiuso non compare più.
 
 Chi ha fascicoli aperti o in arrivo li vede anche nella home page, nella sezione
-«Testo della gara» dopo «Partecipanti e correzione» (`HomeDocuments` in
+«Testo della gara» prima di «Partecipanti e correzione» (`HomeDocuments` in
 `app/components/Documents.tsx`): una tabella con gara (il fascicolo), codice
 meccanografico, scuola, città e disponibilità; nella prima colonna
 «Apri» apre il fascicolo per quella scuola ed è disabilitato fuori dalle date di
