@@ -154,7 +154,7 @@ function MyFolders() {
         {loading && !data && <Loading />}
         <ErrorElement error={error} />
         {data && !data.myDocumentFolders.length && <p>Non ci sono documenti da scaricare per le tue scuole.</p>}
-        {data && <FolderList folders={data.myDocumentFolders} />}
+        {data && data.myDocumentFolders.length > 0 && <FolderList folders={data.myDocumentFolders} />}
     </section>
 }
 
