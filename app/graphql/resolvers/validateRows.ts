@@ -1,4 +1,6 @@
-import { getSheetsCollection, getRowsCollection, getWorkbooksCollection, withTransaction } from '@/app/lib/mongodb'
+import { getSheetsCollection, getRowsCollection, getRowHistoryCollection, getWorkbooksCollection, withTransaction } from '@/app/lib/mongodb'
+import { overwritesData, rowHistoryEntry } from '../../lib/rowHistory'
+import type { RowHistoryEntry } from '@/app/lib/models'
 import { TOPICS, workbookUpdatedPayload } from '@/app/lib/pubsub'
 import { Context } from '../types'
 import { schemas } from '@/app/lib/schema'
@@ -29,8 +31,12 @@ export default async function validateRows(_: unknown, {sheetId}: MutationValida
         const objectRows = await rowsCollection.find({ sheetId }, { session }).toArray()
         const totals = { nRows: 0, nValidRows: 0, nSyncedRows: 0, anomalies: 0 }
         const updates = []
+        const snapshots: RowHistoryEntry[] = []
+        const validatedOn = new Date()
         for (const row of objectRows) {
             const derivedData = await schema.computeDerivedData(schema.clean(row.data), validationContext)
+            // Cleaning can rewrite entered values (e.g. a different capitalization).
+            if (overwritesData(schema.fields, row.data, derivedData.data)) snapshots.push(rowHistoryEntry(row, 'modified', validatedOn, user.email))
             const counters = rowCounters({ ...row, ...derivedData })
             totals.nRows += counters.nRows
             totals.nValidRows += counters.nValidRows
@@ -39,11 +45,12 @@ export default async function validateRows(_: unknown, {sheetId}: MutationValida
             updates.push({ updateOne: { filter: { _id: row._id }, update: { $set: { ...derivedData } } } })
         }
         if (updates.length > 0) await rowsCollection.bulkWrite(updates, { session })
+        if (snapshots.length > 0) await (await getRowHistoryCollection()).insertMany(snapshots, { session })
 
         // Counters are set from the recomputed rows, which also fixes any drift.
         await sheetsCollection.updateOne(
             { _id: sheetId },
-            { $set: { ...totals, updatedAt: new Date() } },
+            { $set: { ...totals, updatedAt: validatedOn } },
             { session }
         )
         return objectRows.length

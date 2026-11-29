@@ -7,7 +7,7 @@ import { get_authenticated_user, check_admin } from './utils'
 import { MutationDeleteSheetArgs } from '../generated'
 import { moveSheetsToTrash } from './rowTrash'
 
-// Same as deleteSheets for one sheet: rows are moved to deleted_rows too,
+// Same as deleteSheets for one sheet: rows are kept in row_history too,
 // instead of being left in `rows` without their sheet.
 export default async function deleteSheet (_: unknown, { _id }: MutationDeleteSheetArgs, context: Context) {
     const user = await get_authenticated_user(context)

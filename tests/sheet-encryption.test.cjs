@@ -99,6 +99,32 @@ test('MongoDB encryption worker integration', { skip: !integrationUri }, async t
     }
     material.key.fill(0);
   });
+  await t.test('the row history of the sheet, deleted rows included, is encrypted and decrypted with the rows', async t => {
+    const f = await fixture(t, 1);
+    const history = f.db.collection('row_history');
+    const entry = (rowId, sheetId, reason, name) => ({ _id: new ObjectId(), rowId, sheetId, reason, at: new Date(), by: 'admin@example.invalid',
+      error: '', anomalies: 0, data: { ...row().data, name } });
+    const entries = [
+      entry(f.rows[0]._id, f.selectedSheet._id, 'modified', 'Mario Previous'),
+      entry(new ObjectId(), f.selectedSheet._id, 'deleted', 'Anna Maria'),
+      entry(new ObjectId(), new ObjectId(), 'deleted', 'Other Sheet'),
+    ];
+    await history.insertMany(entries);
+    const material = await deriveSheetEncryptionKey(password);
+    const job = await f.queue();
+    await f.run({ encryptionKeys: new Map([[job._id.toString(), createSheetEncryptor(material)]]) });
+    assert.equal((await f.db.collection('olimanager_jobs').findOne()).status, 'completed');
+    const encrypted = await history.find({ sheetId: f.selectedSheet._id }).sort({ _id: 1 }).toArray();
+    assert.deepEqual(encrypted.map(item => item.data.name), ['MP', 'AM']);
+    assert.deepEqual(encrypted.map(item => decrypt(item.encrypted_data, password).name), ['Mario Previous', 'Anna Maria']);
+    assert.deepEqual(await history.findOne({ _id: entries[2]._id }), entries[2]);
+    const decryption = await f.queue('decrypt_sheets');
+    const decryptor = createSheetDecryptor(Buffer.from(password));
+    await f.run({ encryptionKeys: new Map([[decryption._id.toString(), decryptor]]) });
+    assert.equal((await f.db.collection('olimanager_jobs').findOne({ _id: decryption._id })).status, 'completed');
+    assert.deepEqual(await history.find().sort({ _id: 1 }).toArray(), entries);
+    decryptor.dispose(); material.key.fill(0);
+  });
   await t.test('lost key fails a partially committed job; a new request skips encrypted rows', async t => {
     const f = await fixture(t, 205);
     const material = await deriveSheetEncryptionKey(password);

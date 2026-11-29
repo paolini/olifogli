@@ -1,5 +1,6 @@
 import { ObjectId, type ClientSession, type Db, type Filter } from 'mongodb'
-import type { OlimanagerJob, OlimanagerJobItem, OlimanagerJobCredential, OlimanagerCheckResult, Row, Sheet, Workbook, User } from './models'
+import type { OlimanagerJob, OlimanagerJobItem, OlimanagerJobCredential, OlimanagerCheckResult, Row, RowHistoryEntry, Sheet, Workbook, User } from './models'
+import { rowHistoryEntry } from './rowHistory'
 import { appLog } from './appLog'
 
 export type Transaction = <T>(fn: (session: ClientSession) => Promise<T>) => Promise<T>
@@ -12,7 +13,7 @@ export function jobCollections(db: Db) {
         jobs: db.collection<OlimanagerJob>('olimanager_jobs'),
         items: db.collection<OlimanagerJobItem>('olimanager_job_items'),
         credentials: db.collection<OlimanagerJobCredential>('olimanager_job_credentials'),
-        rows: db.collection<Row>('rows'), sheets: db.collection<Sheet>('sheets'),
+        rows: db.collection<Row>('rows'), rowHistory: db.collection<RowHistoryEntry>('row_history'), sheets: db.collection<Sheet>('sheets'),
         workbooks: db.collection<Workbook>('workbooks'), users: db.collection<User>('users'),
     }
 }
@@ -182,7 +183,7 @@ type WorkerOptions = {
 }
 
 export async function runNextOlimanagerJob(db: Db, transaction: Transaction, options: WorkerOptions): Promise<boolean> {
-    const { jobs, items, rows, sheets, workbooks, users, credentials } = jobCollections(db)
+    const { jobs, items, rows, rowHistory, sheets, workbooks, users, credentials } = jobCollections(db)
     const now = options.now || (() => new Date())
     // A unique lease per claim prevents an old incarnation of a worker from committing.
     const owner = `${options.workerId}:${new ObjectId()}`
@@ -228,6 +229,37 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
             { level: status === 'failed' ? 'warn' : 'info', userId: job!.createdBy })
     }
     function checkStop() { if (options.shouldStop?.()) throw new WorkerStopped() }
+    // After the rows, encrypt or decrypt the row history of the reserved sheets
+    // (old versions and deleted rows), with the same key. Returns the failures.
+    async function cryptRowHistory(): Promise<number> {
+        const decrypt = job!.operation === 'decrypt_sheets'
+        const encrypt = options.encryptionKeys?.get(job!._id.toString())
+        if (!encrypt) throw new Error('Segreto di crittografia/decrittazione non disponibile.')
+        const sheetIds = (await sheets.find({ olimanagerJobId: job!._id }, { projection: { _id: 1 } }).toArray()).map(sheet => sheet._id)
+        let failures = 0
+        let after: ObjectId | undefined
+        while (true) {
+            checkStop()
+            const batch = await rowHistory.find({ sheetId: { $in: sheetIds }, encrypted_data: { $exists: decrypt }, ...(after ? { _id: { $gt: after } } : {}) },
+                { projection: { _id: 1 } }).sort({ _id: 1 }).limit(decrypt ? 20 : BATCH_SIZE).toArray()
+            if (!batch.length) return failures
+            after = batch[batch.length - 1]._id
+            await transaction(async session => {
+                await checkpoint(session)
+                for (const { _id } of batch) {
+                    const entry = await rowHistory.findOne({ _id }, { session })
+                    const sheet = entry && await sheets.findOne({ _id: entry.sheetId, olimanagerJobId: job!._id }, { session })
+                    if (!entry || !sheet) continue
+                    let update: Record<string, string>
+                    try { update = await encrypt({ ...entry, _id: entry.rowId }, sheet) }
+                    catch { failures++; continue }
+                    if (!Object.keys(update).length && !(decrypt && entry.encrypted_data)) continue
+                    await rowHistory.updateOne({ _id }, { ...(Object.keys(update).length ? { $set: update } : {}),
+                        ...(decrypt ? { $unset: { encrypted_data: '' as const } } : {}) }, { session })
+                }
+            })
+        }
+    }
     async function pauseForLogin(error: string) {
         await transaction(async session => {
             await checkpoint(session)
@@ -345,6 +377,13 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
                     for (const { item, check, error } of outcomes) {
                         if (!error && check && ['created', 'linked'].includes(check.result)) {
                             if (!check.participantId || !check.contestId) throw new Error('Collegamento Olimanager incompleto.')
+                            // Replacing an existing link keeps the previous version in the row history.
+                            const previous = await rows.findOne({ _id: item.rowId }, { session })
+                            const link = previous?.olimanager
+                            if (previous && ((link?.participantId && link.participantId !== check.participantId) ||
+                                (link?.contestId && link.contestId !== check.contestId))) {
+                                await rowHistory.insertOne(rowHistoryEntry(previous, 'modified', now(), user.email), { session })
+                            }
                             const updated = await rows.updateOne({ _id: item.rowId }, { $set: {
                                 'olimanager.participantId': check.participantId,
                                 'olimanager.contestId': check.contestId,
@@ -398,8 +437,10 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
                 await checkpoint(session, { succeededRows, failedRows, skippedRows })
             })
         }
+        const historyFailures = isCryptography ? await cryptRowHistory() : 0
         const failedRows = await items.countDocuments({ jobId: job._id, status: 'failed' })
-        await finish(failedRows ? 'completed_with_errors' : 'completed')
+        await finish(failedRows || historyFailures ? 'completed_with_errors' : 'completed',
+            historyFailures ? `${historyFailures} versioni dello storico delle righe non sono state elaborate: avviare di nuovo il lavoro.` : undefined)
     } catch (error) {
         if (error instanceof LeaseLost) return true
         if (error instanceof WorkerStopped) {

@@ -348,15 +348,17 @@ il cron attivo anche quando l'applicazione è ferma. Alla prima esecuzione vengo
 eliminati anche i vecchi file giornalieri scaduti; i file più recenti del vecchio
 formato possono ancora contenere dati personali.
 
-### Pulizia delle righe cancellate
+### Pulizia dello storico delle righe
 
-Le righe eliminate dall'applicazione restano nella collezione `deleted_rows`.
-Per eliminarle definitivamente dopo un periodo scelto, eseguire sul server:
+Le righe eliminate dall'applicazione e le versioni precedenti delle righe
+modificate restano nella collezione `row_history` (vedi
+[architettura.md](architettura.md#storico-delle-righe)). Per eliminarle
+definitivamente dopo un periodo scelto, eseguire sul server:
 
 ```bash
-# Anteprima: conta le righe cancellate da più di 30 giorni
+# Anteprima: conta le voci dello storico più vecchie di 30 giorni
 docker compose -f docker-compose-production.yml exec -T app npm run rows:cleanup -- --days 30 --dry-run
-# Cancellazione definitiva delle righe scadute
+# Cancellazione definitiva delle voci scadute
 docker compose -f docker-compose-production.yml exec -T app npm run rows:cleanup -- --days 30
 ```
 
@@ -366,17 +368,18 @@ Nel Compose multiapp usare `app1` al posto di `app`. Fuori da Docker il comando
 
 `--days N` è obbligatorio e deve essere un intero positivo: non è prevista una
 durata predefinita. Il valore 30 è solo un esempio da sostituire con il periodo
-di conservazione scelto. Lo script `scripts/cleanup-deleted-rows.cjs` elimina
-solo i documenti con `deletedOn` di tipo data BSON **strettamente precedente**
-all'istante di avvio meno N periodi di 24 ore. Quelli senza una data valida
-restano invariati e richiedono una verifica separata. L'anteprima non scrive;
-l'esecuzione effettiva stampa il numero realmente cancellato, la soglia e la
-durata, senza dati personali. Gli errori producono un codice di uscita non zero.
+di conservazione scelto. Lo script `scripts/cleanup-row-history.cjs` elimina
+solo i documenti con `at` (istante della cancellazione o della modifica) di
+tipo data BSON **strettamente precedente** all'istante di avvio meno N periodi
+di 24 ore. Quelli senza una data valida restano invariati e richiedono una
+verifica separata. L'anteprima non scrive; l'esecuzione effettiva stampa il
+numero realmente cancellato, la soglia e la durata, senza dati personali. Gli
+errori producono un codice di uscita non zero.
 
-La pulizia riguarda solo `deleted_rows`: non modifica righe attive, contatori,
+La pulizia riguarda solo `row_history`: non modifica righe attive, contatori,
 `deleted_sheets`, file OMR o backup. Le copie nei backup richiedono una propria
-politica di conservazione. Dopo la pulizia le righe non sono recuperabili dal
-database corrente.
+politica di conservazione. Dopo la pulizia le righe cancellate e le versioni
+eliminate non sono recuperabili dal database corrente.
 
 Non c'è un timer nell'applicazione. Per una pulizia giornaliera si può aggiungere
 al cron del server, adattando percorso e durata:

@@ -10,7 +10,7 @@ import { moveSheetsToTrash } from './rowTrash'
 export default async function deleteSheets (_: unknown, { ids }: MutationDeleteSheetsArgs, context: Context) {
     const user = await get_authenticated_user(context)
     check_admin(user)
-    // Sheets and rows are copied to deleted_sheets/deleted_rows and deleted in
+    // Sheets and rows are copied to deleted_sheets/row_history and deleted in
     // one transaction: a failure leaves everything as it was.
     const deleted = await withTransaction(session => moveSheetsToTrash(ids, user.email, session))
     for (const sheet of deleted) {

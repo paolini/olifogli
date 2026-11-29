@@ -19,7 +19,7 @@ function load(file, dependencies = {}) {
   return exports;
 }
 const appLogs = [];
-const core = load('app/lib/olimanagerJobs.ts', { './appLog': { appLog: (event, fields, options) => appLogs.push({ event, fields, options }) } });
+const core = load('app/lib/olimanagerJobs.ts', { './rowHistory': load('app/lib/rowHistory.ts'), './appLog': { appLog: (event, fields, options) => appLogs.push({ event, fields, options }) } });
 
 test('queue rejects non-admin users and empty selections before accessing MongoDB', async () => {
   const db = { collection() { assert.fail('Unexpected database access'); } };
@@ -264,6 +264,22 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
     assert.equal(await f.run(), false);
   });
 
+  await t.test('replacing an existing participant link keeps the previous version in the row history', async t => {
+    const f = await fixture(t, 2);
+    const protect = job => ({ _id: job._id, ciphertext: 'test', iv: 'test', tag: 'test', expiresAt: new Date(Date.now() + 60000) });
+    await f.db.collection('rows').updateOne({ _id: f.rows[0]._id }, { $set: { olimanager: { participantId: '100', contestId: '10', error: '' } } });
+    await core.queueOlimanagerJob(f.db, f.transaction, f.user, { sheetIds: [f.sheet._id] }, 'https://provider.invalid/graphql/', protect, 'match_or_create_participants');
+    await f.run({ createInspector: async () => async row => ({ result: 'linked', participantId: row._id.equals(f.rows[0]._id) ? '200' : '300', contestId: '10' }) });
+    assert.equal((await f.db.collection('olimanager_jobs').findOne()).status, 'completed');
+    // The new link on the unlinked row fills an empty value: no snapshot.
+    const history = await f.db.collection('row_history').find().toArray();
+    assert.equal(history.length, 1);
+    assert.ok(history[0].rowId.equals(f.rows[0]._id));
+    assert.equal(history[0].reason, 'modified');
+    assert.equal(history[0].olimanager.participantId, '100');
+    assert.equal(history[0].by, f.user.email);
+    assert.equal((await f.db.collection('rows').findOne({ _id: f.rows[0]._id })).olimanager.participantId, '200');
+  });
   await t.test('a lost lease cannot persist a remote creation or count it as completed', async t => {
     const f = await fixture(t, 1);
     const endpoint = 'https://provider.invalid/graphql/';

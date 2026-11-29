@@ -94,6 +94,8 @@ verità; qui ne è riassunto il ruolo.
 | `workbooks` | Raccoglitori di fogli, con `commonData` chiave-valore |
 | `sheets` | Fogli: `schema`, `permissions`, `commonData`, stato (`closed`, `locked`) e contatori denormalizzati |
 | `rows` | Righe: `data` secondo lo schema del foglio, `error` di validazione, collegamento `olimanager`, eventuale `encrypted_data` |
+| `row_history` | Storico delle righe: righe cancellate e versioni precedenti delle righe modificate (vedi «Storico delle righe») |
+| `deleted_sheets` | Fogli cancellati |
 | `scan_jobs`, `scan_results` | Importazione delle scansioni OMR |
 | `scan_sheet_jobs` | Generazione dei fogli personalizzati |
 | `settings` | Impostazioni globali |
@@ -106,8 +108,9 @@ I contatori di `sheets` (`nRows`, `nValidRows`, `nSyncedRows`, `anomalies`,
 `nScanJobs`, `nScanSheetJobs`) sono aggiornati nella stessa transazione che
 modifica le righe o i lavori collegati. Le cancellazioni di righe e fogli
 passano da `moveRowsToTrash`/`moveSheetsToTrash` (`rowTrash.ts`), che leggono le
-righe con la sessione della transazione, le copiano in `deleted_rows` (e i
-fogli in `deleted_sheets`) e aggiornano i contatori, compreso `nSyncedRows`.
+righe con la sessione della transazione, ne conservano una copia in
+`row_history` (e i fogli in `deleted_sheets`) e aggiornano i contatori, compreso
+`nSyncedRows`.
 `patchRow` ripete il controllo su `updatedOn` come condizione dell'aggiornamento
 nella transazione: di due salvataggi concorrenti della stessa riga ne riesce
 uno solo. `validateRows` ricalcola le righe e imposta i contatori nella stessa
@@ -117,6 +120,37 @@ confronta tutti i contatori con i dati (`--fix` li corregge). Non sono modificab
 `updateSheet`: se risultano disallineati, un amministratore li ricalcola dalle
 righe con la mutation `recountSheet` (pulsante **Sincronizza** nel pannello del
 foglio).
+
+### Storico delle righe
+
+`row_history` contiene copie delle righe (`RowHistoryEntry` in `models.ts`): gli
+stessi campi della riga, con un `_id` proprio e l'`_id` della riga in `rowId`,
+più il motivo (`reason`), l'istante (`at`) e l'email di chi ha agito (`by`). La
+copia è sempre la versione **precedente** e si scrive nella stessa transazione
+della modifica:
+
+- `reason: 'deleted'`: la riga cancellata (`moveRowsToTrash`);
+- `reason: 'modified'`: la versione sostituita, solo se la modifica cambia o
+  cancella un valore già inserito (`overwritesData` in `app/lib/rowHistory.ts`).
+  Riempire celle vuote non crea copie. I campi non modificabili (punteggio) non
+  contano, e le risposte si confrontano senza la correzione allegata, quindi i
+  ricalcoli non creano copie. Scrivono copie `patchRow` (anche gli import delle
+  scansioni, che lo usano), `validateRows` quando la normalizzazione riscrive un
+  valore, e il lavoro `match_or_create_participants` quando sostituisce un
+  collegamento Olimanager esistente. Gli altri lavori aggiornano solo i metadati
+  della sincronizzazione (`resultsUpdatedOn`, errori) e non creano copie.
+
+Lo storico di una riga, cancellazione compresa, si legge per `rowId` ordinando
+per `at` (indici `{ rowId, at }` e `{ sheetId, at }`). `restoredOn` e
+`restoredBy` sono previsti per segnare le cancellazioni annullate da un
+ripristino. I lavori `crypt_sheets` e `decrypt_sheets`, dopo le righe, cifrano o
+decifrano con la stessa chiave anche lo storico dei fogli riservati
+(`cryptRowHistory` in `olimanagerJobs.ts`), comprese le righe cancellate; le
+voci non elaborate rendono il lavoro `completed_with_errors` e un nuovo lavoro
+le riprende. `npm run rows:cleanup` elimina le voci più vecchie del periodo di
+conservazione (vedi [deploy.md](deploy.md)). La migrazione
+`20261129120000-row-history` ha spostato in `row_history` le righe della
+vecchia collezione `deleted_rows`.
 
 Le migrazioni usano `migrate-mongo` (`npm run migrate:status`, `migrate:up`,
 `migrate:create`).

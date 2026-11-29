@@ -93,6 +93,18 @@ export type Row = {
     encrypted_data?: string // se presente, i dati originali della riga criptati
 }
 
+// A snapshot of a row in `row_history`: the row fields as they were before a
+// change or a deletion, with the row _id in `rowId` (docs/architettura.md).
+export type RowHistoryEntry = Omit<Row, '_id'> & {
+    _id: ObjectId
+    rowId: ObjectId
+    reason: 'modified' | 'deleted'
+    at: Date // when the row was changed or deleted
+    by: string // email of who changed or deleted it
+    restoredOn?: Date // a deleted row that has been restored
+    restoredBy?: string
+}
+
 export type Workbook = {
     _id: ObjectId
     name: string

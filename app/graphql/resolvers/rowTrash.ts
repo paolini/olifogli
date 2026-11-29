@@ -1,6 +1,7 @@
 import { ClientSession, Filter, ObjectId } from 'mongodb'
-import { getDb, getRowsCollection, getSheetsCollection } from '@/app/lib/mongodb'
+import { getDb, getRowHistoryCollection, getRowsCollection, getSheetsCollection } from '@/app/lib/mongodb'
 import { Row, Sheet } from '@/app/lib/models'
+import { rowHistoryEntry } from '../../lib/rowHistory'
 
 // Contributions of a row to the denormalized counters of its sheet.
 export function rowCounters(row: Pick<Row, 'error' | 'anomalies' | 'olimanager'>) {
@@ -13,7 +14,8 @@ export function rowCounters(row: Pick<Row, 'error' | 'anomalies' | 'olimanager'>
 }
 
 /**
- * Moves the rows matching `filter` to `deleted_rows` and updates the counters
+ * Deletes the rows matching `filter`, keeping a snapshot of each one in
+ * `row_history` (reason 'deleted'), and updates the counters
  * of their sheets. Must run inside the caller's transaction: the rows are read
  * with the same session, so the copy, the deletion and the counters refer to
  * the same rows even if others are added or changed concurrently.
@@ -25,12 +27,8 @@ export async function moveRowsToTrash(filter: Filter<Row>, deletedBy: string, se
     if (found.length === 0) return []
 
     const deletedOn = new Date()
-    const trash = (await getDb()).collection<Row & { deletedOn: Date, deletedBy: string }>('deleted_rows')
-    await trash.bulkWrite(found.map(row => ({ replaceOne: {
-        filter: { _id: row._id },
-        replacement: { ...row, deletedOn, deletedBy },
-        upsert: true,
-    } })), { session })
+    const history = await getRowHistoryCollection()
+    await history.insertMany(found.map(row => rowHistoryEntry(row, 'deleted', deletedOn, deletedBy)), { session })
     await rows.deleteMany({ _id: { $in: found.map(row => row._id) } }, { session })
 
     const bySheet = new Map<string, { nRows: number, nValidRows: number, nSyncedRows: number, anomalies: number }>()
@@ -55,8 +53,8 @@ export async function moveRowsToTrash(filter: Filter<Row>, deletedBy: string, se
 }
 
 /**
- * Deletes sheets with all their rows, copying both to deleted_rows and
- * deleted_sheets, inside the caller's transaction. Returns the deleted sheets.
+ * Deletes sheets with all their rows, keeping the rows in row_history and the
+ * sheets in deleted_sheets, inside the caller's transaction. Returns the deleted sheets.
  */
 export async function moveSheetsToTrash(ids: ObjectId[], deletedBy: string, session: ClientSession): Promise<Sheet[]> {
     const sheets = await getSheetsCollection()

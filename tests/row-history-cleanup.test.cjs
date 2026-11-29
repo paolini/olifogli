@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { cutoffDate, parseArgs, cleanupDeletedRows } = require('../scripts/cleanup-deleted-rows.cjs');
+const { cutoffDate, parseArgs, cleanupRowHistory } = require('../scripts/cleanup-row-history.cjs');
 
 test('richiede una durata esplicita e rifiuta opzioni e durate non valide', () => {
   for (const args of [[], ['--days'], ['--days', '0'], ['--days', '-1'], ['--days', '1.5'],
@@ -16,18 +16,18 @@ test('anteprima e cancellazione limitate alle righe scadute con data BSON', asyn
   const now = new Date('2026-11-25T12:00:00Z');
   const cutoff = new Date('2026-10-26T12:00:00Z');
   const documents = [
-    { deletedOn: new Date(cutoff.getTime() - 1) },
-    { deletedOn: cutoff },
-    { deletedOn: now },
-    {}, { deletedOn: null }, { deletedOn: '2020-01-01' },
+    { at: new Date(cutoff.getTime() - 1) },
+    { at: cutoff },
+    { at: now },
+    {}, { at: null }, { at: '2020-01-01' },
   ];
   let deletions = 0;
   function matches(filter) {
-    assert.deepEqual(filter, { deletedOn: { $type: 'date', $lt: cutoff } });
-    return documents.filter(row => row.deletedOn instanceof Date && row.deletedOn < filter.deletedOn.$lt);
+    assert.deepEqual(filter, { at: { $type: 'date', $lt: cutoff } });
+    return documents.filter(row => row.at instanceof Date && row.at < filter.at.$lt);
   }
   const db = { collection(name) {
-    assert.equal(name, 'deleted_rows');
+    assert.equal(name, 'row_history');
     return {
       async countDocuments(filter) { return matches(filter).length; },
       async deleteMany(filter) {
@@ -38,10 +38,10 @@ test('anteprima e cancellazione limitate alle righe scadute con data BSON', asyn
       },
     };
   } };
-  assert.equal((await cleanupDeletedRows(db, { days: 30, dryRun: true, now })).count, 1);
+  assert.equal((await cleanupRowHistory(db, { days: 30, dryRun: true, now })).count, 1);
   assert.equal(deletions, 0);
   assert.equal(documents.length, 6);
-  assert.equal((await cleanupDeletedRows(db, { days: 30, now })).count, 1);
+  assert.equal((await cleanupRowHistory(db, { days: 30, now })).count, 1);
   assert.equal(documents.length, 5);
-  assert.equal((await cleanupDeletedRows(db, { days: 30, now })).count, 0);
+  assert.equal((await cleanupRowHistory(db, { days: 30, now })).count, 0);
 });

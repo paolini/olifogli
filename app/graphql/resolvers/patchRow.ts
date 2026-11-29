@@ -1,4 +1,5 @@
-import { getSheetsCollection, getRowsCollection, getWorkbooksCollection, withTransaction } from '@/app/lib/mongodb'
+import { getSheetsCollection, getRowsCollection, getRowHistoryCollection, getWorkbooksCollection, withTransaction } from '@/app/lib/mongodb'
+import { overwritesData, rowHistoryEntry } from '../../lib/rowHistory'
 import { ObjectId } from 'mongodb'
 
 import { Context } from '../types'
@@ -70,6 +71,10 @@ export default async function patchRow(_: unknown, {_id, updatedOn, data, tabId}
         // only one succeeds and the counter deltas are applied once.
         const updated = await rowsCollection.updateOne({ _id, updatedOn: row.updatedOn ?? null }, { $set }, { session })
         if (updated.matchedCount === 0) throw new Error(`La riga è stata modificata da qualcun altro`)
+        // The update matched the updatedOn read above: `row` is the replaced version.
+        if (overwritesData(schema.fields, row.data, derived_data.data)) {
+            await (await getRowHistoryCollection()).insertOne(rowHistoryEntry(row, 'modified', $set.updatedOn, user.email), { session })
+        }
                 
         // Anche se la validità non cambia, aggiorna updatedAt perché la riga è stata modificata
         await sheetsCollection.updateOne(

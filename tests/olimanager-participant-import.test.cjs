@@ -33,7 +33,7 @@ const schemas = { distrettuale: {
   computeDerivedData: data => ({ data, error: data.surname ? '' : 'Cognome mancante', anomalies: data.shirt_size ? 0 : 1 }),
 } };
 const appLogs = [];
-const core = load('app/lib/olimanagerJobs.ts', { './appLog': { appLog: (event, fields) => appLogs.push({ event, fields }) } });
+const core = load('app/lib/olimanagerJobs.ts', { './rowHistory': load('app/lib/rowHistory.ts'), './appLog': { appLog: (event, fields) => appLogs.push({ event, fields }) } });
 const imports = load('app/lib/olimanagerParticipantImport.ts', {
   './olimanagerRemoteCheck': remote, './olimanagerVenueNames': venueNames, './olimanagerVenueSheetConfig': config,
   './olimanagerVenueSheetPlan': sheetPlan, './schema': { schemas },

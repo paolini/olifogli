@@ -44,6 +44,8 @@ function collection(name, store, log) {
       }
     },
     async deleteMany(filter, options) { check('deleteMany', options); store[name] = docs().filter(d => !matches(d, filter)); },
+    async insertOne(doc, options) { check('insertOne', options); docs().push({ ...doc }); },
+    async insertMany(list, options) { check('insertMany', options); docs().push(...list.map(doc => ({ ...doc }))); },
   };
 }
 
@@ -58,7 +60,7 @@ function fixture() {
     sheets: [{ _id: sheetId, workbookId, schema: 'test', permissions: [], commonData: {}, nRows: 3, nValidRows: 2, nSyncedRows: 1, anomalies: 3 }],
     workbooks: [{ _id: workbookId, commonData: {} }],
     rows: [row('', 1, true), row('', 2, false), row('errore', 0, false)],
-    deleted_rows: [], deleted_sheets: [],
+    row_history: [], deleted_sheets: [],
     inTransaction: false,
   };
   const log = [];
@@ -67,6 +69,7 @@ function fixture() {
     getUsersCollection: async () => collection('users', store, log),
     getSheetsCollection: async () => collection('sheets', store, log),
     getRowsCollection: async () => collection('rows', store, log),
+    getRowHistoryCollection: async () => collection('row_history', store, log),
     getWorkbooksCollection: async () => collection('workbooks', store, log),
     getDb: async () => ({ collection: name => collection(name, store, log) }),
     async withTransaction(run) {
@@ -121,8 +124,9 @@ test('deleteAllRows copies, deletes and updates every counter (including nSynced
   assert.equal(await f.call('deleteAllRows', { sheetId: f.sheetId }), 3);
   assert.deepEqual(counters(f.sheet()), [0, 0, 0, 0]);
   assert.equal(f.store.rows.length, 0);
-  assert.equal(f.store.deleted_rows.length, 3);
-  assert.ok(f.store.deleted_rows.every(row => row.deletedBy === 'admin@example.org'));
+  assert.equal(f.store.row_history.length, 3);
+  assert.ok(f.store.row_history.every(entry => entry.reason === 'deleted' && entry.by === 'admin@example.org' && typeof entry.at?.getTime === 'function'));
+  assert.ok(f.log.includes('row_history.insertMany'));
   assert.ok(f.log.includes('rows.find'));
   assert.ok(f.published.some(event => event.topic.startsWith('ROWS_DELETED')));
 });
@@ -132,7 +136,12 @@ test('deleteRows decrements the counters of the deleted rows only', async () => 
   const [synced] = f.store.rows;
   assert.equal(await f.call('deleteRows', { ids: [synced._id] }), 1);
   assert.deepEqual(counters(f.sheet()), [2, 1, 0, 2]);
-  assert.equal(f.store.deleted_rows.length, 1);
+  assert.equal(f.store.row_history.length, 1);
+  // The snapshot has its own _id and keeps the row _id in rowId.
+  const [entry] = f.store.row_history;
+  assert.equal(String(entry.rowId), String(synced._id));
+  assert.notEqual(String(entry._id), String(synced._id));
+  assert.equal(entry.data.name, 'x');
 });
 
 test('deleteRow decrements nSyncedRows too', async () => {
@@ -148,7 +157,7 @@ for (const name of ['deleteSheet', 'deleteSheets']) {
     assert.equal(f.store.sheets.length, 0);
     assert.equal(f.store.rows.length, 0);
     assert.equal(f.store.deleted_sheets.length, 1);
-    assert.equal(f.store.deleted_rows.length, 3);
+    assert.equal(f.store.row_history.length, 3);
   });
 }
 
@@ -189,4 +198,50 @@ test('validateRows is admin only and sets the counters from the rows read in the
   assert.ok(f.published.some(event => event.topic.startsWith('SHEET_UPDATED')));
   f.store.users[0].isAdmin = false;
   await assert.rejects(f.call('validateRows', { sheetId: f.sheetId }), error => error.extensions?.code === 'FORBIDDEN');
+});
+
+test('patchRow keeps the previous version when it overwrites an entered value', async () => {
+  const f = fixture();
+  const target = f.store.rows[0];
+  const before = target.updatedOn;
+  await f.call('patchRow', { _id: target._id, updatedOn: target.updatedOn, data: { name: 'nuovo' } });
+  assert.equal(f.store.row_history.length, 1);
+  const [entry] = f.store.row_history;
+  assert.equal(entry.reason, 'modified');
+  assert.equal(String(entry.rowId), String(target._id));
+  assert.equal(entry.data.name, 'x');
+  assert.equal(entry.updatedOn.getTime(), before.getTime());
+  assert.equal(entry.by, 'admin@example.org');
+  assert.equal(entry.at.getTime(), target.updatedOn.getTime());
+});
+
+test('patchRow does not keep a version when it only fills empty values', async () => {
+  const f = fixture();
+  const target = f.store.rows[0];
+  await f.call('patchRow', { _id: target._id, updatedOn: target.updatedOn, data: { surname: 'y' } });
+  await f.call('patchRow', { _id: target._id, updatedOn: target.updatedOn, data: { name: 'x' } });
+  assert.equal(f.store.row_history.length, 0);
+  // Clearing an entered value is a change.
+  await f.call('patchRow', { _id: target._id, updatedOn: target.updatedOn, data: { surname: '' } });
+  assert.equal(f.store.row_history.length, 1);
+  assert.equal(f.store.row_history[0].data.surname, 'y');
+});
+
+test('a patchRow conflict does not keep a version', async () => {
+  const f = fixture();
+  const target = f.store.rows[0];
+  const seen = new Date(target.updatedOn);
+  f.schema.onCompute = () => { target.updatedOn = new Date('2026-02-01'); };
+  await assert.rejects(f.call('patchRow', { _id: target._id, updatedOn: seen, data: { name: 'nuovo' } }));
+  assert.equal(f.store.row_history.length, 0);
+});
+
+test('validateRows keeps the previous version of the rows whose entered values it rewrites', async () => {
+  const f = fixture();
+  f.schema.clean = data => ({ ...data, name: data.name.toUpperCase() });
+  f.store.rows[1].data.name = 'X';
+  await f.call('validateRows', { sheetId: f.sheetId });
+  assert.deepEqual(f.store.row_history.map(entry => String(entry.rowId)).sort(),
+    [f.store.rows[0], f.store.rows[2]].map(row => String(row._id)).sort());
+  assert.ok(f.store.row_history.every(entry => entry.reason === 'modified' && entry.data.name === 'x'));
 });

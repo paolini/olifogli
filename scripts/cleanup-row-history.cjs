@@ -22,15 +22,17 @@ function parseArgs(args) {
   return { days: Number(days), dryRun };
 }
 
-async function cleanupDeletedRows(db, { days, dryRun = false, now = new Date() }) {
+// Elimina dallo storico delle righe (righe cancellate e versioni precedenti
+// delle righe modificate) le voci più vecchie della soglia.
+async function cleanupRowHistory(db, { days, dryRun = false, now = new Date() }) {
   const cutoff = cutoffDate(days, now);
   // Solo date BSON: documenti legacy senza una data valida restano intatti.
-  const filter = { deletedOn: { $type: 'date', $lt: cutoff } };
-  const rows = db.collection('deleted_rows');
+  const filter = { at: { $type: 'date', $lt: cutoff } };
+  const history = db.collection('row_history');
   const count = dryRun
-    ? await rows.countDocuments(filter)
-    : (await rows.deleteMany(filter)).deletedCount;
-  return { event: 'rows.cleanup', dryRun, retentionDays: Number(days), cutoff: cutoff.toISOString(), count };
+    ? await history.countDocuments(filter)
+    : (await history.deleteMany(filter)).deletedCount;
+  return { event: 'row_history.cleanup', dryRun, retentionDays: Number(days), cutoff: cutoff.toISOString(), count };
 }
 
 async function main() {
@@ -41,7 +43,7 @@ async function main() {
   const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
   try {
     await client.connect();
-    console.log(JSON.stringify(await cleanupDeletedRows(client.db(), options)));
+    console.log(JSON.stringify(await cleanupRowHistory(client.db(), options)));
   } finally {
     await client.close();
   }
@@ -53,4 +55,4 @@ if (require.main === module) main().catch(() => {
   process.exitCode = 1;
 });
 
-module.exports = { cutoffDate, parseArgs, cleanupDeletedRows };
+module.exports = { cutoffDate, parseArgs, cleanupRowHistory };
