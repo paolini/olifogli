@@ -784,7 +784,8 @@ type Mutation {
   addRow(sheetId: ObjectId!, data: Data!, tabId: String): Row
   patchRow(_id: ObjectId!, updatedOn: Timestamp!, data: Data!, tabId: String): Row
   deleteRow(_id: ObjectId!): ObjectId
-  deleteRows(ids: [ObjectId!]!): Int
+  """Elimina le righe indicate, conservandole nello storico. Restituisce gli id delle voci dello storico (per restoreRowHistory)."""
+  deleteRows(ids: [ObjectId!]!): [ObjectId!]!
   deleteAllRows(sheetId: ObjectId!): Int
   """Chi può modificare le righe del foglio: ripristina le voci dello storico indicate (righe cancellate o versioni precedenti). Restituisce il numero di voci ripristinate."""
   restoreRowHistory(sheetId: ObjectId!, ids: [ObjectId!]!): Int!

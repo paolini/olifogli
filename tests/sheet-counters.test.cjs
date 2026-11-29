@@ -153,11 +153,13 @@ test('deleteAllRows copies, deletes and updates every counter (including nSynced
 test('deleteRows decrements the counters of the deleted rows only', async () => {
   const f = fixture();
   const [synced] = f.store.rows;
-  assert.equal(await f.call('deleteRows', { ids: [synced._id] }), 1);
+  const historyIds = await f.call('deleteRows', { ids: [synced._id] });
+  assert.equal(historyIds.length, 1);
   assert.deepEqual(counters(f.sheet()), [2, 1, 0, 2]);
   assert.equal(f.store.row_history.length, 1);
   // The snapshot has its own _id and keeps the row _id in rowId.
   const [entry] = f.store.row_history;
+  assert.equal(String(historyIds[0]), String(entry._id)); // for the «Ripristina» notice
   assert.equal(String(entry.rowId), String(synced._id));
   assert.notEqual(String(entry._id), String(synced._id));
   assert.equal(entry.data.name, 'x');
@@ -402,4 +404,14 @@ test('restoreRowHistory restores deleted rows and versions of different rows tog
   assert.equal(await f.call('restoreRowHistory', { sheetId: f.sheetId, ids: [deleted._id, oldest._id] }), 2);
   assert.equal(f.store.rows.length, 3);
   assert.equal(f.store.rows.find(r => String(r._id) === String(first._id)).data.name, 'x');
+});
+
+test('the history ids returned by deleteRows restore the deleted rows at once', async () => {
+  const f = fixture();
+  const ids = f.store.rows.slice(0, 2).map(row => row._id);
+  const historyIds = await f.call('deleteRows', { ids });
+  assert.equal(historyIds.length, 2);
+  assert.equal(await f.call('restoreRowHistory', { sheetId: f.sheetId, ids: historyIds }), 2);
+  assert.deepEqual(f.store.rows.map(row => String(row._id)).sort(), [...ids.map(String), String(f.store.rows.find(r => !ids.some(id => String(id) === String(r._id)))._id)].sort());
+  assert.deepEqual(counters(f.sheet()), [3, 2, 1, 0]);
 });

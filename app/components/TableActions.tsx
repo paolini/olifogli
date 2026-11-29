@@ -1,9 +1,9 @@
 import { ObjectId } from "bson"
-import { CreateSheetsMutation, DeleteRowsMutation, PatchRowMutation, RequestScanSheetGenerationMutation, Row, Sheet, useDeleteRowsMutation, useRequestOlimanagerResultsMutation, useRequestOlimanagerCheckMutation, useRequestOlimanagerMatchMutation, useCreateSheetsMutation, usePatchRowMutation, useRequestScanSheetGenerationMutation, useOlimanagerUpdateExtraFieldsMutation, MutationRequestOlimanagerCheckArgs, MutationRequestOlimanagerMatchArgs, MutationCreateSheetsArgs, MutationRequestOlimanagerResultsArgs, MutationRequestScanSheetGenerationArgs, MutationPatchRowArgs, MutationDeleteRowsArgs, MutationOlimanagerUpdateExtraFieldsArgs } from "../graphql/generated"
+import { CreateSheetsMutation, DeleteRowsMutation, PatchRowMutation, RequestScanSheetGenerationMutation, Row, Sheet, useDeleteRowsMutation, useRequestOlimanagerResultsMutation, useRequestOlimanagerCheckMutation, useRequestOlimanagerMatchMutation, useCreateSheetsMutation, usePatchRowMutation, useRequestScanSheetGenerationMutation, useOlimanagerUpdateExtraFieldsMutation, useRestoreRowHistoryMutation, MutationRequestOlimanagerCheckArgs, MutationRequestOlimanagerMatchArgs, MutationCreateSheetsArgs, MutationRequestOlimanagerResultsArgs, MutationRequestScanSheetGenerationArgs, MutationPatchRowArgs, MutationDeleteRowsArgs, MutationOlimanagerUpdateExtraFieldsArgs } from "../graphql/generated"
 import Schema from "../lib/schema/Schema"
 import Checkboxes, { CheckboxesState } from "./TableCheckboxes"
 import { TableState } from "./Table"
-import { Dispatch, SetStateAction } from "react"
+import { Dispatch, SetStateAction, useState } from "react"
 import { gql, ApolloError, FetchResult } from "@apollo/client"
 import ErrorElement from "./Error"
 import { pluralize } from "../lib/util"
@@ -31,6 +31,7 @@ export default function TableActions(input: TableActionInput,) {
     return <>
         <GlobalMessage className={input.standardAnswers ? `table-message-standard` : `table-message`} title="istruzioni" name={input.standardAnswers ? `table_instructions_standard_${ctx.sheet.schema}` : `table_instructions_${ctx.sheet.schema}`} collapsed={true} />
         <TableActionsErrors ctx={ctx} />
+        <DeletedRowsNotice ctx={ctx} />
         <Checkboxes schema={ctx.schema} state={ctx.checkboxesState} setState={ctx.setCheckboxesState} />
         <select
             className={`ml-2 border rounded px-2 py-1 ${ctx.tableState.selectedLineKeys.size > 0 ? 'bg-yellow-200' : ''}`}
@@ -69,13 +70,42 @@ export default function TableActions(input: TableActionInput,) {
     }
 }
 
+// After a deletion: «3 righe eliminate [Ripristina]», until restored, closed or
+// replaced by another deletion. The rows are restored from the row history.
+function DeletedRowsNotice({ctx}: {ctx: TableActionContext}) {
+  const notice = ctx.deletedRows
+  if (!notice) return null
+  return <div className="my-1 flex items-center gap-2" role="status">
+    <span>{pluralize(notice.historyIds.length, 'riga eliminata', 'righe eliminate')}</span>
+    {/* Closing is the usual choice (blue); restoring stands out (red). */}
+    <Button variant="danger" disabled={ctx.mutations.restoring} onClick={restore}>Ripristina</Button>
+    <Button className="px-2" title="Chiudi" onClick={() => ctx.setDeletedRows(null)}>✕</Button>
+  </div>
+
+  async function restore() {
+    const n = notice!.historyIds.length
+    if (!confirm(`Sei sicuro di voler reinserire ${n === 1 ? 'la riga appena eliminata' : `le ${n} righe appena eliminate`}?`)) return
+    try {
+      await ctx.mutations.restoreRowHistory({ variables: { sheetId: ctx.sheet._id, ids: notice!.historyIds } })
+      ctx.setDeletedRows(null)
+    } catch (error) {
+      alert(`Errore durante il ripristino: ${error instanceof Error ? error.message : error}`)
+    }
+  }
+}
+
 export function TableActionsErrors({ctx}: {ctx: TableActionContext}) {
     return ctx.mutations.errors.map((error,i) => <ErrorElement key={i} error={error} />)
 }
 
 type TableActionContext = TableActionInput & {
+  // History entries of the last deletion, which can be restored at once.
+  deletedRows: { historyIds: ObjectId[] } | null,
+  setDeletedRows: Dispatch<SetStateAction<{ historyIds: ObjectId[] } | null>>,
   mutations: {
     deleteRows: (args: { variables: MutationDeleteRowsArgs }) => Promise<FetchResult<DeleteRowsMutation>>,
+    restoreRowHistory: (args: { variables: { sheetId: ObjectId, ids: ObjectId[] } }) => Promise<unknown>,
+    restoring: boolean,
     patchRow: (args: { variables: MutationPatchRowArgs }) => Promise<FetchResult<PatchRowMutation>>,
     requestScanSheetGeneration: (args: { variables: MutationRequestScanSheetGenerationArgs }) => Promise<FetchResult<RequestScanSheetGenerationMutation>>,
     requestOlimanagerMatch: (args: { variables: MutationRequestOlimanagerMatchArgs }) => Promise<unknown>,
@@ -90,6 +120,9 @@ type TableActionContext = TableActionInput & {
 
 export function useTableActionsContext({profile, sheet, schema, checkboxesState, setCheckboxesState, userHasSheetAdminPrivileges, tableState, setTableState, csvDownload, setCsvImport, edit, standardAnswers}: TableActionInput): TableActionContext {
   const [deleteRows, { loading: deleteLoading }] = useDeleteRowsMutation()
+  // The restored rows come back with the refetch (and with sheetUpdated).
+  const [restoreRowHistory, { loading: restoring }] = useRestoreRowHistoryMutation({ refetchQueries: ['GetRows', 'getSheet'] })
+  const [deletedRows, setDeletedRows] = useState<{ historyIds: ObjectId[] } | null>(null)
   const [patchRow, { loading: patchLoading }] = usePatchRowMutation()
 
   const [requestScanSheetGeneration, { loading: scanSheetLoading, error: scanSheetError }] = useRequestScanSheetGenerationMutation({
@@ -105,8 +138,11 @@ export function useTableActionsContext({profile, sheet, schema, checkboxesState,
       profile, sheet, schema,
       checkboxesState, setCheckboxesState, userHasSheetAdminPrivileges, 
       tableState, setTableState,
+      deletedRows, setDeletedRows,
       mutations: {
             deleteRows,
+            restoreRowHistory,
+            restoring,
             patchRow,
             requestScanSheetGeneration,
             createSheets,
@@ -225,7 +261,7 @@ async function handleDeleteSelectedRows(ctx: TableActionContext) {
   */
 
   const confirmed = confirm(
-    `Sei sicuro di voler eliminare ${pluralize(nLines, 'riga', 'righe')}? L'operazione è irreversibile.`
+    `Sei sicuro di voler eliminare ${pluralize(nLines, 'riga', 'righe')}?`
   )
   
   if (!confirmed) return
@@ -237,7 +273,9 @@ async function handleDeleteSelectedRows(ctx: TableActionContext) {
       .map(line => new ObjectId(line?.row?._id))
     const selectedLineKeys = ctx.tableState.selectedLineKeys
     const currentFocusLineKey = ctx.tableState.focusLineKey
-    await ctx.mutations.deleteRows({ variables: { ids } })
+    const result = await ctx.mutations.deleteRows({ variables: { ids } })
+    const historyIds = result.data?.deleteRows ?? []
+    ctx.setDeletedRows(historyIds.length ? { historyIds } : null)
     // Rimuovi subito tutte le righe selezionate dallo stato locale,
     // senza aspettare la subscription WebSocket (che potrebbe non essere attiva)
     ctx.setTableState(prev => ({

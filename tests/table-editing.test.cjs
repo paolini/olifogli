@@ -891,9 +891,11 @@ test('Ctrl+Z restores a saved overwritten value, moves the cursor back and saves
   assert.equal(f.cell('surname', 0).textContent, 'Surname0');
   assertElement(f.focusCell(), f.cell('surname', 0));
   assert.equal(f.patches.at(-1).data.surname, 'Surname0');
-  // Nothing else to undo.
+  // Nothing else to undo: a message says so.
   await f.key('z', { ctrlKey: true });
   assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+  assert.equal(f.alerts.length, 1);
+  assert.match(f.alerts.splice(0)[0], /Niente da annullare/);
 });
 
 test('Ctrl+Z undoes edits in reverse order, including cleared cells', async t => {
@@ -911,6 +913,74 @@ test('Ctrl+Z undoes edits in reverse order, including cleared cells', async t =>
   await f.key('z', { ctrlKey: true });
   assert.equal(f.cell('name', 0).textContent, 'Name0');
   assertElement(f.focusCell(), f.cell('name', 0));
+});
+
+test('Ctrl+Shift+Z and Ctrl+Y apply again the undone edits, in order, and save them', async t => {
+  const f = await mountTable(t);
+  await f.click(f.cell('name', 0));
+  await f.key('Delete');
+  await f.key('Tab');
+  await f.key('B');
+  await f.key('Escape');
+  await f.key('z', { ctrlKey: true });
+  await f.key('z', { ctrlKey: true });
+  assert.equal(f.cell('name', 0).textContent, 'Name0');
+  assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+
+  await f.key('Z', { ctrlKey: true, shiftKey: true });
+  assert.equal(f.cell('name', 0).textContent, '');
+  assertElement(f.focusCell(), f.cell('name', 0));
+  await f.key('y', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'B');
+  assertElement(f.focusCell(), f.cell('surname', 0));
+  await f.key('ArrowDown');
+  assert.equal(f.patches.at(-1).data.surname, 'B');
+
+  // Redone steps can be undone again.
+  await f.key('z', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+  // Nothing left to redo after the last one is applied again.
+  await f.key('y', { ctrlKey: true });
+  await f.key('y', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'B');
+  assert.equal(f.alerts.length, 1);
+  assert.match(f.alerts.splice(0)[0], /Niente da ripetere/);
+});
+
+test('a new edit empties the redo steps, and a changed draft blocks redo', async t => {
+  const f = await mountTable(t);
+  await f.click(f.cell('surname', 0));
+  await f.key('A');
+  await f.key('Escape');
+  await f.key('z', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+
+  // While a changed draft is being edited, redo does nothing.
+  await f.key('C');
+  await f.key('y', { ctrlKey: true });
+  assert.equal(f.input().value, 'C');
+  await f.key('Escape');
+  // The committed draft is a new edit: nothing to redo.
+  assert.equal(f.cell('surname', 0).textContent, 'C');
+  await f.key('y', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'C');
+  assert.match(f.alerts.splice(0).join(), /Niente da ripetere/);
+});
+
+test('redo does not overwrite a cell changed by someone else', async t => {
+  const f = await mountTable(t);
+  await f.click(f.cell('surname', 0));
+  await f.key('A');
+  await f.key('Tab');
+  await f.key('ArrowDown');
+  await f.key('z', { ctrlKey: true });
+  await f.key('ArrowDown');
+  assert.equal(f.cell('surname', 0).textContent, 'Surname0');
+  await f.receiveExternalChange({ _id: f.patches.at(-1)._id }, { surname: 'Altro' });
+  assert.equal(f.cell('surname', 0).textContent, 'Altro');
+  await f.key('y', { ctrlKey: true });
+  assert.equal(f.cell('surname', 0).textContent, 'Altro');
+  assert.match(f.alerts.splice(0).join(), /Impossibile ripetere/);
 });
 
 test('an autosave snapshot and the final value of an edit are undone in one step', async t => {

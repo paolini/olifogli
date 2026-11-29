@@ -224,7 +224,8 @@ export type Mutation = {
   /** Solo amministratori: solo se nessuna scuola ha ancora aperto il fascicolo. */
   deleteDocumentFolder: Scalars['Boolean']['output'];
   deleteRow?: Maybe<Scalars['ObjectId']['output']>;
-  deleteRows?: Maybe<Scalars['Int']['output']>;
+  /** Elimina le righe indicate, conservandole nello storico. Restituisce gli id delle voci dello storico (per restoreRowHistory). */
+  deleteRows: Array<Scalars['ObjectId']['output']>;
   deleteScan?: Maybe<Scalars['Boolean']['output']>;
   /** Responsabili del foglio: cancella una generazione di fogli risposte e i suoi file PDF. */
   deleteScanSheetJob?: Maybe<Scalars['Boolean']['output']>;
@@ -1934,7 +1935,7 @@ export type DeleteRowsMutationVariables = Exact<{
 }>;
 
 
-export type DeleteRowsMutation = { __typename?: 'Mutation', deleteRows?: number | null };
+export type DeleteRowsMutation = { __typename?: 'Mutation', deleteRows: Array<ObjectId> };
 
 export type RequestOlimanagerMatchMutationVariables = Exact<{
   rowIds?: InputMaybe<Array<Scalars['ObjectId']['input']> | Scalars['ObjectId']['input']>;
@@ -6563,7 +6564,7 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   deleteDocumentFile?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteDocumentFileArgs, '_id'>>;
   deleteDocumentFolder?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteDocumentFolderArgs, '_id'>>;
   deleteRow?: Resolver<Maybe<ResolversTypes['ObjectId']>, ParentType, ContextType, RequireFields<MutationDeleteRowArgs, '_id'>>;
-  deleteRows?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType, RequireFields<MutationDeleteRowsArgs, 'ids'>>;
+  deleteRows?: Resolver<Array<ResolversTypes['ObjectId']>, ParentType, ContextType, RequireFields<MutationDeleteRowsArgs, 'ids'>>;
   deleteScan?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationDeleteScanArgs, 'jobId'>>;
   deleteScanSheetJob?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationDeleteScanSheetJobArgs, 'jobId'>>;
   deleteSheet?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationDeleteSheetArgs, '_id'>>;

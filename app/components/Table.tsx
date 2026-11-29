@@ -104,8 +104,9 @@ const MOVE_CURSOR_MUTATION = gql`
   }
 `
 
-// A committed cell change that Ctrl+Z can revert. Values are editable values
-// (as shown in the editor), so they compare with `cellValue`.
+// A committed cell change that Ctrl+Z can revert and Ctrl+Shift+Z (or Ctrl+Y)
+// can apply again. Values are editable values (as shown in the editor), so they
+// compare with `cellValue`.
 type UndoEntry = { lineKey: string, fieldName: string, previous: string, next: string }
 const UNDO_LIMIT = 100
 
@@ -149,6 +150,8 @@ export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownlo
     // Messages collected by state updaters, which must stay pure (React may run them twice).
     const pendingAlerts = useRef(new Set<string>())
     const undoStack = useRef<UndoEntry[]>([])
+    // Steps reverted by Ctrl+Z, emptied by any new edit.
+    const redoStack = useRef<UndoEntry[]>([])
 
     const apolloClient = useApolloClient()
     const [moveCursorMutation] = useMutation(MOVE_CURSOR_MUTATION)
@@ -451,6 +454,12 @@ export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownlo
             undo()
             return
         }
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && ((e.shiftKey && key.toLowerCase() === 'z') || (!e.shiftKey && key.toLowerCase() === 'y'))) {
+            e.preventDefault()
+            e.stopPropagation()
+            redo()
+            return
+        }
         if (editing && input) {
             if (e.ctrlKey || e.metaKey || e.altKey) return
             const draft = cellEditor.editor
@@ -594,7 +603,10 @@ export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownlo
             if (line && editor.field.clean(editor.value) !== cellValue(line, editor.field)) return
         }
         const entry = undoStack.current.pop()
-        if (!entry) return
+        if (!entry) {
+            alert(`Niente da annullare: si possono annullare solo le ultime ${UNDO_LIMIT} modifiche fatte in questa pagina, finché non viene ricaricata.`)
+            return
+        }
         const line = tableState.lines.find(line => line.key === entry.lineKey)
         const field = schema.fields.find(field => field.name === entry.fieldName)
         if (!line || !field || cellValue(line, field) !== entry.next || !canEditCell(field, line.row, adminEditMode, standardAnswers)) {
@@ -603,9 +615,37 @@ export default function Table({edit, standardAnswers, rows, sheet, lastCsvDownlo
         }
         goTo(line, field.name)
         saveLineIfNeeded(commitCell(line.key, field, entry.previous, false))
+        redoStack.current.push(entry)
+    }
+
+    // Ctrl+Shift+Z or Ctrl+Y: applies again the last step reverted by Ctrl+Z. Not
+    // while a changed draft is being edited: committing it is a new edit.
+    function redo() {
+        const editor = cellEditor.editor
+        if (editor.mode === 'editing') {
+            const line = tableState.lines.find(line => line.key === editor.lineKey)
+            if (line && editor.field.clean(editor.value) !== cellValue(line, editor.field)) return
+            cellEditor.reset()
+        }
+        const entry = redoStack.current.pop()
+        if (!entry) {
+            alert('Niente da ripetere: si possono ripetere solo le modifiche annullate con Ctrl+Z, prima di fare altre modifiche.')
+            return
+        }
+        const line = tableState.lines.find(line => line.key === entry.lineKey)
+        const field = schema.fields.find(field => field.name === entry.fieldName)
+        if (!line || !field || cellValue(line, field) !== entry.previous || !canEditCell(field, line.row, adminEditMode, standardAnswers)) {
+            alert('Impossibile ripetere: la cella è stata modificata da qualcun altro o la riga non esiste più.')
+            return
+        }
+        goTo(line, field.name)
+        saveLineIfNeeded(commitCell(line.key, field, entry.next, false))
+        undoStack.current.push(entry)
+        if (undoStack.current.length > UNDO_LIMIT) undoStack.current.shift()
     }
 
     function recordUndo(lineKey: string, fieldName: string, previous: string, next: string) {
+        redoStack.current = []
         const stack = undoStack.current
         const last = stack[stack.length - 1]
         // Autosave snapshots and repeated edits of the same cell form one step.

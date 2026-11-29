@@ -175,6 +175,12 @@ pannello si ripristinano in blocco le voci mostrate dai filtri.
 Dopo il ripristino pubblica `sheetUpdated`, così le tabelle aperte ricaricano
 righe e contatori.
 
+Dopo una cancellazione dalla tabella compare «N righe eliminate» con il
+pulsante **Ripristina** (`DeletedRowsNotice` in `TableActions.tsx`): `deleteRows`
+restituisce gli id delle voci dello storico, che il pulsante passa a
+`restoreRowHistory`. Il messaggio resta finché le righe non sono ripristinate,
+non lo si chiude o non si eliminano altre righe.
+
 I lavori `crypt_sheets` e `decrypt_sheets`, dopo le righe, cifrano o
 decifrano con la stessa chiave anche lo storico dei fogli riservati
 (`cryptRowHistory` in `olimanagerJobs.ts`), comprese le righe cancellate; le
@@ -442,7 +448,17 @@ scheda. Durante la modifica scarta prima la bozza non confermata; altrimenti
 Gli autosalvataggi e le modifiche consecutive della stessa cella formano un solo
 passo. Se nel frattempo la cella è cambiata (per esempio salvata da un altro
 utente) o la riga non c'è più, Ctrl+Z non modifica nulla e mostra un avviso.
-La storia è solo in memoria e si perde ricaricando la pagina.
+Un avviso compare anche quando non resta niente da annullare.
+
+Ctrl+Shift+Z (Cmd+Shift+Z su Mac) e Ctrl+Y ripetono i passi annullati con
+Ctrl+Z, dal più recente (`redoStack`): riportano il cursore sulla cella,
+riapplicano il valore, salvano la riga e rimettono il passo fra quelli
+annullabili. Una nuova modifica svuota i passi da ripetere. Durante la modifica
+di una bozza cambiata il comando non fa nulla, e una bozza scartata con Ctrl+Z
+non si ripete. Se la cella nel frattempo è cambiata o la riga non c'è più, o se
+non c'è niente da ripetere, mostra un avviso. Ctrl+W non si usa: nel browser
+chiude la scheda. Le due storie sono solo in memoria e si perdono ricaricando la
+pagina.
 
 Le celle hanno `tabIndex={-1}`: ricevono il focus dalla tabella ma non sono
 nell'ordine di tabulazione del browser, così un Tab non gestito non porta il

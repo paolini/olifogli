@@ -19,16 +19,17 @@ export function rowCounters(row: Pick<Row, 'error' | 'anomalies' | 'olimanager'>
  * of their sheets. Must run inside the caller's transaction: the rows are read
  * with the same session, so the copy, the deletion and the counters refer to
  * the same rows even if others are added or changed concurrently.
- * Returns the deleted rows.
+ * Returns the deleted rows, each with the id of its history entry.
  */
-export async function moveRowsToTrash(filter: Filter<Row>, deletedBy: string, session: ClientSession): Promise<Row[]> {
+export async function moveRowsToTrash(filter: Filter<Row>, deletedBy: string, session: ClientSession): Promise<(Row & { historyId: ObjectId })[]> {
     const rows = await getRowsCollection()
     const found = await rows.find(filter, { session }).toArray()
     if (found.length === 0) return []
 
     const deletedOn = new Date()
     const history = await getRowHistoryCollection()
-    await history.insertMany(found.map(row => rowHistoryEntry(row, 'deleted', deletedOn, deletedBy)), { session })
+    const entries = found.map(row => rowHistoryEntry(row, 'deleted', deletedOn, deletedBy))
+    await history.insertMany(entries, { session })
     await rows.deleteMany({ _id: { $in: found.map(row => row._id) } }, { session })
 
     const bySheet = new Map<string, { nRows: number, nValidRows: number, nSyncedRows: number, anomalies: number }>()
@@ -49,7 +50,7 @@ export async function moveRowsToTrash(filter: Filter<Row>, deletedBy: string, se
             $set: { updatedAt: deletedOn },
         },
     } })), { session })
-    return found
+    return found.map((row, i) => ({ ...row, historyId: entries[i]._id }))
 }
 
 /**

@@ -13,6 +13,7 @@ const compiled = new Map();
 // are replaced; React state, effects, DOM focus and event bubbling are real.
 async function mountTable(t, { edit = true, standardAnswers = false, synced = false, adminEditMode = false, deferPatches = false, deferAdds = false,
   dateOptions = { expectedMinAge: 10, expectedMaxAge: 16 }, competition = false, suggestions = false, correctedAnswers = false } = {}) {
+  const alerts = [];
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://table.invalid' });
   const saved = new Map();
   for (const [key, value] of Object.entries({
@@ -84,7 +85,8 @@ async function mountTable(t, { edit = true, standardAnswers = false, synced = fa
       setTimeout(fn) { timers.push(fn); return timers.length; }, clearTimeout() {},
       setInterval(run) { intervals.set(++intervalId, run); return intervalId; },
       clearInterval(id) { intervals.delete(id); },
-      alert() { throw new Error('Unexpected alert'); },
+      // Alerts are recorded; a test that expects none checks `alerts`.
+      alert(message) { alerts.push(message); },
       require(id) {
         if (id === '@/app/graphql/generated') return mutations;
         if (id === '../lib/schema') return { schemas: { test: schema } };
@@ -137,6 +139,8 @@ async function mountTable(t, { edit = true, standardAnswers = false, synced = fa
   const container = dom.window.document.getElementById('root');
   const root = createRoot(container);
   t.after(async () => {
+    // A test that expects alerts empties `alerts` after checking them.
+    if (alerts.length) throw new Error(`Unexpected alert: ${alerts.join(' | ')}`);
     await act(async () => root.unmount());
     dom.window.close();
     for (const [key, descriptor] of saved) {
@@ -197,7 +201,7 @@ async function mountTable(t, { edit = true, standardAnswers = false, synced = fa
     });
     return Array.from(value, ref => ref.__ref.slice('Row:'.length));
   }
-  return { cell, click, key, change, flushTimers, resolvePatch, resolveAdd, receiveSavedRows, receiveExternalChange, autosave, blur, patches, created, schema, context, failures, cachedRows,
+  return { cell, click, key, change, flushTimers, resolvePatch, resolveAdd, receiveSavedRows, receiveExternalChange, autosave, blur, patches, created, schema, context, failures, cachedRows, alerts,
     lineCount: () => container.querySelectorAll('tbody > tr:not(.error):not(.hide-print)').length,
     rowError: () => [...container.querySelectorAll('tbody > tr.error')].map(row => row.textContent).join('\n'),
     error: () => container.querySelector('[role="alert"]')?.textContent ?? '',

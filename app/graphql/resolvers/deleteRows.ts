@@ -14,7 +14,7 @@ export default async function deleteRows(_: unknown, {ids}: {
 
     // Le righe possono appartenere a fogli diversi: controlla i permessi su ciascuno
     const sheetIds = await rowsCollection.distinct('sheetId', { _id: { $in: ids } }) as ObjectId[]
-    if (sheetIds.length === 0) return 0
+    if (sheetIds.length === 0) return []
     const sheetsCollection = await getSheetsCollection();
     const sheets = await sheetsCollection.find({ _id: { $in: sheetIds } }).toArray()
     if (sheets.length !== sheetIds.length) throw new Error('foglio inesistente')
@@ -33,5 +33,6 @@ export default async function deleteRows(_: unknown, {ids}: {
 
     appLog('rows.deleted', { count: deleted.length, sheetIds: sheets.map(sheet => sheet._id.toString()) }, { userId: user._id })
 
-    return deleted.length;
+    // The history entries let the client offer to restore the rows at once.
+    return deleted.map(row => row.historyId);
 }
