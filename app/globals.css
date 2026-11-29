@@ -325,6 +325,18 @@ table:not(.my-table):not(.commondata) td.long,
 table:not(.my-table):not(.commondata) th.long {
   text-align: left;
 }
+/* Sheet attributes that are codes: centered (the cells have the class
+   attr-<attribute>, Sheets.tsx). */
+table:not(.my-table):not(.commondata) td.long.attr-codice_meccanografico,
+table:not(.my-table):not(.commondata) td.long.attr-Codice_meccanografico {
+  text-align: center;
+}
+/* Sheets of a workbook (Sheets.tsx): a little horizontal room in the cells. */
+table.sheets-table th,
+table.sheets-table td {
+  padding-left: 6px;
+  padding-right: 6px;
+}
 
 th.createdOn, th.createdBy, th.updatedOn, th.updatedBy,
 td.createdOn, td.createdBy, td.updatedOn, td.updatedBy {

@@ -42,7 +42,8 @@ async function mount(t) {
   const base = { react: React, 'react/jsx-runtime': require('react/jsx-runtime') };
   const link = { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
   const entries = transpile('app/lib/addressBookEntries.ts', {});
-  const button = { __esModule: true, default: ({ children, variant, ...rest }) => React.createElement('button', rest, children) }; // eslint-disable-line no-unused-vars
+  const button = { __esModule: true, default: ({ children, variant, ...rest }) => React.createElement('button', rest, children), // eslint-disable-line no-unused-vars
+    LinkButton: ({ href, children }) => React.createElement('a', { href }, children) };
   const parts = transpile('app/components/AddressBookParts.tsx', {
     ...base, 'next/link': link, '../lib/addressBookEntries': entries,
     'lucide-react': { Archive: () => null, Lock: () => null, Unlock: () => null },
@@ -87,20 +88,20 @@ async function mount(t) {
   };
 }
 
-test('the district list shows one row per district with counts and links to the district page', async t => {
+test('the district list shows one row per district with counts and «Apri» on the district page', async t => {
   const page = await mount(t);
   assert.deepEqual(page.rows(), [
-    ['Pisa', 'Rossi Anna', '1', '1', '1', '8/10', '', ''],
-    ['Roma', 'Bianchi Carlo', '0', '1', '0', '5/5', '1', 'Gara distrettuale 5/5'],
+    ['Apri', 'Pisa', 'Rossi Anna', '1', '1', '1', '8/10', '', ''],
+    ['Apri', 'Roma', 'Bianchi Carlo', '0', '1', '0', '5/5', '1', 'Gara distrettuale 5/5'],
   ]);
-  assert.deepEqual(page.links().filter(([, href]) => href.startsWith('/olimanager')), [['Pisa', '/olimanager/olimat/ed/3'], ['Roma', '/olimanager/olimat/ed/4']]);
+  assert.deepEqual(page.links().filter(([, href]) => href.startsWith('/olimanager')), [['Apri', '/olimanager/olimat/ed/3'], ['Apri', '/olimanager/olimat/ed/4']]);
   assert.equal(page.counts(), '5 voci, 4 email');
 });
 
 test('the district filter looks only at district names; bulk actions follow districts and roles', async t => {
   const page = await mount(t);
   await page.type('Filtra distretti', 'roma');
-  assert.deepEqual(page.rows().map(row => row[0]), ['Roma']);
+  assert.deepEqual(page.rows().map(row => row[1]), ['Roma']);
   assert.equal(page.counts(), '2 voci, 1 email');
   await page.type('Filtra distretti', '');
   await page.toggleRole('RD');

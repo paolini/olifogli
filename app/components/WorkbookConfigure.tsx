@@ -7,12 +7,19 @@ import { useRouter } from 'next/navigation'
 import Button from './Button'
 import ErrorMessage from './Error'
 import WorkbookVariablesHelp from './WorkbookVariablesHelp'
-import { Workbook, User } from '@/app/graphql/generated'
+import { Workbook, User, useRenameWorkbookMutation } from '@/app/graphql/generated'
 import { Data } from '../lib/models'
 
 const UPDATE_WORKBOOK = gql`
   mutation UpdateWorkbook($_id: ObjectId!, $commonData: Data) {
     updateWorkbook(_id: $_id, commonData: $commonData)
+  }
+`
+
+// eslint-disable-next-line @typescript-eslint/no-unused-expressions
+gql`
+  mutation RenameWorkbook($_id: ObjectId!, $name: String!) {
+    updateWorkbook(_id: $_id, name: $name)
   }
 `
 
@@ -61,6 +68,7 @@ export default function WorkbookConfigure({workbook, profile, sheetsCount}: {
 
     return (
         <div className="w-full max-w-6xl px-2">
+            {canModify && <WorkbookName workbook={workbook} />}
             <label htmlFor="workbook-common-data" className="block mb-2 font-medium">
                 Variabili del workbook
             </label>
@@ -184,6 +192,44 @@ export default function WorkbookConfigure({workbook, profile, sheetsCount}: {
             alert(`${format.toUpperCase()} copiato nella clipboard`)
         } catch {
             alert('Errore nella copia')
+        }
+    }
+}
+
+// Renaming is for admins only, like the other workbook changes.
+function WorkbookName({workbook}: {workbook: Workbook}) {
+    const savedName = workbook.name ?? ''
+    const [name, setName] = useState(savedName)
+    const [renameWorkbook, {loading, error, reset}] = useRenameWorkbookMutation({
+        refetchQueries: ['GetWorkbook', 'GetWorkbooks']
+    })
+    const trimmed = name.trim()
+    const changed = trimmed !== '' && trimmed !== savedName
+
+    return <div className="mb-6">
+        <label htmlFor="workbook-name" className="block mb-2 font-medium">Nome</label>
+        <div className="flex flex-wrap items-center gap-2">
+            <input
+                id="workbook-name"
+                className="p-1 border rounded w-96 max-w-full"
+                value={name}
+                disabled={loading}
+                onChange={e => { setName(e.target.value); reset() }}
+                onKeyDown={e => { if (e.key === 'Enter' && changed) void save() }}
+            />
+            <Button onClick={save} disabled={loading || !changed}>Salva</Button>
+            {changed && <Button variant="secondary" disabled={loading} onClick={() => { setName(savedName); reset() }}>Annulla</Button>}
+        </div>
+        <ErrorMessage error={error} dismiss={reset}/>
+    </div>
+
+    async function save() {
+        if (!workbook._id) return
+        try {
+            await renameWorkbook({variables: {_id: workbook._id, name: trimmed}})
+            setName(trimmed)
+        } catch {
+            // The mutation error is displayed below the field.
         }
     }
 }

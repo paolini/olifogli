@@ -61,6 +61,7 @@ async function mount(t, render, { districts = [district(3, 'Pisa'), district(4, 
         return addressBookError ? { loading: false, error: addressBookError } : { loading: false, data: { olimanagerAddressBook: { districts, warnings: [] } } };
       },
     },
+    './Button': { __esModule: true, LinkButton: ({ href, children, disabled }) => disabled ? React.createElement('span', null, children) : React.createElement('a', { href }, children) },
     './Error': { __esModule: true, default: ({ error }) => error ? React.createElement('p', { role: 'alert' }, String(error.message || error)) : null },
     './Loading': { __esModule: true, default: () => React.createElement('p', null, 'loading') },
     './BreadcrumbsProvider': crumbs,
@@ -102,16 +103,19 @@ async function mount(t, render, { districts = [district(3, 'Pisa'), district(4, 
     calls, document,
     view: () => document.querySelector('[data-view]'),
     links: () => [...document.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href')]),
+    // Each table row: the «Apri» link in the first column, then the row's name.
+    rows: () => [...document.querySelectorAll('tbody tr')].map(row => [row.cells[1].textContent, row.cells[0].querySelector('a')?.getAttribute('href')]),
     lastCrumbs: () => JSON.parse(JSON.stringify(calls.breadcrumbs.at(-1))),
   };
 }
 
 const olimat = { label: 'olimat', href: '/olimanager/olimat', title: 'Olimpiadi della Matematica' };
 
-test('the home section lists the olympiads, linked to their editions', async t => {
+test('the home section lists the olympiads, opened by «Apri» on their editions', async t => {
   const page = await mount(t, ({ OlimanagerOlympiads }) => React.createElement(OlimanagerOlympiads, { ready: true, expired: false }));
   assert.equal(page.document.querySelector('h1').textContent, 'Olimpiadi scientifiche');
-  assert.deepEqual(page.links(), [['Olimpiadi della Matematica', '/olimanager/olimat']]);
+  assert.deepEqual(page.links().map(([text]) => text), ['Apri']);
+  assert.deepEqual(page.rows(), [['Olimpiadi della Matematica', '/olimanager/olimat']]);
 });
 
 test('the home section shows Olimanager errors inside the section', async t => {
@@ -133,7 +137,7 @@ for (const [expired, message] of [[false, /Devi rifare il login/], [true, /sessi
 
 test('the editions page lists the editions by school year, latest first, with the olympiad in the breadcrumbs', async t => {
   const page = await mount(t, ({ OlimanagerEditions }) => React.createElement(OlimanagerEditions, { olympiadId: 'olimat' }));
-  assert.deepEqual(page.links(), [['2026/2027', '/olimanager/olimat/olimat27'], ['2025/2026', '/olimanager/olimat/olimat26']]);
+  assert.deepEqual(page.rows(), [['2026/2027', '/olimanager/olimat/olimat27'], ['2025/2026', '/olimanager/olimat/olimat26']]);
   assert.deepEqual(page.lastCrumbs(), [{ label: 'olimat', title: 'Olimpiadi della Matematica' }]);
 });
 
@@ -148,14 +152,14 @@ test('the editions page shows the olympiad roles and the RI schools of each edit
   } });
   assert.deepEqual(JSON.parse(JSON.stringify(page.calls.myRoles.at(-1).variables)), { olympiadId: 'olimat' });
   assert.match(page.document.body.textContent, /validi per tutte le edizioni: OA, CD di Lucca, RD di Pisa\./);
-  const roles = [...page.document.querySelectorAll('tbody tr')].map(row => row.cells[2].textContent);
+  const roles = [...page.document.querySelectorAll('tbody tr')].map(row => row.cells[3].textContent);
   assert.deepEqual(roles, ['RI di Liceo B, Pisa PIPS02 (iscrizione non valida)', 'RI di Liceo A, Pisa PIPS01']);
 });
 
 test('without roles the editions page shows no roles', async t => {
   const page = await mount(t, ({ OlimanagerEditions }) => React.createElement(OlimanagerEditions, { olympiadId: 'olimat' }));
   assert.doesNotMatch(page.document.body.textContent, /validi per tutte le edizioni/);
-  assert.deepEqual([...page.document.querySelectorAll('tbody tr')].map(row => row.cells[2].textContent), ['', '']);
+  assert.deepEqual([...page.document.querySelectorAll('tbody tr')].map(row => row.cells[3].textContent), ['', '']);
 });
 
 test('an unknown olympiad shows an error', async t => {

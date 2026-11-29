@@ -273,7 +273,8 @@ Olimanager si può leggere (`session.olimanagerApiReady`) contiene la tabella de
 (query `olimanagerOlympiads`, aperta a ogni utente autenticato); altrimenti
 spiega che bisogna rifare il login (token non più rinnovabile o sessione senza
 scope `api`), con il pulsante «Rientra». Le
-pagine seguono i livelli:
+pagine seguono i livelli; nelle tabelle delle olimpiadi, delle edizioni e dei
+distretti si entra con il pulsante «Apri» della prima colonna:
 
 - `/olimanager/<olimpiade>`: le edizioni dell'olimpiade, dalla più recente,
   indicate con l'anno scolastico (l'edizione 2027 è «2026/2027»,
@@ -358,8 +359,8 @@ l'assenza può dipendere dai permessi.
 
 L'elenco dei distretti è una tabella: CD, numero di RD, scuole iscritte, scuole con almeno un foglio, righe
 valide/righe dei fogli del distretto e delle sue scuole, numero di avvisi e,
-nell'ultima colonna, i link ai fogli distrettuali. Il nome porta al dettaglio
-del distretto, con CD, RD, la tabella delle scuole con i loro RI e fogli e gli
+nell'ultima colonna, i link ai fogli distrettuali. Il pulsante «Apri» della
+prima colonna («azione») porta al dettaglio del distretto, con CD, RD, la tabella delle scuole con i loro RI e fogli e gli
 avvisi del distretto. Chi vede un solo distretto entra direttamente nel
 dettaglio.
 

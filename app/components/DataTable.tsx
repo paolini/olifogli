@@ -238,7 +238,7 @@ function cellClass<T>(column: Column<T>, row: T) {
     return [className, column.long && 'long'].filter(Boolean).join(' ') || undefined
 }
 
-export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtra, lead, hiddenColumnsAbove = true }: {
+export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtra, lead, hiddenColumnsAbove = true, className }: {
     table: DataTableState<T>
     rowKey: (row: T) => string
     // Plural noun of the rows, masculine: «12 / 340 download mostrati».
@@ -250,11 +250,13 @@ export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtr
     lead?: { header: ReactNode, cell: (row: T) => ReactNode }
     // false: the caller shows <HiddenColumns> elsewhere (e.g. next to its filters).
     hiddenColumnsAbove?: boolean
+    // Class of the <table>, for styles of a single table (globals.css).
+    className?: string
 }) {
     if (!table.rows.length) return <>{empty ?? null}</>
     return <>
         {hiddenColumnsAbove && table.hidden.length > 0 && <div className="mb-1"><HiddenColumns table={table} /></div>}
-        <table>
+        <table className={className}>
             <thead><tr>{lead && <th>{lead.header}</th>}{table.visibleColumns.map(column => column.sortable === false
                 ? <th key={column.key} className={column.long ? 'long' : undefined}>{column.headerContent ?? column.header}</th>
                 : <ColumnHeader key={column.key} {...table.headerProps(column)} />)}</tr></thead>

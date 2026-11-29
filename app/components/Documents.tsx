@@ -12,7 +12,7 @@ import {
     useDeleteDocumentFolderMutation, useUpdateDocumentFileMutation, useSetDocumentFilesVariantMutation, useDeleteDocumentFileMutation,
     type DocumentFolderQuery, type MyDocumentFoldersQuery,
 } from '../graphql/generated'
-import Button from './Button'
+import Button, { LinkButton } from './Button'
 import ErrorElement from './Error'
 import Loading from './Loading'
 import { HeaderBreadcrumbs, type Breadcrumb } from './BreadcrumbsProvider'
@@ -101,11 +101,6 @@ const linkClass = 'text-blue-600 hover:text-blue-800'
 
 // Downloads a file served by a route handler (Content-Disposition: attachment)
 // without leaving the page; the Next router would request it as a page.
-function download(href: string) {
-    const a = document.createElement('a')
-    a.href = href
-    a.click()
-}
 const formatSize = (size: number) => size < 1024 * 1024 ? `${Math.ceil(size / 1024)} kB` : `${(size / 1024 / 1024).toFixed(1)} MB`
 const formatDate = (date: string | Date | null | undefined) => date ? myTimestamp(date) : '—'
 // Navbar breadcrumbs: «testi», then the folder and the school.
@@ -178,27 +173,27 @@ export function HomeDocuments({ ready }: { ready: boolean }) {
     </div>
 }
 
-// One row per folder and school. When the folder is open, «Apri» opens it
-// for the school (the files to download are there).
+// One row per folder and school. «Apri» (first column) opens the folder for
+// the school (the files to download are there); disabled outside the dates.
 function FolderList({ folders }: { folders: MyFolder[] }) {
-    const router = useRouter()
     return <table className="table-auto">
         <thead><tr className="border-b">
-            <th className="text-center p-2 pr-8">Fascicolo</th>
-            <th className="text-center p-2 pr-8">Codice</th>
-            <th className="text-center p-2 pr-8">Scuola</th>
-            <th className="text-center p-2 pr-8">Città</th>
+            <th className="text-center p-2">Azione</th>
+            <th className="text-center p-2 px-4">Gara</th>
+            <th className="text-center p-2 px-4">Codice</th>
+            <th className="text-center p-2 px-4">Scuola</th>
+            <th className="text-center p-2 px-4">Città</th>
             <th className="text-center p-2">Disponibilità</th>
         </tr></thead>
         <tbody>{folders.flatMap(folder => folder.schools.map(school => <tr key={`${folder._id}-${school.code}`}>
-            <td className="p-2 pr-8 long">{folder.title}</td>
-            <td className="p-2 pr-8">{school.code}</td>
-            <td className="p-2 pr-8 long">{school.name}</td>
-            <td className="p-2 pr-8 long">{school.city}</td>
-            <td className="p-2 text-center">{folder.open
-                ? <><Button className="px-3" onClick={() => router.push(folderHref(folder._id, school.code))}>Apri</Button>
-                    {folder.closesAt && <span className="text-gray-600"> fino al {formatDate(folder.closesAt)}</span>}</>
-                : <span className="text-gray-600">dal {formatDate(folder.opensAt)}{folder.closesAt && ` al ${formatDate(folder.closesAt)}`}</span>}
+            <td className="p-2"><LinkButton className="px-3" href={folderHref(folder._id, school.code)}
+                disabled={!folder.open} title={folder.open ? undefined : 'Il fascicolo non è ancora disponibile'}>Apri</LinkButton></td>
+            <td className="p-2 px-4 long">{folder.title}</td>
+            <td className="p-2 px-4">{school.code}</td>
+            <td className="p-2 px-4 long">{school.name}</td>
+            <td className="p-2 px-4 long">{school.city}</td>
+            <td className="p-2 text-center text-gray-600">
+                dal {formatDate(folder.opensAt)}{folder.closesAt && ` al ${formatDate(folder.closesAt)}`}
             </td>
         </tr>))}</tbody>
     </table>
@@ -216,18 +211,18 @@ function OpenedFolder({ folderId, schoolCode }: { folderId: string, schoolCode: 
         {loading && <Loading />}
         <ErrorElement error={error} />
         {folder && <>
-            <h2 className="text-lg font-bold">{folder.title}</h2>
-            <p>{folder.schoolCode} {folder.schoolName}</p>
+            {/* Folder and school code are in the breadcrumbs. */}
+            {folder.schoolName && <h2 className="text-lg font-bold">{folder.schoolName}</h2>}
             {folder.closesAt && <p className="text-gray-600">Disponibile fino al {formatDate(folder.closesAt)}.</p>}
             {!folder.files.length && <p>Nessun file.</p>}
             {folder.files.length > 0 && <table className="table-auto">
                 <thead><tr className="border-b">
-                    <th className="text-center p-2 pr-8">File</th>
-                    <th className="text-center p-2"></th>
+                    <th className="text-center p-2">Azione</th>
+                    <th className="text-center p-2 px-4">File</th>
                 </tr></thead>
                 <tbody>{folder.files.map(file => <tr key={String(file._id)}>
-                    <td className="p-2 pr-8 long">{file.downloadName}</td>
-                    <td className="p-2"><Button className="px-3" onClick={() => download(`/documents/download/${String(file._id)}/${encodeURIComponent(folder.schoolCode)}`)}>Scarica</Button></td>
+                    <td className="p-2"><LinkButton plain className="px-3" href={`/documents/download/${String(file._id)}/${encodeURIComponent(folder.schoolCode)}`}>Scarica</LinkButton></td>
+                    <td className="p-2 px-4 long">{file.downloadName}</td>
                 </tr>)}</tbody>
             </table>}
         </>}
@@ -326,7 +321,7 @@ function FolderForm({ folder }: { folder: Folder }) {
     const [deleteFolder, deletion] = useDeleteDocumentFolderMutation({ refetchQueries: [FOLDERS], onError: () => {} })
     const saved = { title: folder.title, ri: folder.rules.some(r => r.kind === 'ri'), opensAt: toLocalInput(folder.opensAt), closesAt: toLocalInput(folder.closesAt) }
     return <section className="space-y-2">
-        <h2 className="text-lg font-bold">{folder.title}</h2>
+        {/* The title is in the breadcrumbs. */}
         <p className="text-gray-600">
             Edizione {folder.editionId} ({folder.olympiadId}) · {folderState(folder)} · creato da {folder.createdBy} il {formatDate(folder.createdOn)}
         </p>
@@ -541,7 +536,8 @@ function SchoolDownloads({ folderId, schoolCode }: { folderId: string, schoolCod
             { label: folder.data?.documentFolder?.title ?? 'fascicolo', href: folderHref(folderId) },
             { label: schoolCode ?? 'amministratori', title: 'download' },
         ]} />
-        <h2 className="text-lg font-bold">Download {schoolCode ? <>della scuola {schoolCode}</> : 'degli amministratori'}</h2>
+        {/* Folder and school (or «amministratori») are in the breadcrumbs. */}
+        <h2 className="text-lg font-bold">Download</h2>
         {loading && !data && <Loading />}
         <ErrorElement error={error} />
         {data && <DataTable rows={data.documentDownloads} columns={columns} rowKey={d => String(d._id)} unit="download" storageKey="documents.downloads"

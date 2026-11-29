@@ -1,5 +1,6 @@
 'use client'
 import classNames from 'classnames'
+import Link from 'next/link'
 
 import { ButtonHTMLAttributes, ReactNode, useState } from 'react'
 
@@ -58,4 +59,22 @@ export default function Button({
 
 function isAsync(fn: unknown) {
   return fn instanceof Object && fn.constructor.name === 'AsyncFunction'
+}
+
+// A link that looks like the default (blue) button: for navigation, so that
+// Ctrl+click and «open in a new tab» work. Disabled: a grey label, no link.
+// plain: an <a> instead of next/link, for files served by a route (downloads):
+// no client navigation and no prefetch, which would count as a download.
+export function LinkButton({ href, className, children, disabled, title, plain }: {
+  href: string, className?: string, children: ReactNode, disabled?: boolean, title?: string, plain?: boolean
+}) {
+  if (disabled) return <span role="link" aria-disabled="true" title={title}
+    className={classNames('inline-block px-1 py-1 font-medium rounded bg-gray-300 text-gray-500 cursor-not-allowed', className)}>
+    {children}
+  </span>
+  const enabledClass = classNames('inline-block px-1 py-1 font-medium transition rounded bg-blue-600 text-white hover:bg-blue-700 hover:text-white', className)
+  if (plain) return <a href={href} title={title} className={enabledClass}>{children}</a>
+  return <Link href={href} title={title} className={enabledClass}>
+    {children}
+  </Link>
 }

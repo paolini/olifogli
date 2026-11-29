@@ -2003,6 +2003,14 @@ export type UpdateWorkbookMutationVariables = Exact<{
 
 export type UpdateWorkbookMutation = { __typename?: 'Mutation', updateWorkbook?: boolean | null };
 
+export type RenameWorkbookMutationVariables = Exact<{
+  _id: Scalars['ObjectId']['input'];
+  name: Scalars['String']['input'];
+}>;
+
+
+export type RenameWorkbookMutation = { __typename?: 'Mutation', updateWorkbook?: boolean | null };
+
 export type GetWorkbookDistributionReportQueryVariables = Exact<{
   workbookId: Scalars['ObjectId']['input'];
   schema?: InputMaybe<Scalars['String']['input']>;
@@ -5261,6 +5269,38 @@ export function useUpdateWorkbookMutation(baseOptions?: Apollo.MutationHookOptio
 export type UpdateWorkbookMutationHookResult = ReturnType<typeof useUpdateWorkbookMutation>;
 export type UpdateWorkbookMutationResult = Apollo.MutationResult<UpdateWorkbookMutation>;
 export type UpdateWorkbookMutationOptions = Apollo.BaseMutationOptions<UpdateWorkbookMutation, UpdateWorkbookMutationVariables>;
+export const RenameWorkbookDocument = gql`
+    mutation RenameWorkbook($_id: ObjectId!, $name: String!) {
+  updateWorkbook(_id: $_id, name: $name)
+}
+    `;
+export type RenameWorkbookMutationFn = Apollo.MutationFunction<RenameWorkbookMutation, RenameWorkbookMutationVariables>;
+
+/**
+ * __useRenameWorkbookMutation__
+ *
+ * To run a mutation, you first call `useRenameWorkbookMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRenameWorkbookMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [renameWorkbookMutation, { data, loading, error }] = useRenameWorkbookMutation({
+ *   variables: {
+ *      _id: // value for '_id'
+ *      name: // value for 'name'
+ *   },
+ * });
+ */
+export function useRenameWorkbookMutation(baseOptions?: Apollo.MutationHookOptions<RenameWorkbookMutation, RenameWorkbookMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<RenameWorkbookMutation, RenameWorkbookMutationVariables>(RenameWorkbookDocument, options);
+      }
+export type RenameWorkbookMutationHookResult = ReturnType<typeof useRenameWorkbookMutation>;
+export type RenameWorkbookMutationResult = Apollo.MutationResult<RenameWorkbookMutation>;
+export type RenameWorkbookMutationOptions = Apollo.BaseMutationOptions<RenameWorkbookMutation, RenameWorkbookMutationVariables>;
 export const GetWorkbookDistributionReportDocument = gql`
     query GetWorkbookDistributionReport($workbookId: ObjectId!, $schema: String, $commonData: Data, $state: SheetState, $macroarea: String, $indirizzo: String, $classYear: String) {
   workbookDistributionReport(

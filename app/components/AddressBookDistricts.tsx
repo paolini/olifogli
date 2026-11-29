@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import Link from 'next/link'
 import { addressBookEntries, districtKey, districtSummary, filterDistricts, filterEntries, type AddressBookRole, type District } from '../lib/addressBookEntries'
 import { BulkActions, Person, RoleFilter, SheetLinks } from './AddressBookParts'
+import { LinkButton } from './Button'
 
 // Results of the people search shown at most; the bulk actions use them all.
 const MAX_RESULTS = 200
@@ -56,6 +57,7 @@ export default function AddressBookDistricts({ districts, districtHref, roles, s
             </table> : <p>Nessuna persona o scuola corrisponde alla ricerca.</p>}
         </> : shown.length ? <table>
             <thead><tr>
+                <th className="text-center">azione</th>
                 <th className="text-center">distretto</th><th className="text-center">CD</th>
                 <th className="text-center" title="altri responsabili di distretto">RD</th>
                 <th className="text-center" title="scuole con iscrizione valida">scuole</th>
@@ -67,7 +69,8 @@ export default function AddressBookDistricts({ districts, districtHref, roles, s
             <tbody>{shown.map(district => {
                 const summary = districtSummary(district)
                 return <tr key={districtKey(district)}>
-                    <td className="pr-3 long"><Link className="text-blue-600 hover:underline" href={districtHref(district)}>{district.name}</Link></td>
+                    <td className="pr-3"><LinkButton className="px-3" href={districtHref(district)}>Apri</LinkButton></td>
+                    <td className="pr-3 long">{district.name}</td>
                     <td className="pr-3 long">{district.coordinators.map(c => `${c.surname} ${c.name}`.trim()).join(', ')}</td>
                     <td className="pr-3 text-right">{district.admins.length}</td>
                     <td className="pr-3 text-right">{summary.schools}</td>

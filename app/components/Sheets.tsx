@@ -1,14 +1,13 @@
 import React, { useState, type Dispatch, type SetStateAction } from 'react';
 import { ObjectId } from 'bson';
 
-import Button from './Button'
+import Button, { LinkButton } from './Button'
 import { DataTableView, useDataTable, type Column, type SortState } from './DataTable'
 import Error from '@/app/components/Error'
 import { schemas } from '../lib/schema'
 import { gql } from '@apollo/client'
 import { Sheet, useDeleteSheetsMutation, useRequestOlimanagerCheckMutation, useRequestOlimanagerMatchMutation, GetSheetsQuery, useRequestOlimanagerResultsMutation, useOlimanagerUpdateExtraFieldsMutation } from '../graphql/generated';
 import { useMutation } from '@apollo/client';
-import Link from 'next/link';
 import SchoolSheetsCreation from './SheetsCreation';
 import { useRouter } from 'next/navigation';
 import { Lock, Archive, Unlock, X, TriangleAlert } from 'lucide-react';
@@ -55,8 +54,8 @@ const DECRYPT_SHEETS = gql`
     }
 `
 
-// Columns hidden until the user shows them (counters, configuration).
-const DEFAULT_HIDDEN_COLUMNS = [SHEET_CONTEST_KEY, '##anomalies', '##nScanJobs', '##nScanSheetJobs', '##nSyncedRows', '__updatedAt']
+// Columns hidden until the user shows them (name, counters, configuration).
+const DEFAULT_HIDDEN_COLUMNS = ['__name', SHEET_CONTEST_KEY, '##anomalies', '##nScanJobs', '##nScanSheetJobs', '##nSyncedRows', '__updatedAt']
 
 export default function Sheets({ sheets, profile, workbookId, refetch, adminActions }: { 
     sheets: GetSheetsQuery['sheets'], 
@@ -109,14 +108,18 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
         ({ key, header, value, descendingFirst: true })
     const stateOf = (sheet: Sheet) => sheet.locked ? 'finalizzato' : sheet.closed ? 'chiuso' : 'aperto'
     const tableColumns: Column<Sheet>[] = [
-        { key: '__name', header: 'Nome', value: sheet => sheet.name, long: true,
-            render: sheet => <Link href={`/sheet/${sheet._id}`}>{sheet.name}</Link> },
+        { key: '_open', header: 'Azione', sortable: false, hideable: false, value: () => '',
+            render: sheet => <LinkButton className="px-3" href={`/sheet/${sheet._id}`}>Apri</LinkButton> },
+        { key: '__name', header: 'Nome', value: sheet => sheet.name, long: true },
         { key: '__schema', header: 'Schema', value: sheet => sheet.schema && schemas[sheet.schema]?.header || 'unknown schema', long: true },
         ...columns.map((header): Column<Sheet> => ({
             key: header, header: header.replace('_', ' '), value: sheet => sheet.commonData?.[header] ?? '',
             // Gli attributi dei fogli sono sempre a sinistra, intestazione compresa;
-            // contatori, data e stato restano al centro.
+            // contatori, data e stato restano al centro. Le celle hanno la classe
+            // attr-<attributo> (spazi sostituiti da _), per lo stile di singole
+            // colonne in globals.css.
             long: true,
+            className: `attr-${header.replace(/\s+/g, '_')}`,
         })),
         number('##nRows', 'righe', sheet => sheet.nRows),
         number('##nValidRows', 'valide', sheet => sheet.nValidRows),
@@ -220,7 +223,7 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
                 <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets}/>
                 <Button onClick={downloadCSV}>download CSV</Button>
             </div>
-            <DataTableView table={table} rowKey={sheet => sheet._id.toString()} unit="fogli"
+            <DataTableView table={table} rowKey={sheet => sheet._id.toString()} unit="fogli" className="sheets-table"
                 lead={{
                     header: <input type="checkbox" checked={allSelected} onChange={toggleAll} />,
                     cell: sheet => <input type="checkbox" checked={selectedIdSet.has(sheet._id.toString())} onChange={e => handleCheckboxClick(sheet._id, e)} />,

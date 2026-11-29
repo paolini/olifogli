@@ -74,7 +74,11 @@ ordinamento, filtri e «Mostra più» usano `DataTable`
 (`app/components/DataTable.tsx`), con l'opzione `long` sulle colonne:
 l'allineamento è deciso per colonna, mai in base al valore della cella. Nella
 tabella dei fogli nome, schema e attributi dei fogli (`commonData`) sono a
-sinistra; contatori, data e stato al centro. Le icone
+sinistra, tranne il codice meccanografico (`codice_meccanografico` o
+`Codice_meccanografico`); contatori, data e stato al centro. Le celle degli
+attributi hanno la classe `attr-<attributo>` (spazi sostituiti da `_`), così lo stile di una
+colonna si cambia in `app/globals.css`; il foglio si apre con il
+pulsante «Apri» della prima colonna dopo le caselle di selezione (il nome non è un link). Le icone
 di ordinamento, filtro e «nascondi la colonna» compaiono al passaggio del mouse
 sull'intestazione (le icone attive restano accanto al titolo); sopra la tabella
 un pulsante «N colonne nascoste» apre l'elenco delle colonne nascoste, dove un
@@ -82,7 +86,8 @@ clic le riapre. Nascondere una
 colonna toglie il suo filtro e il suo ordinamento. Le colonne nascoste sono
 ricordate nel browser (`localStorage`, opzione `storageKey`), a partire da
 quelle nascoste di default (`defaultHidden`: nella tabella dei fogli di un
-raccoglitore il contest Olimanager e i contatori tranne righe e valide,
+raccoglitore il nome, il contest Olimanager, i contatori tranne righe e valide
+e la data di aggiornamento,
 `DEFAULT_HIDDEN_COLUMNS` in `Sheets.tsx`). La tabella dei fogli tiene invece
 filtri e ordinamento nell'URL.
 

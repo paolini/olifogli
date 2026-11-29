@@ -52,9 +52,10 @@ alle scuole finché non si apre. Un fascicolo chiuso non compare più.
 
 Chi ha fascicoli aperti o in arrivo li vede anche nella home page, nella sezione
 «Testo della gara» dopo «Partecipanti e correzione» (`HomeDocuments` in
-`app/components/Documents.tsx`): una tabella con fascicolo, codice
-meccanografico, scuola, città e disponibilità; quando il fascicolo è aperto, nella
-disponibilità compare «Apri», che apre il fascicolo per quella scuola. Senza
+`app/components/Documents.tsx`): una tabella con gara (il fascicolo), codice
+meccanografico, scuola, città e disponibilità; nella prima colonna
+«Apri» apre il fascicolo per quella scuola ed è disabilitato fuori dalle date di
+apertura e chiusura, che la disponibilità mostra sempre. Senza
 fascicoli la sezione non compare. Serve
 una sessione che legga olimpiadi-scientifiche: un login con lo scope `api`.
 

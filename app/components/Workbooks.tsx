@@ -1,13 +1,12 @@
 "use client"
 
 import { logDiagnostic } from '../lib/logging'
-import { useRouter } from 'next/navigation'
 import Error from './Error'
 import Loading from './Loading'
 import { gql, useMutation } from '@apollo/client'
 import { useGetWorkbooksQuery } from '../graphql/generated'
 import useProfile from '../lib/useProfile'
-import Button from './Button'
+import Button, { LinkButton } from './Button'
 import { useState } from 'react'
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -37,7 +36,6 @@ const DELETE_WORKBOOK = gql`
 
 export default function Workbooks() {
   const profile = useProfile()
-  const router = useRouter()
   const { loading, error, data, refetch } = useGetWorkbooksQuery()
   const [deleteWorkbook] = useMutation(DELETE_WORKBOOK, {
     refetchQueries: ['GetWorkbooks']
@@ -73,34 +71,36 @@ export default function Workbooks() {
     <table className="table-auto">
       <thead>
         <tr className="border-b">
-          <th className="p-2 pr-8 long">Nome</th>
-          <th className="text-center p-2 pr-8">Fogli</th>
-          <th className="p-2"></th>
+          <th className="text-center p-2">Azione</th>
+          <th className="text-center p-2 px-4">Gara</th>
+          <th className="text-center p-2 px-4">Fogli</th>
+          { profile?.isAdmin && <th className="text-center p-2"></th>}
         </tr>
       </thead>
       <tbody>
       {sortedWorkbooks.map((workbook) => (
         workbook && (
           <tr key={workbook._id?.toString()}>
-            <td className="p-2 pr-8 long">
+            <td className="p-2">
+              <LinkButton className="px-3" href={`/workbook/${workbook._id}`}>Apri</LinkButton>
+            </td>
+            <td className="p-2 px-4 long">
               {workbook.name}
             </td>
-            <td className="p-2 pr-8 text-gray-600 text-center">
+            <td className="p-2 px-4 text-gray-600 text-center">
               {workbook.sheetsCount}
             </td>
+            { profile?.isAdmin &&
             <td className="p-2">
-              <div className="flex gap-2">
-                <Button className="px-3" onClick={() => router.push(`/workbook/${workbook._id}`)}>Apri</Button>
-                {profile?.isAdmin && workbook.sheetsCount === 0 && workbook._id && workbook.name && (
-                  <Button
-                    onClick={() => handleDeleteWorkbook(workbook._id?.toString(), workbook.name)}
-                    className="bg-red-500 hover:bg-red-600 text-white text-sm px-2 py-1"
-                  >
-                    Elimina
-                  </Button>
-                )}
-              </div>
-            </td>
+              {workbook.sheetsCount === 0 && workbook._id && workbook.name && (
+                <Button
+                  onClick={() => handleDeleteWorkbook(workbook._id?.toString(), workbook.name)}
+                  className="bg-red-500 hover:bg-red-600 text-white text-sm px-2 py-1"
+                >
+                  Elimina
+                </Button>
+              )}
+            </td>}
           </tr>
         )
       ))}
