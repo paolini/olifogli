@@ -470,6 +470,36 @@ istituto (RI) dell'iscrizione e amministratore delle sedi: con questo account si
 prova Olifogli dal punto di vista di un RI. Su altre istanze cerca un docente
 nel database.
 
+### Un secondo RI
+
+Per provare con più RI (per esempio i [documenti](documenti.md)), dopo il setup
+completo:
+
+```sh
+npm run olimanager:setup -- --ri ri2@olimanager.it --school BIPS00401B --apply
+```
+
+Con `--ri` e `--school` (codice meccanografico) lo script fa solo questo
+(`setupRi`):
+
+- se l'utente non esiste lo registra con la mutation `register`;
+- legge il token dall'email di verifica registrata da Olimanager (query
+  `emails`, come admin) e lo conferma con `emailVerify`;
+- crea dal pannello Django il docente già verificato, così la scuola non riceve
+  l'email di verifica, e l'iscrizione della scuola all'edizione di test con lui
+  come referente.
+
+Con `--edition oligas2` la scuola viene iscritta a un'altra edizione esistente
+invece che a quella di test. L'iscrizione creata dal pannello non ha i campi
+aggiuntivi dell'edizione (`schoolExtraFields`): quelli obbligatori vanno
+compilati a mano dal pannello (`schools/schoolsubscriptionextrafieldentry`).
+
+Sullo staging la password è uguale all'email, altrimenti
+`OLIMANAGER_SETUP_RI_PASSWORD`. Sullo staging esiste già `ri2@olimanager.it`,
+RI del Liceo del Cossatese e Valle Strona (`BIPS00401B`, Cossato), nella stessa
+provincia della scuola di `ta@olimanager.it`, iscritta a `olifogli-test-2026`
+e a `oligas2`.
+
 ### Cosa viene creato
 
 La struttura comprende un'olimpiade di test, un'edizione, l'iscrizione della

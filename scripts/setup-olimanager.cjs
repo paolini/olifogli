@@ -432,6 +432,50 @@ async function setup(api, args, adminId, oauth = null, log = console.log) {
   return manifest;
 }
 
+// The verification email is stored by Olimanager: an admin reads the token from it, so no mailbox is needed.
+async function verifyRegisteredUser(api, args, email) {
+  const data = await api.graphql('{ emails { emails(editionId: null, first: 50) { edges { node { to bodyText } } } } }');
+  const body = data.emails.emails.edges.map((edge) => edge.node).find((node) => node.to.toLowerCase() === email.toLowerCase())?.bodyText || '';
+  const match = body.match(/emailverify\?email=[^&\s]+&token=([\w.-]+)/);
+  if (!match) throw new Error('Email di verifica non trovata: verificare l’account dal pannello Olimanager.');
+  const result = await api.graphql(`mutation($email:String!,$token:String!){users{emailVerify(email:$email,token:$token){__typename
+    ... on OperationInfo {messages{message}}}}}`, { email, token: match[1] });
+  mutationResult(result, 'users', 'emailVerify', 'EmailVerificationSuccess');
+  // emailVerify logs the new user in: restore the admin session.
+  await api.login(args.username, args.password);
+}
+
+async function setupRi(api, args, adminId, log = console.log) {
+  const editionId = args.edition || `olifogli-test-${args.year}`;
+  if (!await api.find('olympiads/olympiadedition', { id__exact: editionId })) throw new Error(`Edizione ${editionId} assente: eseguire prima il setup completo.`);
+  const schoolId = await api.find('schools/school', { external_id__exact: args.school });
+  if (!schoolId) throw new Error(`Scuola ${args.school} non trovata.`);
+  let userId = await api.find('users/user', { email__exact: args.ri });
+  if (!userId) {
+    log(`${args.apply ? 'Registro' : 'Da registrare'} l’utente ${args.ri}`);
+    if (args.apply) {
+      const data = await api.graphql(`mutation($data:UserRegisterInput!){users{register(data:$data){__typename
+        ... on OperationInfo {messages{message}}}}}`, { data: { email: args.ri, password: args.riPassword, name: 'Referente',
+        surname: args.school, phoneNumber: '+390000000000', fiscalCode: '', gender: 'M', gdprConsentNecessary: true,
+        gdprConsentOptional: false, gdprConsentPhoto: false, siteLink: api.origin } });
+      mutationResult(data, 'users', 'register', 'RegisterSuccess');
+      await verifyRegisteredUser(api, args, args.ri);
+      userId = await api.find('users/user', { email__exact: args.ri });
+    }
+  } else log(`Riutilizzo users/user: ${userId}`);
+  // Created from the admin, already verified: registerTeacher would email the real school.
+  const teacherId = await api.ensure('teachers/teacher', { user__id__exact: userId || 0, school__id__exact: schoolId }, {
+    user: userId || '0', school: schoolId, verified_at_0: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }), verified_at_1: '12:00:00', verified_by: adminId,
+  }, args.apply);
+  const subscriptionId = await api.ensure('schools/schoolsubscription', { school__id__exact: schoolId, edition__id__exact: editionId }, {
+    school: schoolId, edition: editionId, contact: teacherId || '0', automatic_competitor_verification: true, donation: 0,
+  }, args.apply);
+  const manifest = { origin: api.origin, applied: args.apply, editionId, schoolId, schoolExternalId: args.school, riEmail: args.ri, teacherId, subscriptionId };
+  log(JSON.stringify(manifest, null, 2));
+  if (!args.apply) log('Verifica completata. Per creare i dati aggiungere --apply.');
+  return manifest;
+}
+
 const HELP = `Setup dati Archimede e applicazione OAuth di Olimanager.
 Uso: npm run olimanager:setup -- [opzioni]
   --url URL                 URL di base (predefinito: staging)
@@ -444,6 +488,10 @@ Uso: npm run olimanager:setup -- [opzioni]
   --year ANNO               Anno dei dati di prova
   --teacher EMAIL           Docente esistente (staging: ta@olimanager.it; altrimenti selezione automatica)
   --student EMAIL           Studente esistente delle superiori
+  --ri EMAIL --school CODICE  Solo un RI aggiuntivo: registra l'utente se manca (password:
+                            OLIMANAGER_SETUP_RI_PASSWORD; staging: uguale all'email) e lo
+                            rende referente dell'iscrizione della scuola all'edizione di test
+  --edition ID              Con --ri: un'altra edizione esistente (es. oligas2)
   --output FILE             Manifest JSON senza secret
   --help                    Mostra questo messaggio`;
 
@@ -453,7 +501,7 @@ function options(argv, env) {
     apply: { type: 'boolean', default: false }, 'oauth-only': { type: 'boolean', default: false },
     'oauth-name': { type: 'string', default: 'Olifogli locale' }, 'oauth-redirect-uri': { type: 'string', default: 'http://localhost:3000/api/auth/callback/olimanager' },
     'oauth-regenerate-secret': { type: 'boolean', default: false }, year: { type: 'string', default: new Intl.DateTimeFormat('en', { timeZone: 'Europe/Rome', year: 'numeric' }).format(new Date()) },
-    teacher: { type: 'string' }, student: { type: 'string' }, output: { type: 'string' }, help: { type: 'boolean', default: false },
+    teacher: { type: 'string' }, student: { type: 'string' }, ri: { type: 'string' }, school: { type: 'string' }, edition: { type: 'string' }, output: { type: 'string' }, help: { type: 'boolean', default: false },
   } });
   const args = Object.fromEntries(Object.entries(values).map(([key, value]) => [key.replace(/-([a-z])/g, (_, char) => char.toUpperCase()), value]));
   args.year = Number(args.year);
@@ -463,6 +511,13 @@ function options(argv, env) {
   args.password = env.OLIMANAGER_SETUP_PASSWORD || (slashless(args.url) === DEFAULT_URL && args.username === 'admin@olimanager.it' ? args.username : '');
   if (!args.teacher?.trim()) args.teacher = slashless(args.url) === DEFAULT_URL ? STAGING_TEACHER : undefined;
   if (!args.help && !args.password) throw new Error('Impostare OLIMANAGER_SETUP_PASSWORD per l’istanza scelta.');
+  if (!args.ri !== !args.school) throw new Error('--ri e --school vanno indicati insieme.');
+  if (args.edition && !args.ri) throw new Error('--edition si usa solo con --ri.');
+  if (args.ri) {
+    args.school = args.school.trim().toUpperCase();
+    args.riPassword = env.OLIMANAGER_SETUP_RI_PASSWORD || (slashless(args.url) === DEFAULT_URL ? args.ri : '');
+    if (!args.help && !args.riPassword) throw new Error('Impostare OLIMANAGER_SETUP_RI_PASSWORD per l’istanza scelta.');
+  }
   return args;
 }
 
@@ -475,6 +530,7 @@ async function main(argv = process.argv.slice(2), { env = process.env, envPath =
     const api = createClient(path.join(tmp, 'cookies'), args.url);
     const adminId = await api.login(args.username, args.password);
     log('Accesso admin a Olimanager riuscito.');
+    if (args.ri) return await setupRi(api, args, adminId, log);
     const oauth = await setupOauth(api, args, adminId, log);
     if (args.oauthOnly) {
       const manifest = { origin: api.origin, applied: args.apply, oauth };
@@ -488,6 +544,6 @@ async function main(argv = process.argv.slice(2), { env = process.env, envPath =
 
 module.exports = { DEFAULT_URL, STAGING_TEACHER, Olimanager, adminForm, setFields, isoDate, mutationResult, loadProjectEnv,
   verifyOauthSecret, printEnvChanges, setupOauth,
-  archimedeContests, archimedeRows, setup, options, main };
+  archimedeContests, archimedeRows, setup, setupRi, options, main };
 
 if (require.main === module) main().catch((error) => { console.error(`Errore: ${error.message}`); process.exitCode = 1; });

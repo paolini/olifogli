@@ -452,3 +452,52 @@ test('date parsing and unexpected mutation payloads fail clearly', () => {
   assert.throws(() => setup.isoDate('31/02/2010'), /data di nascita/);
   assert.throws(() => setup.mutationResult({ participants: { create: { __typename: 'OperationInfo', messages: [{ message: 'permission denied' }] } } }, 'participants', 'create', 'Success'), /permission denied/);
 });
+
+class RiAPI {
+  constructor() { this.objects = new Map([['olympiads/olympiadedition', '1'], ['schools/school', '41']]); this.creations = []; this.calls = []; this.logins = []; }
+  async find(model) { return this.objects.get(model) ?? null; }
+  async ensure(model, filters, values, apply) {
+    if (!this.objects.has(model) && apply) { this.objects.set(model, String(100 + this.creations.length)); this.creations.push([model, { ...values }]); }
+    return this.objects.get(model) ?? null;
+  }
+  async login(email, password) { this.logins.push([email, password]); return '1'; }
+  async graphql(query, variables) {
+    this.calls.push([query, variables]);
+    if (query.includes('register')) return { users: { register: { __typename: 'RegisterSuccess' } } };
+    if (query.includes('emails')) return { emails: { emails: { edges: [{ node: { to: 'other@example.invalid', bodyText: 'emailverify?email=x&token=wrong' } },
+      { node: { to: 'RI@example.invalid', bodyText: '(https://s.invalid/emailverify?email=ri%40example.invalid&token=aa.bb-c_d)' } }] } } };
+    if (query.includes('emailVerify')) { this.objects.set('users/user', '7'); return { users: { emailVerify: { __typename: 'EmailVerificationSuccess' } } }; }
+    throw new Error('Unexpected GraphQL call');
+  }
+}
+const riArgs = (overrides = {}) => ({ year: 2026, apply: true, ri: 'ri@example.invalid', school: 'TEST0002', riPassword: 'synthetic-ri', username: 'admin@example.invalid', password: 'synthetic', ...overrides });
+
+test('additional RI: registers, verifies with the stored token, restores admin, creates verified teacher and subscription', async () => {
+  const api = new RiAPI();
+  const manifest = await setup.setupRi(api, riArgs(), '1', noop);
+  assert.equal(api.calls.find(([query]) => query.includes('register'))[1].data.password, 'synthetic-ri');
+  assert.equal(api.calls.find(([query]) => query.includes('emailVerify'))[1].token, 'aa.bb-c_d');
+  assert.deepEqual(api.logins, [['admin@example.invalid', 'synthetic']]);
+  assert.deepEqual(api.creations.map(([model]) => model), ['teachers/teacher', 'schools/schoolsubscription']);
+  assert.equal(api.creations[0][1].user, '7');
+  assert.ok(api.creations[0][1].verified_at_0);
+  assert.equal(api.creations[1][1].contact, manifest.teacherId);
+  await setup.setupRi(api, riArgs(), '1', noop);
+  assert.equal(api.creations.length, 2);
+  assert.equal(api.calls.filter(([query]) => query.includes('register')).length, 1);
+});
+
+test('additional RI preview writes nothing; missing edition fails', async () => {
+  const api = new RiAPI();
+  await setup.setupRi(api, riArgs({ apply: false }), '1', noop);
+  assert.deepEqual([api.creations.length, api.calls.length], [0, 0]);
+  api.objects.delete('olympiads/olympiadedition');
+  await assert.rejects(setup.setupRi(api, riArgs(), '1', noop), /setup completo/);
+});
+
+test('--ri needs --school and a password outside staging', () => {
+  assert.throws(() => setup.options(['--ri', 'ri@example.invalid'], {}), /insieme/);
+  const parsed = setup.options(['--ri', 'ri@example.invalid', '--school', ' test0002 '], {});
+  assert.deepEqual([parsed.school, parsed.riPassword], ['TEST0002', 'ri@example.invalid']);
+  assert.throws(() => setup.options(['--url', 'http://localhost:8000', '--ri', 'ri@example.invalid', '--school', 'X'], { OLIMANAGER_SETUP_PASSWORD: 'synthetic' }), /RI_PASSWORD/);
+});
