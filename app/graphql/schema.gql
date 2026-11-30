@@ -594,6 +594,8 @@ type DocumentFolder {
   olympiadId: String!
   editionId: String!
   rules: [DocumentRule!]!
+  """Codici meccanografici delle scuole che non aprono il fascicolo anche se la regola lo consente"""
+  excludedSchools: [String!]!
   """Senza data di apertura il fascicolo non è disponibile"""
   opensAt: Timestamp
   """Senza data di chiusura non chiude"""
@@ -763,8 +765,8 @@ type Mutation {
   deleteWorkerFileGroup(kind: String!, jobId: ObjectId): WorkerFileDeletion!
   """Solo amministratori: crea un fascicolo, senza regole e senza date."""
   addDocumentFolder(title: String!, olympiadId: String!, editionId: String!): DocumentFolder!
-  """Solo amministratori: sostituisce titolo, regole e date (null: nessuna data)."""
-  updateDocumentFolder(_id: ObjectId!, title: String!, rules: [DocumentRuleInput!]!, opensAt: Timestamp, closesAt: Timestamp): DocumentFolder!
+  """Solo amministratori: sostituisce titolo, regole, scuole escluse e date (null: nessuna data)."""
+  updateDocumentFolder(_id: ObjectId!, title: String!, rules: [DocumentRuleInput!]!, excludedSchools: [String!]!, opensAt: Timestamp, closesAt: Timestamp): DocumentFolder!
   """Solo amministratori: solo se nessuna scuola ha ancora aperto il fascicolo."""
   deleteDocumentFolder(_id: ObjectId!): Boolean!
   """Solo amministratori: cambia nome scaricato e plico di un file."""

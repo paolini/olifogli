@@ -263,6 +263,7 @@ export type DocumentFolder = {
     olympiadId: string
     editionId: string
     rules: DocumentRule[] // vuoto: solo gli amministratori
+    excludedSchools?: string[] // codici meccanografici che non aprono il fascicolo anche se la regola lo consente
     opensAt?: Date | null // senza data di apertura il fascicolo non è disponibile
     closesAt?: Date | null // senza data di chiusura non chiude
     createdBy: string // email; solo informativo

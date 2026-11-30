@@ -46,6 +46,15 @@ test('RI open only folders of the editions they have valid subscriptions to', ()
   const file = { editionId: 'olimat27', rules: [{ kind: 'ri' }] };
   assert.deepEqual(plain(documents.documentSchoolCodes(file, schools)), ['LUPS01', 'PIPS01']);
   assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, rules: [] }, schools)), []);
+  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, excludedSchools: ['PIPS01'] }, schools)), ['LUPS01']);
+  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, excludedSchools: [] }, schools)), ['LUPS01', 'PIPS01']);
+});
+
+test('excluded school codes are normalized, without duplicates', () => {
+  assert.deepEqual(plain(documents.parseSchoolCodes(null)), []);
+  assert.deepEqual(plain(documents.parseSchoolCodes(['pips01', ' LUPS01 ', 'PIPS01', ''])), ['LUPS01', 'PIPS01']);
+  assert.deepEqual(plain(documents.parseSchoolCodes('pips01, lups01;\nPIPS02')), ['LUPS01', 'PIPS01', 'PIPS02']);
+  assert.throws(() => documents.parseSchoolCodes(['PI-PS01']), /codice meccanografico non valido/);
 });
 
 test('the least assigned alternative is chosen, ties at random', () => {

@@ -44,7 +44,7 @@ const OPEN_FOLDER = gql`
 `
 const FOLDER_FIELDS = gql`
     fragment DocumentFolderFields on DocumentFolder {
-        _id title olympiadId editionId rules { kind } opensAt closesAt open createdBy createdOn updatedOn
+        _id title olympiadId editionId rules { kind } excludedSchools opensAt closesAt open createdBy createdOn updatedOn
         files { _id filename downloadName variant size sha256 uploadedBy uploadedOn nDownloads inUse }
         variants { name nFiles nSchools }
         nSchools nDownloads
@@ -74,8 +74,8 @@ const ADD_FOLDER = gql`
     }
 `
 const UPDATE_FOLDER = gql`
-    mutation UpdateDocumentFolder($_id: ObjectId!, $title: String!, $rules: [DocumentRuleInput!]!, $opensAt: Timestamp, $closesAt: Timestamp) {
-        updateDocumentFolder(_id: $_id, title: $title, rules: $rules, opensAt: $opensAt, closesAt: $closesAt) { ...DocumentFolderFields }
+    mutation UpdateDocumentFolder($_id: ObjectId!, $title: String!, $rules: [DocumentRuleInput!]!, $excludedSchools: [String!]!, $opensAt: Timestamp, $closesAt: Timestamp) {
+        updateDocumentFolder(_id: $_id, title: $title, rules: $rules, excludedSchools: $excludedSchools, opensAt: $opensAt, closesAt: $closesAt) { ...DocumentFolderFields }
     }
     ${FOLDER_FIELDS}
 `
@@ -315,11 +315,12 @@ function FolderForm({ folder }: { folder: Folder }) {
     const router = useRouter()
     const [title, setTitle] = useState(folder.title)
     const [ri, setRi] = useState(folder.rules.some(r => r.kind === 'ri'))
+    const [excluded, setExcluded] = useState(folder.excludedSchools.join('\n'))
     const [opensAt, setOpensAt] = useState(toLocalInput(folder.opensAt))
     const [closesAt, setClosesAt] = useState(toLocalInput(folder.closesAt))
     const [updateFolder, { error }] = useUpdateDocumentFolderMutation({ onError: () => {} })
     const [deleteFolder, deletion] = useDeleteDocumentFolderMutation({ refetchQueries: [FOLDERS], onError: () => {} })
-    const saved = { title: folder.title, ri: folder.rules.some(r => r.kind === 'ri'), opensAt: toLocalInput(folder.opensAt), closesAt: toLocalInput(folder.closesAt) }
+    const saved = { title: folder.title, ri: folder.rules.some(r => r.kind === 'ri'), excluded: folder.excludedSchools.join('\n'), opensAt: toLocalInput(folder.opensAt), closesAt: toLocalInput(folder.closesAt) }
     return <section className="space-y-2">
         {/* The title is in the breadcrumbs. */}
         <p className="text-gray-600">
@@ -331,6 +332,11 @@ function FolderForm({ folder }: { folder: Folder }) {
             <input className={`border p-1 ${unsaved(title !== saved.title)}`} value={title} onChange={e => setTitle(e.target.value)} />
             <label>Chi apre</label>
             <label className={unsaved(ri !== saved.ri)}><input type="checkbox" checked={ri} onChange={e => setRi(e.target.checked)} /> RI di un’iscrizione valida all’edizione (altrimenti solo amministratori)</label>
+            <label className="self-start">Scuole escluse</label>
+            <div>
+                <textarea rows={3} className={`border p-1 w-48 font-mono ${unsaved(excluded !== saved.excluded)}`} value={excluded} onChange={e => setExcluded(e.target.value)} />
+                <div className="text-gray-600">codici meccanografici, uno per riga: i loro RI non aprono il fascicolo</div>
+            </div>
             <label>Apertura</label>
             <div><input type="datetime-local" className={`border p-1 ${unsaved(opensAt !== saved.opensAt)}`} value={opensAt} onChange={e => setOpensAt(e.target.value)} /> <span className="text-gray-600">senza data non è disponibile</span></div>
             <label>Chiusura</label>
@@ -340,6 +346,7 @@ function FolderForm({ folder }: { folder: Folder }) {
             <Button onClick={async () => {
                 await updateFolder({ variables: {
                     _id: folder._id, title, rules: ri ? [{ kind: 'ri' }] : [],
+                    excludedSchools: excluded.split(/[\s,;]+/).filter(Boolean),
                     opensAt: fromLocalInput(opensAt), closesAt: fromLocalInput(closesAt),
                 } })
             }}>Salva</Button>
