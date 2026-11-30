@@ -371,7 +371,7 @@ function SheetBody({sheet,profile}: {
         { (tab === 'table' || tab === 'edit') && csvImport &&
             <CsvImport sheetId={sheet._id} schemaName={sheet.schema} done={() => setCsvImport(false)}/>
         }
-        { tab === 'scans' && <div className="mx-2">
+        { tab === 'scans' && <div className="mx-2 pb-16">
             <GlobalMessage name={`scan_info_${sheet.schema}`} title="istruzioni" collapsed={true} />
             <ScansSheetExport sheet={sheet} rows={data.rows} />
             <div className="my-8"/>
