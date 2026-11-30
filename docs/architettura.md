@@ -89,7 +89,9 @@ quelle nascoste di default (`defaultHidden`: nella tabella dei fogli di un
 raccoglitore il nome, il contest Olimanager, i contatori tranne righe e valide
 e la data di aggiornamento,
 `DEFAULT_HIDDEN_COLUMNS` in `Sheets.tsx`). La tabella dei fogli tiene invece
-filtri e ordinamento nell'URL.
+filtri e ordinamento nell'URL. Con al più 10 fogli (`COMPACT_MAX_SHEETS`) sopra
+la tabella dei fogli c'è solo il totale di fogli e righe, senza la barra dei
+filtri (`SheetsFilter`, che allora non si applica) né il download CSV.
 
 ## Dati
 

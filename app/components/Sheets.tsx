@@ -57,6 +57,9 @@ const DECRYPT_SHEETS = gql`
 // Columns hidden until the user shows them (name, counters, configuration).
 const DEFAULT_HIDDEN_COLUMNS = ['__name', SHEET_CONTEST_KEY, '##anomalies', '##nScanJobs', '##nScanSheetJobs', '##nSyncedRows', '__updatedAt']
 
+// Fino a questo numero di fogli l'elenco non mostra la barra dei filtri.
+const COMPACT_MAX_SHEETS = 10
+
 export default function Sheets({ sheets, profile, workbookId, refetch, adminActions }: { 
     sheets: GetSheetsQuery['sheets'], 
     profile?: { isAdmin?: boolean|null, email?: string } | null,
@@ -88,8 +91,12 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
     type Sheet = GetSheetsQuery['sheets'][number]
 
     const allSheets: Sheet[] = sheets;
+    // Con pochi fogli la barra dei filtri (e il download CSV) non compare:
+    // solo il totale di fogli e righe. I filtri della barra, che non si
+    // potrebbero togliere, non si applicano.
+    const compact = sheets.length <= COMPACT_MAX_SHEETS
     // Filtri sopra la tabella (schema, stato, …); quelli per colonna li applica la tabella.
-    const stateFilteredSheets = filterSheets(filterState, sheets);
+    const stateFilteredSheets = compact ? sheets : filterSheets(filterState, sheets);
 
     // Colonne dei dati comuni presenti nei fogli, più quelle con un filtro attivo.
     const columnsSet = new Set<string>()
@@ -219,10 +226,14 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
             <div className="bg-alert">Nessun foglio disponibile</div>
         ) : (
             <>
-            <div className="flex justify-between mb-2 items-start">
-                <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets}/>
-                <Button onClick={downloadCSV}>download CSV</Button>
-            </div>
+            {compact
+                ? <div className="mb-2">
+                    {pluralize(sheets.length, 'foglio', 'fogli')} con {pluralize(sheets.reduce((sum, s) => sum + s.nRows, 0), 'riga', 'righe')}
+                </div>
+                : <div className="flex justify-between mb-2 items-start">
+                    <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets}/>
+                    <Button onClick={downloadCSV}>download CSV</Button>
+                </div>}
             <DataTableView table={table} rowKey={sheet => sheet._id.toString()} unit="fogli" className="sheets-table"
                 lead={{
                     header: <input type="checkbox" checked={allSelected} onChange={toggleAll} />,
