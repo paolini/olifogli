@@ -46,11 +46,23 @@ test('RI open only folders of the editions they have valid subscriptions to', ()
   const file = { editionId: 'olimat27', rules: [{ kind: 'ri' }] };
   assert.deepEqual(plain(documents.documentSchoolCodes(file, schools)), ['LUPS01', 'PIPS01']);
   assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, rules: [] }, schools)), []);
-  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, excludedSchools: ['PIPS01'] }, schools)), ['LUPS01']);
-  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, excludedSchools: [] }, schools)), ['LUPS01', 'PIPS01']);
+  const codes = ['pips01', 'PIPS02', 'PIPS03'];
+  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, schoolMode: 'all', schoolCodes: codes }, schools)), ['LUPS01', 'PIPS01']);
+  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, schoolMode: 'only', schoolCodes: codes }, schools)), ['PIPS01']);
+  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, schoolMode: 'only', schoolCodes: [] }, schools)), []);
+  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, schoolMode: 'except', schoolCodes: codes }, schools)), ['LUPS01']);
+  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, schoolMode: 'except', schoolCodes: [] }, schools)), ['LUPS01', 'PIPS01']);
+  assert.deepEqual(plain(documents.documentSchoolCodes({ ...file, rules: [], schoolMode: 'only', schoolCodes: codes }, schools)), []);
 });
 
-test('excluded school codes are normalized, without duplicates', () => {
+test('the school mode is all, only or except', () => {
+  assert.equal(documents.parseSchoolMode(null), 'all');
+  assert.equal(documents.parseSchoolMode('only'), 'only');
+  assert.equal(documents.parseSchoolMode('except'), 'except');
+  assert.throws(() => documents.parseSchoolMode('toString'), /scelta delle scuole non valida/);
+});
+
+test('listed school codes are normalized, without duplicates', () => {
   assert.deepEqual(plain(documents.parseSchoolCodes(null)), []);
   assert.deepEqual(plain(documents.parseSchoolCodes(['pips01', ' LUPS01 ', 'PIPS01', ''])), ['LUPS01', 'PIPS01']);
   assert.deepEqual(plain(documents.parseSchoolCodes('pips01, lups01;\nPIPS02')), ['LUPS01', 'PIPS01', 'PIPS02']);

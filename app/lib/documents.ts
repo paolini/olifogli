@@ -28,7 +28,22 @@ export function normalizeSchoolCode(code: string): string {
 
 type RoleSchool = { editionId: string, code: string, valid: boolean }
 
-// The excluded schools of a folder, as the administrator writes them: codes
+// Which schools the rule admits: all of them, only the listed ones, or all
+// except the listed ones. Saving 'all' clears the list.
+export type DocumentSchoolMode = 'all' | 'only' | 'except'
+export const DOCUMENT_SCHOOL_MODES: Record<DocumentSchoolMode, string> = {
+    all: 'tutte',
+    only: 'solo quelle elencate',
+    except: 'tutte tranne quelle elencate',
+}
+
+export function parseSchoolMode(mode: string | null | undefined): DocumentSchoolMode {
+    if (!mode) return 'all'
+    if (!Object.hasOwn(DOCUMENT_SCHOOL_MODES, mode)) throw new Error(`scelta delle scuole non valida: ${mode}`)
+    return mode as DocumentSchoolMode
+}
+
+// The listed schools of a folder, as the administrator writes them: codes
 // separated by spaces, commas, semicolons or new lines; normalized, without
 // duplicates, sorted.
 export function parseSchoolCodes(codes: string[] | string | null | undefined): string[] {
@@ -42,17 +57,19 @@ export function parseSchoolCodes(codes: string[] | string | null | undefined): s
 
 // School codes for which the user may open the folder: those of the valid
 // subscriptions to the folder's edition of which the user is the contact (RI),
-// except the excluded schools.
+// filtered by the folder's school mode and list.
 export function documentSchoolCodes(
-    file: { editionId: string, rules: { kind: string }[], excludedSchools?: string[] | null },
+    file: { editionId: string, rules: { kind: string }[], schoolMode?: string | null, schoolCodes?: string[] | null },
     schools: RoleSchool[],
 ): string[] {
     if (!file.rules.some(rule => rule.kind === 'ri')) return []
-    const excluded = new Set((file.excludedSchools || []).map(normalizeSchoolCode))
+    const mode = file.schoolMode || 'all'
+    const listed = new Set((file.schoolCodes || []).map(normalizeSchoolCode))
+    const admitted = (code: string) => mode === 'only' ? listed.has(code) : mode === 'except' ? !listed.has(code) : true
     const codes = schools
         .filter(school => school.editionId === file.editionId && school.valid)
         .map(school => normalizeSchoolCode(school.code))
-        .filter(code => code && !excluded.has(code))
+        .filter(code => code && admitted(code))
     return [...new Set(codes)].sort()
 }
 

@@ -9,7 +9,7 @@ import {
 } from '@/app/lib/mongodb'
 import { assignFolderVariant, documentFilePath } from '@/app/lib/documentsServer'
 import {
-    documentSchoolCodes, filesForVariant, folderVariants, isDocumentOpen, normalizeSchoolCode, normalizeVariant, parseDocumentRules, parseSchoolCodes,
+    documentSchoolCodes, filesForVariant, folderVariants, isDocumentOpen, normalizeSchoolCode, normalizeVariant, parseDocumentRules, parseSchoolCodes, parseSchoolMode,
 } from '@/app/lib/documents'
 import { loadMyRoles } from '@/app/lib/olimanagerRoles'
 import { appLog } from '@/app/lib/appLog'
@@ -43,7 +43,7 @@ async function withDetails(folders: DocumentFolder[]) {
             return { ...f, nDownloads: d?.n ?? 0, inUse: !!d?.nSchool || (!!f.variant && schools(f.variant) > 0) }
         })
         return {
-            ...folder, excludedSchools: folder.excludedSchools ?? [], open: isDocumentOpen(folder, now), files: folderFiles,
+            ...folder, schoolMode: folder.schoolMode ?? 'all', schoolCodes: folder.schoolCodes ?? [], open: isDocumentOpen(folder, now), files: folderFiles,
             variants: folderVariants(folderFiles).map(name => ({
                 name, nFiles: folderFiles.filter(f => f.variant === name).length, nSchools: schools(name),
             })),
@@ -211,7 +211,7 @@ export async function addDocumentFolder(_: unknown, args: { title: string, olymp
     const folder: DocumentFolder = {
         _id: new ObjectId(), title: required(args.title, 'nome'),
         olympiadId: required(args.olympiadId, 'olimpiade'), editionId: required(args.editionId, 'edizione'),
-        rules: [], excludedSchools: [], opensAt: null, closesAt: null,
+        rules: [], schoolMode: 'all', schoolCodes: [], opensAt: null, closesAt: null,
         createdBy: user.email, createdOn: now, updatedBy: user.email, updatedOn: now,
     }
     await (await getDocumentFoldersCollection()).insertOne(folder)
@@ -220,15 +220,16 @@ export async function addDocumentFolder(_: unknown, args: { title: string, olymp
 }
 
 export async function updateDocumentFolder(_: unknown, args: {
-    _id: ObjectId, title: string, rules: { kind: string }[], excludedSchools: string[], opensAt?: Date | null, closesAt?: Date | null,
+    _id: ObjectId, title: string, rules: { kind: string }[], schoolMode: string, schoolCodes: string[], opensAt?: Date | null, closesAt?: Date | null,
 }, context: Context) {
     const user = await get_authenticated_user(context)
     check_admin(user)
     await findFolder(args._id)
-    let rules, excludedSchools
+    let rules, schoolMode, schoolCodes
     try {
         rules = parseDocumentRules(args.rules)
-        excludedSchools = parseSchoolCodes(args.excludedSchools)
+        schoolMode = parseSchoolMode(args.schoolMode)
+        schoolCodes = schoolMode === 'all' ? [] : parseSchoolCodes(args.schoolCodes)
     } catch (error) {
         throw new UserInputError((error as Error).message)
     }
@@ -236,11 +237,11 @@ export async function updateDocumentFolder(_: unknown, args: {
     const closesAt = validDate(args.closesAt, 'chiusura')
     if (opensAt && closesAt && closesAt <= opensAt) throw new UserInputError('la chiusura deve seguire l’apertura')
     const folder = await (await getDocumentFoldersCollection()).findOneAndUpdate({ _id: args._id }, { $set: {
-        title: required(args.title, 'nome'), rules, excludedSchools, opensAt, closesAt, updatedBy: user.email, updatedOn: new Date(),
+        title: required(args.title, 'nome'), rules, schoolMode, schoolCodes, opensAt, closesAt, updatedBy: user.email, updatedOn: new Date(),
     } }, { returnDocument: 'after' })
     if (!folder) throw new UserInputError('fascicolo inesistente')
     appLog('documents.folder_updated', {
-        folderId: folder._id.toString(), rules: rules.map(r => r.kind), excludedSchools,
+        folderId: folder._id.toString(), rules: rules.map(r => r.kind), schoolMode, schoolCodes,
         opensAt: opensAt?.toISOString() ?? null, closesAt: closesAt?.toISOString() ?? null,
     }, { userId: user._id })
     return (await withDetails([folder]))[0]

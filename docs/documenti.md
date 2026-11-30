@@ -66,14 +66,19 @@ una sessione che legga olimpiadi-scientifiche: un login con lo scope `api`.
 - Le regole sono un elenco: basta soddisfarne una. Per ora c'è un solo tipo,
   `ri`: referente di un'iscrizione **valida** all'edizione del fascicolo. Con
   l'elenco vuoto vedono il fascicolo solo gli amministratori.
-- Le **scuole escluse** (`excludedSchools`, codici meccanografici) non aprono
-  il fascicolo anche se la regola lo consente: i loro RI non lo vedono, né
-  nella pagina dei testi né nella home, e non scaricano i file
-  (`documentSchoolCodes`). Nel modulo del fascicolo si scrivono uno per riga
-  (vanno bene anche spazi, virgole o punti e virgola); `parseSchoolCodes` li
-  porta in maiuscolo e rifiuta i codici con caratteri diversi da lettere e
-  cifre. Escludere una scuola che ha già aperto il fascicolo non toglie il
-  plico assegnato né i download registrati: blocca solo gli accessi successivi.
+- La scelta **Scuole** (`schoolMode`) restringe la regola con un elenco di
+  codici meccanografici (`schoolCodes`): «tutte» (`all`, il default), «solo
+  quelle elencate» (`only`: un elenco vuoto non ammette nessuno) o «tutte
+  tranne quelle elencate» (`except`). Con «tutte» il modulo nasconde l'elenco e
+  salvando lo cancella: un elenco che non conta e non si vede sarebbe
+  fuorviante. Le scuole non ammesse non vedono il fascicolo, né nella
+  pagina dei testi né nella home, e non scaricano i file
+  (`documentSchoolCodes`); senza la regola `ri` la scelta non ha effetto.
+  I codici si scrivono uno per riga (vanno bene anche spazi, virgole o punti e
+  virgola); `parseSchoolCodes` li porta in maiuscolo e rifiuta i codici con
+  caratteri diversi da lettere e cifre. Togliere l'accesso a una scuola che ha
+  già aperto il fascicolo non toglie il plico assegnato né i download
+  registrati: blocca solo gli accessi successivi.
 - Nessun altro vede niente: né OA né CD/RD, né supervisori di Olifogli.
 
 I ruoli si leggono da olimpiadi-scientifiche a ogni richiesta (`loadMyRoles`,
@@ -81,7 +86,7 @@ I ruoli si leggono da olimpiadi-scientifiche a ogni richiesta (`loadMyRoles`,
 OAuth dell'utente; la pagina richiede quindi lo scope `api`. Un RI di più scuole
 apre il fascicolo per ciascuna (`/documents?folder=<id>&school=<codice>`).
 
-Le regole, le scuole escluse e le date si possono cambiare in qualsiasi
+Le regole, le scuole ammesse e le date si possono cambiare in qualsiasi
 momento; ogni modifica è registrata nei log applicativi
 (`documents.folder_updated`).
 
