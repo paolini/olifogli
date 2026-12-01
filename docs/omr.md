@@ -125,11 +125,26 @@ studente con `sheet_name` e i dati della riga. Il PDF generato si scarica da
 La linguetta **Gestione lettura ottica** del foglio ha tre sezioni, nell'ordine
 delle operazioni: **Generazione fogli-risposta a lettura ottica** (solo per i
 responsabili del foglio), **Fogli-risposta generati** e **Caricamento
-scansioni**. Nella prima, il pulsante **Genera fogli-risposta** chiama la
-mutation senza `selectedRowIds`, quindi per tutte le righe del foglio. Per
+scansioni**. La prima mostra quante righe hanno il codice studente («ID
+studente: 37 righe su 40») e segnala i codici non validi (più di 4 cifre) e
+quelli ripetuti, confrontati come numeri. Il pulsante **Genera fogli-risposta…**
+(i puntini indicano che chiede qualcosa prima di procedere) apre un riquadro in cui si sceglie l'ordine dei fogli nel PDF: cognome e nome,
+oppure anno, sezione, cognome e nome (offerto solo se lo schema ha anno o
+sezione; l'etichetta segue i campi presenti, `classOrderLabel`). La casella
+«prima gli studenti che hanno già l'ID studente», non spuntata in partenza,
+mette in testa le righe con il codice, in ordine di codice. Poi chiama la
+mutation senza `selectedRowIds`, quindi per tutte le righe del foglio, e con
+`order` (`{ by: 'name' | 'class', idFirst }`). Con `order` il server ordina le
+righe (`sortRowsForScanSheet` in `app/lib/scanSheetOrder.ts`: ordine
+alfabetico italiano, anno numerico, valori vuoti in fondo) e assegna i codici
+mancanti in quell'ordine, con la stessa transazione di **Genera ID studenti**
+(`setStudentIds`), prima di scrivere il file per `olisheet`; il riquadro lo
+spiega quando mancano dei codici. Se poi la creazione del lavoro fallisce, i
+codici assegnati restano: sono validi e una nuova richiesta li riusa. Per
 generare i fogli solo per alcuni studenti si selezionano le righe nella
 linguetta **Inserimento dati** e si sceglie la voce di menu **Genera
-fogli-risposta per la selezione**.
+fogli-risposta per la selezione**: le pagine seguono l'ordine della tabella e
+non vengono assegnati codici.
 
 `olisheet` produce una pagina per record. In fondo al file JSONL Olifogli
 aggiunge sempre un record senza dati personali, con il solo `sheet_name`: è il

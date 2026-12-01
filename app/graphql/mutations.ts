@@ -28,8 +28,8 @@ export const OLIMANAGER_UPDATE_EXTRA_FIELDS_MUTATION = gql`
 `
 
 export const REQUEST_SCAN_SHEET_GENERATION_MUTATION = gql`
-  mutation RequestScanSheetGeneration($sheetId: ObjectId!, $selectedRowIds: [ObjectId!]) {
-    requestScanSheetGeneration(sheetId: $sheetId, selectedRowIds: $selectedRowIds)
+  mutation RequestScanSheetGeneration($sheetId: ObjectId!, $selectedRowIds: [ObjectId!], $order: ScanSheetOrder) {
+    requestScanSheetGeneration(sheetId: $sheetId, selectedRowIds: $selectedRowIds, order: $order)
   }
 `;
 

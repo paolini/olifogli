@@ -1,4 +1,5 @@
 import { gql } from "@apollo/client";
+import { useState } from "react";
 import { useSubscription } from "@apollo/client";
 import { Row, ScanSheetJob, Sheet, useDeleteScanSheetJobMutation, useRequestScanSheetGenerationMutation, useScanSheetJobsQuery } from "../graphql/generated"
 import Error from "./Error"
@@ -8,6 +9,8 @@ import OmrWorkerStatus from "./OmrWorkerStatus"
 import Button from "./Button"
 import { myTimestamp } from "../lib/util";
 import useProfile from "../lib/useProfile";
+import { schemas } from "../lib/schema";
+import { classOrderLabel, hasStudentId, isValidStudentId, maxStudentId, ScanSheetOrder } from "../lib/scanSheetOrder";
 
 const _ = gql`
     query scanSheetJobs($sheetId: ObjectId!) {
@@ -45,6 +48,33 @@ function jobContent(job: Pick<ScanSheetJob, 'nRows' | 'nBlankSheets'>) {
     return nBlankSheets === 0 ? students : `${students} + ${blank}`
 }
 
+// Student ids of the rows: how many have one, how many olisheet would reject
+// (more than 4 digits) and which are repeated (compared as numbers, as the scan matching does).
+function studentIdStats(rows: Row[]) {
+    const withId = rows.filter(row => hasStudentId(row.data?.id))
+    const invalid = withId.filter(row => !isValidStudentId(row.data?.id)).length
+    const counts = new Map<string, number>()
+    for (const row of withId) {
+        const key = isValidStudentId(row.data?.id) ? String(Number(row.data.id)) : String(row.data.id).trim()
+        counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    const duplicates = [...counts].filter(([, n]) => n > 1).map(([id]) => id)
+    return { nWithId: withId.length, invalid, duplicates }
+}
+
+function StudentIdSummary({ rows }: { rows: Row[] }) {
+    const { nWithId, invalid, duplicates } = studentIdStats(rows)
+    return <div className="my-2">
+        <p>ID studente: {nWithId} {rows.length === 1 ? 'riga' : 'righe'} su {rows.length}</p>
+        {invalid > 0 && <p className="text-red-700">
+            {invalid === 1 ? 'Un ID studente non è valido' : `${invalid} ID studente non sono validi`}: devono essere numeri di al massimo 4 cifre.
+        </p>}
+        {duplicates.length > 0 && <p className="text-red-700">
+            ID studente ripetuti: {duplicates.slice(0, 10).join(', ')}{duplicates.length > 10 ? '…' : ''}.
+        </p>}
+    </div>
+}
+
 export default function ScansPdfExport({sheet, rows}:{
     sheet: Sheet
     rows: Row[]
@@ -63,18 +93,14 @@ export default function ScansPdfExport({sheet, rows}:{
     const [deleteJob, { loading: deleteLoading, error: deleteError }] = useDeleteScanSheetJobMutation()
     const [requestGeneration, { loading: requestLoading, error: requestError }] = useRequestScanSheetGenerationMutation()
 
-    async function handleAllRows() {
-        const nRows = rows.length
-        const nWithoutId = rows.filter(row => !row.data?.id).length
-        const question = nRows === 1
-            ? 'Generare il foglio-risposta per l\'unico studente del foglio?'
-            : `Generare i fogli-risposta per tutti i ${nRows} studenti del foglio?`
-        const warning = nWithoutId === 0 ? ''
-            : nWithoutId === 1 ? '\n\nAttenzione: uno studente non ha un ID studente valido.'
-            : `\n\nAttenzione: ${nWithoutId} studenti non hanno un ID studente valido.`
-        if (!window.confirm(question + warning)) return
+    const [options, setOptions] = useState<ScanSheetOrder | null>(null)
+    const classLabel = classOrderLabel(schemas[sheet.schema]?.fields.map(field => field.name) ?? [])
+    const nWithoutId = rows.filter(row => !hasStudentId(row.data?.id)).length
+
+    async function handleAllRows(order: ScanSheetOrder) {
+        setOptions(null)
         // senza selectedRowIds il server prende tutte le righe del foglio
-        await requestGeneration({ variables: { sheetId: new ObjectId(sheet._id) } })
+        await requestGeneration({ variables: { sheetId: new ObjectId(sheet._id), order } })
         await refetchJobs()
     }
 
@@ -95,12 +121,40 @@ export default function ScansPdfExport({sheet, rows}:{
             <h2>Generazione fogli-risposta a lettura ottica</h2>
             <OmrWorkerStatus type="olisheet" />
             <Error error={requestError} />
+            <StudentIdSummary rows={rows} />
             <div className="flex items-center gap-2 mt-2">
-                <Button disabled={requestLoading || rows.length === 0} onClick={handleAllRows}>
-                    Genera fogli-risposta
+                <Button disabled={requestLoading || rows.length === 0 || options !== null} onClick={() => setOptions({ by: 'name', idFirst: false })}>
+                    Genera fogli-risposta…
                 </Button>
-                <span>Per generare i fogli per tutti gli studenti</span>
+                <span>Per tutti gli studenti: prima di generarli si potrà scegliere l&apos;ordine dei fogli</span>
             </div>
+            {options && <div className="my-2 p-3 border border-gray-300 rounded space-y-2" role="group" aria-label="Ordine dei fogli-risposta">
+                <p>
+                    {rows.length === 1 ? 'Il PDF conterrà il foglio-risposta dell\'unico studente del foglio.'
+                        : `Il PDF conterrà i fogli-risposta di tutti i ${rows.length} studenti del foglio, in questo ordine:`}
+                </p>
+                <label className="block">
+                    <input type="radio" name="scan-sheet-order" checked={options.by === 'name'}
+                        onChange={() => setOptions({ ...options, by: 'name' })} /> cognome e nome
+                </label>
+                {classLabel && <label className="block">
+                    <input type="radio" name="scan-sheet-order" checked={options.by === 'class'}
+                        onChange={() => setOptions({ ...options, by: 'class' })} /> {classLabel}
+                </label>}
+                <label className="block">
+                    <input type="checkbox" checked={options.idFirst}
+                        onChange={e => setOptions({ ...options, idFirst: e.target.checked })} /> prima gli studenti che hanno già l&apos;ID studente, in ordine di ID
+                </label>
+                {nWithoutId > 0 && <p>
+                    {nWithoutId === 1 ? 'Uno studente non ha l\'ID studente: riceverà' : `${nWithoutId} studenti non hanno l'ID studente: riceveranno`} automaticamente
+                    {nWithoutId === 1 ? ` l'ID ${maxStudentId(rows) + 1}` : ` nuovi ID, da ${maxStudentId(rows) + 1} in poi, nell'ordine scelto`}.
+                    Gli ID già presenti non cambiano.
+                </p>}
+                <div className="flex gap-2">
+                    <Button disabled={requestLoading} onClick={() => handleAllRows(options)}>Genera</Button>
+                    <Button variant="secondary" onClick={() => setOptions(null)}>Annulla</Button>
+                </div>
+            </div>}
             <p className="my-2">
                 Se si desidera generare i fogli-risposta solo per alcuni studenti, nella
                 pagina INSERIMENTO DATI selezionare gli studenti interessati e scegliere

@@ -78,7 +78,7 @@ function fixture() {
     sheets: [{ _id: sheetId, workbookId, schema: 'test', permissions: [], commonData: {}, nRows: 3, nValidRows: 2, nSyncedRows: 1, anomalies: 3 }],
     workbooks: [{ _id: workbookId, commonData: {} }],
     rows: [row('', 1, true), row('', 2, false), row('errore', 0, false)],
-    row_history: [], deleted_sheets: [],
+    row_history: [], deleted_sheets: [], scan_sheet_jobs: [], spool: [],
     inTransaction: false,
   };
   const log = [];
@@ -89,11 +89,12 @@ function fixture() {
     getRowsCollection: async () => collection('rows', store, log),
     getRowHistoryCollection: async () => collection('row_history', store, log),
     getWorkbooksCollection: async () => collection('workbooks', store, log),
+    getScanSheetJobsCollection: async () => collection('scan_sheet_jobs', store, log),
     getDb: async () => ({ collection: name => collection(name, store, log) }),
     async withTransaction(run) {
       store.inTransaction = true;
       // Shallow copies keep the ObjectId instances (structuredClone drops their prototype).
-      const backup = Object.fromEntries(Object.entries(store).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.map(d => ({ ...d }))]));
+      const backup = Object.fromEntries(Object.entries(store).filter(([k, v]) => Array.isArray(v) && k !== 'spool').map(([k, v]) => [k, v.map(d => ({ ...d }))]));
       try { return await run(SESSION); }
       catch (error) { Object.assign(store, backup); throw error; }
       finally { store.inTransaction = false; }
@@ -116,11 +117,17 @@ function fixture() {
     const source = ts.transpileModule(readFileSync(filename, 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
     }).outputText;
-    vm.runInNewContext(source, { exports, console, structuredClone, require(id) {
+    vm.runInNewContext(source, { exports, console, structuredClone, Intl, process: { env: {} }, require(id) {
       if (id.endsWith('/mongodb') && id.startsWith('@')) return database;
       if (id === 'mongodb' || id === 'bson' || id === 'apollo-server-errors') return require(id);
       if (id.endsWith('/pubsub')) return { TOPICS: new Proxy({}, { get: (_, n) => x => `${String(n)}.${x}` }), workbookUpdatedPayload: () => ({ workbookUpdated: true }) };
       if (id.endsWith('/appLog')) return { appLog() {} };
+      if (id === '@/app/lib/scanSheetOrder') return load('app/lib/scanSheetOrder.ts');
+      if (id === '@/app/lib/spool') return { async stageSpoolFile(dir, filename, data) {
+        const file = { dir, filename, data, published: false, discarded: false };
+        store.spool.push(file);
+        return { async publish() { file.published = true; }, async discard() { file.discarded = true; } };
+      } };
       if (id.endsWith('/schema')) return { schemas: { test: schema } };
       if (id === '../types' || id.endsWith('/models') || id === '../generated') return {};
       if (id.startsWith('./') || id.startsWith('../../lib/')) {
@@ -459,4 +466,36 @@ test('student ids: rows of other sheets are ignored and editing rights are requi
   assert.equal(other.data.id, undefined);
   f.store.users[0].isAdmin = false;
   await assert.rejects(f.call('generateStudentIds', { sheetId: f.sheetId }), error => error.extensions?.code === 'FORBIDDEN');
+});
+
+test('requestScanSheetGeneration with an order sorts the rows and assigns the missing ids in that order', async () => {
+  const f = withIdField(fixture());
+  f.schema.name = 'test';
+  f.store.sheets[0].name = 'Foglio';
+  const [a, b, c] = f.store.rows;
+  Object.assign(a.data, { surname: 'Rossi', name: 'Anna', classYear: '2', classSection: 'A' });
+  Object.assign(b.data, { surname: 'Bianchi', name: 'Luca', classYear: '1', classSection: 'B', id: '5' });
+  Object.assign(c.data, { surname: 'Àlberti', name: 'Zoe', classYear: '2', classSection: 'A' });
+  const records = () => f.store.spool.at(-1).data.split('\n').map(line => JSON.parse(line));
+
+  // By name: Àlberti, Bianchi, Rossi; the new ids follow the largest (5).
+  assert.equal(await f.call('requestScanSheetGeneration', { sheetId: f.sheetId, order: { by: 'name', idFirst: false } }), true);
+  assert.deepEqual(records().map(r => [r.surname, r.id]), [['Àlberti', '6'], ['Bianchi', '5'], ['Rossi', '7'], [undefined, undefined]]);
+  assert.equal(f.store.spool.at(-1).published, true);
+  assert.equal(f.store.scan_sheet_jobs.length, 1);
+
+  // By class, ids first: Bianchi (5), Àlberti (6), Rossi (7); no new ids.
+  await f.call('requestScanSheetGeneration', { sheetId: f.sheetId, order: { by: 'class', idFirst: true } });
+  assert.deepEqual(records().map(r => r.surname), ['Bianchi', 'Àlberti', 'Rossi', undefined]);
+  // By class only: 1B before 2A.
+  a.data.id = ''; c.data.id = '';
+  await f.call('requestScanSheetGeneration', { sheetId: f.sheetId, order: { by: 'class', idFirst: false } });
+  assert.deepEqual(records().map(r => [r.surname, r.id]), [['Bianchi', '5'], ['Àlberti', '6'], ['Rossi', '7'], [undefined, undefined]]);
+
+  // Without an order (selection from the table): given order, no ids assigned.
+  a.data.id = '';
+  await f.call('requestScanSheetGeneration', { sheetId: f.sheetId, selectedRowIds: [a._id, b._id] });
+  assert.deepEqual(records().map(r => [r.surname, r.id]), [['Rossi', ''], ['Bianchi', '5'], [undefined, undefined]]);
+
+  await assert.rejects(f.call('requestScanSheetGeneration', { sheetId: f.sheetId, order: { by: 'age', idFirst: false } }), /non valido/);
 });

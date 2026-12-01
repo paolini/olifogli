@@ -263,6 +263,7 @@ export type Mutation = {
   requestOlimanagerImport: OlimanagerJob;
   requestOlimanagerMatch: OlimanagerJob;
   requestOlimanagerResults: OlimanagerJob;
+  /** Accoda la generazione dei fogli-risposta (olisheet) per le righe indicate, nel loro ordine (senza selectedRowIds tutte le righe del foglio). Con order le righe sono ordinate e gli ID studente mancanti vengono assegnati in quell'ordine. */
   requestScanSheetGeneration?: Maybe<Scalars['Boolean']['output']>;
   /** Chi può modificare le righe del foglio: ripristina le voci dello storico indicate (righe cancellate o versioni precedenti). Restituisce il numero di voci ripristinate. */
   restoreRowHistory: Scalars['Int']['output'];
@@ -520,6 +521,7 @@ export type MutationRequestOlimanagerResultsArgs = {
 
 
 export type MutationRequestScanSheetGenerationArgs = {
+  order?: InputMaybe<ScanSheetOrder>;
   selectedRowIds?: InputMaybe<Array<Scalars['ObjectId']['input']>>;
   sheetId: Scalars['ObjectId']['input'];
 };
@@ -1227,6 +1229,14 @@ export type ScanSheetJob = {
   sheetId: Scalars['ObjectId']['output'];
   status: Scalars['String']['output'];
   timestamp: Scalars['Timestamp']['output'];
+};
+
+/** Ordine dei fogli-risposta nel PDF (app/lib/scanSheetOrder.ts). */
+export type ScanSheetOrder = {
+  /** name: cognome e nome; class: anno, sezione, cognome e nome */
+  by: Scalars['String']['input'];
+  /** Prima le righe che hanno già l'ID studente, in ordine di ID */
+  idFirst: Scalars['Boolean']['input'];
 };
 
 export type ScoreDistributionItem = {
@@ -2185,6 +2195,7 @@ export type OlimanagerUpdateExtraFieldsMutation = { __typename?: 'Mutation', oli
 export type RequestScanSheetGenerationMutationVariables = Exact<{
   sheetId: Scalars['ObjectId']['input'];
   selectedRowIds?: InputMaybe<Array<Scalars['ObjectId']['input']> | Scalars['ObjectId']['input']>;
+  order?: InputMaybe<ScanSheetOrder>;
 }>;
 
 
@@ -6122,8 +6133,12 @@ export type OlimanagerUpdateExtraFieldsMutationHookResult = ReturnType<typeof us
 export type OlimanagerUpdateExtraFieldsMutationResult = Apollo.MutationResult<OlimanagerUpdateExtraFieldsMutation>;
 export type OlimanagerUpdateExtraFieldsMutationOptions = Apollo.BaseMutationOptions<OlimanagerUpdateExtraFieldsMutation, OlimanagerUpdateExtraFieldsMutationVariables>;
 export const RequestScanSheetGenerationDocument = gql`
-    mutation RequestScanSheetGeneration($sheetId: ObjectId!, $selectedRowIds: [ObjectId!]) {
-  requestScanSheetGeneration(sheetId: $sheetId, selectedRowIds: $selectedRowIds)
+    mutation RequestScanSheetGeneration($sheetId: ObjectId!, $selectedRowIds: [ObjectId!], $order: ScanSheetOrder) {
+  requestScanSheetGeneration(
+    sheetId: $sheetId
+    selectedRowIds: $selectedRowIds
+    order: $order
+  )
 }
     `;
 export type RequestScanSheetGenerationMutationFn = Apollo.MutationFunction<RequestScanSheetGenerationMutation, RequestScanSheetGenerationMutationVariables>;
@@ -6143,6 +6158,7 @@ export type RequestScanSheetGenerationMutationFn = Apollo.MutationFunction<Reque
  *   variables: {
  *      sheetId: // value for 'sheetId'
  *      selectedRowIds: // value for 'selectedRowIds'
+ *      order: // value for 'order'
  *   },
  * });
  */
@@ -6434,6 +6450,7 @@ export type ResolversTypes = {
   ScanMessage: ResolverTypeWrapper<ScanMessage>;
   ScanResults: ResolverTypeWrapper<Omit<ScanResults, '_id' | 'jobId'> & { _id: ResolversTypes['ObjectId'], jobId: ResolversTypes['ObjectId'] }>;
   ScanSheetJob: ResolverTypeWrapper<Omit<ScanSheetJob, '_id' | 'sheetId'> & { _id: ResolversTypes['ObjectId'], sheetId: ResolversTypes['ObjectId'] }>;
+  ScanSheetOrder: ScanSheetOrder;
   ScoreDistributionItem: ResolverTypeWrapper<ScoreDistributionItem>;
   Setting: ResolverTypeWrapper<Omit<Setting, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
   Sheet: ResolverTypeWrapper<Omit<Sheet, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
@@ -6524,6 +6541,7 @@ export type ResolversParentTypes = {
   ScanMessage: ScanMessage;
   ScanResults: Omit<ScanResults, '_id' | 'jobId'> & { _id: ResolversParentTypes['ObjectId'], jobId: ResolversParentTypes['ObjectId'] };
   ScanSheetJob: Omit<ScanSheetJob, '_id' | 'sheetId'> & { _id: ResolversParentTypes['ObjectId'], sheetId: ResolversParentTypes['ObjectId'] };
+  ScanSheetOrder: ScanSheetOrder;
   ScoreDistributionItem: ScoreDistributionItem;
   Setting: Omit<Setting, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
   Sheet: Omit<Sheet, '_id'> & { _id: ResolversParentTypes['ObjectId'] };

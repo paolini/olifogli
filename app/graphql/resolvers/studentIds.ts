@@ -7,6 +7,7 @@ import { ObjectId } from 'mongodb'
 import { Context } from '../types'
 import { get_authenticated_user, check_user_can_edit_rows } from './utils'
 import { rowCounters } from './rowTrash'
+import { hasStudentId, maxStudentId } from '@/app/lib/scanSheetOrder'
 
 /**
  * Assigns (or clears) the student id (`data.id`, used to match the scanned
@@ -39,14 +40,10 @@ export async function setStudentIds(sheetId: ObjectId, rowIds: ObjectId[] | null
         const selected = rowIds
             ? [...new Set(rowIds.map(id => id.toString()))].map(id => byId.get(id)).filter(row => row !== undefined)
             : all
-        const hasId = (id: unknown) => typeof id === 'string' ? id.trim() !== '' : id !== undefined && id !== null
-        const targets = selected.filter(row => mode === 'generate' ? !hasId(row.data?.id) : hasId(row.data?.id))
+        const targets = selected.filter(row => mode === 'generate' ? !hasStudentId(row.data?.id) : hasStudentId(row.data?.id))
         if (targets.length === 0) return 0
 
-        let nextId = all.reduce((max, row) => {
-            const id = parseInt(String(row.data?.id ?? ''), 10)
-            return isNaN(id) ? max : Math.max(max, id)
-        }, 0) + 1
+        let nextId = maxStudentId(all) + 1
 
         const updatedOn = new Date()
         const totals = { nValidRows: 0, anomalies: 0 }

@@ -6,6 +6,8 @@ import { ObjectId } from 'mongodb'
 import { MutationRequestScanSheetGenerationArgs } from '../generated'
 import { schemas } from '@/app/lib/schema'
 import { stageSpoolFile } from '@/app/lib/spool'
+import { hasStudentId, isScanSheetOrder, sortRowsForScanSheet } from '@/app/lib/scanSheetOrder'
+import { setStudentIds } from './studentIds'
 
 export default async function requestScanSheetGeneration(_: unknown, args: MutationRequestScanSheetGenerationArgs, context: Context): Promise<boolean> {
   const user = await get_authenticated_user(context)
@@ -28,13 +30,31 @@ export default async function requestScanSheetGeneration(_: unknown, args: Mutat
   // altrimenti prendo tutte le righe del foglio
   if (rowIds) $match['_id'] = { $in: rowIds }
 
-  const rows = await rowsCollection.find($match).toArray()
+  if (args.order != null && !isScanSheetOrder(args.order)) throw new Error('Ordinamento dei fogli-risposta non valido')
+
+  let rows = await rowsCollection.find($match).toArray()
 
   // riordina le righe nell'ordine specificato in selectedRowIds
-  const rowMap = new Map(rows.map(r => [r._id.toString(), r]))
-  const orderedRows = rowIds 
+  let rowMap = new Map(rows.map(r => [r._id.toString(), r]))
+  let orderedRows = rowIds 
     ? rowIds.map(rid => rowMap.get(rid.toString())!).filter(r => r)
     : rows
+
+  // With an order (from the «Gestione lettura ottica» tab) the rows are sorted
+  // and the missing student ids are assigned in that order, after the largest
+  // one, in one transaction (setStudentIds). The ids stay even if the job
+  // cannot be created: they are valid ids, and a new request reuses them.
+  if (args.order) {
+    orderedRows = sortRowsForScanSheet(orderedRows, args.order)
+    const missing = orderedRows.filter(row => !hasStudentId(row.data?.id))
+    if (missing.length > 0 && schema.fields.some(field => field.name === 'id')) {
+      const { changed } = await setStudentIds(sheet._id, missing.map(row => row._id), 'generate', context)
+      appLog('student_ids.generated', { count: changed, sheetId: sheet._id.toString() }, { userId: user._id })
+      rows = await rowsCollection.find({ _id: { $in: orderedRows.map(row => row._id) } }).toArray()
+      rowMap = new Map(rows.map(r => [r._id.toString(), r]))
+      orderedRows = orderedRows.map(row => rowMap.get(row._id.toString())!).filter(r => r)
+    }
+  }
 
   // In fondo al PDF va un foglio bianco da fotocopiare per i partecipanti non
   // registrati: un record senza dati personali, con il solo nome del foglio

@@ -7,7 +7,15 @@ const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { ObjectId } = require('bson');
 
-function page(file, { profile = null, pdfJobs = null } = {}) {
+function loadScanSheetOrder() {
+  const mod = {};
+  vm.runInNewContext(ts.transpileModule(readFileSync('app/lib/scanSheetOrder.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, { exports: mod, Intl });
+  return mod;
+}
+
+function page(file, { profile = null, pdfJobs = null, rows = [] } = {}) {
   const sheet = { _id: new ObjectId(), schema: 'example', permissions: [{ email: 'manager@example.com', role: 'manager' }] };
   const job = { _id: new ObjectId(), sheetId: sheet._id,
     timestamp: new Date(), messages: [{ status: 'completed', message: 'done', timestamp: new Date() }] };
@@ -30,7 +38,8 @@ function page(file, { profile = null, pdfJobs = null } = {}) {
     './OmrWorkerStatus': { __esModule: true, default: ({ type }) => 'worker:' + type },
     '../lib/util': { myTimestamp: () => 'date', pluralize: () => '' },
     '../lib/useProfile': { __esModule: true, default: () => profile },
-    '../lib/schema': { schemas: { example: { scans_to_data_dict: () => ({}) } } },
+    '../lib/schema': { schemas: { example: { scans_to_data_dict: () => ({}), fields: [{ name: 'id' }, { name: 'classYear' }] } } },
+    '../lib/scanSheetOrder': loadScanSheetOrder(),
   };
   const generated = {
     useAddRowMutation: () => [() => {}, {}], usePatchRowMutation: () => [() => {}, {}],
@@ -57,7 +66,7 @@ function page(file, { profile = null, pdfJobs = null } = {}) {
     if (Object.hasOwn(dependencies, id)) return dependencies[id];
     throw new Error('Unexpected dependency: ' + id);
   } });
-  const html = renderToStaticMarkup(React.createElement(exports.default, { sheet, data_rows: [], rows: [] }));
+  const html = renderToStaticMarkup(React.createElement(exports.default, { sheet, data_rows: [], rows }));
   return { subscriptions, queries, refreshed, sheet, job, html };
 }
 
@@ -103,7 +112,7 @@ test('generated PDFs can be deleted only by sheet managers and admins', () => {
 
 test('only sheet managers and admins can request answer sheets', () => {
   const file = 'app/components/ScansSheetExport.tsx';
-  for (const label of ['Genera fogli-risposta<', 'Genera foglio vuoto']) {
+  for (const label of ['Genera fogli-risposta…<', 'Genera foglio vuoto']) {
     assert.ok(!page(file).html.includes(label));
     assert.ok(!page(file, { profile: { email: 'other@example.com', isAdmin: false } }).html.includes(label));
     assert.ok(page(file, { profile: { email: 'manager@example.com', isAdmin: false } }).html.includes(label));
@@ -123,4 +132,13 @@ test('generated PDFs show how many student and blank pages they contain', () => 
   assert.ok(html.includes('1 studente + 1 foglio vuoto'));
   assert.ok(html.includes('Solo foglio vuoto'));
   assert.ok(html.includes('—'));
+});
+
+test('the answer sheet tab counts the student ids and flags invalid and repeated ones', () => {
+  const rows = [{ data: { id: '1' } }, { data: { id: '001' } }, { data: { id: '12345' } }, { data: { id: '' } }, { data: {} }];
+  const { html } = page('app/components/ScansSheetExport.tsx', { profile: { email: 'manager@example.com' }, rows });
+  assert.ok(html.includes('ID studente: 3 righe su 5'));
+  assert.ok(html.includes('Un ID studente non è valido'));
+  assert.ok(html.includes('ID studente ripetuti: 1.'));
+  assert.ok(html.includes('Genera fogli-risposta…'));
 });

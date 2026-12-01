@@ -3,6 +3,14 @@ scalar ObjectId
 scalar JSON
 scalar Data
 
+"""Ordine dei fogli-risposta nel PDF (app/lib/scanSheetOrder.ts)."""
+input ScanSheetOrder {
+  """name: cognome e nome; class: anno, sezione, cognome e nome"""
+  by: String!
+  """Prima le righe che hanno già l'ID studente, in ordine di ID"""
+  idFirst: Boolean!
+}
+
 enum SheetState {
   open
   closed_or_locked
@@ -803,7 +811,8 @@ type Mutation {
   validateRows(sheetId: ObjectId!): Int
   
   deleteScan(jobId: ObjectId!): Boolean
-  requestScanSheetGeneration(sheetId: ObjectId!, selectedRowIds: [ObjectId!]): Boolean
+  """Accoda la generazione dei fogli-risposta (olisheet) per le righe indicate, nel loro ordine (senza selectedRowIds tutte le righe del foglio). Con order le righe sono ordinate e gli ID studente mancanti vengono assegnati in quell'ordine."""
+  requestScanSheetGeneration(sheetId: ObjectId!, selectedRowIds: [ObjectId!], order: ScanSheetOrder): Boolean
   """Responsabili del foglio: cancella una generazione di fogli risposte e i suoi file PDF."""
   deleteScanSheetJob(jobId: ObjectId!): Boolean
 
