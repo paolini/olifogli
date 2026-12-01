@@ -268,7 +268,10 @@ selezionabili.
 
 ## Sezione Olimanager e rubrica di CD, RD e RI
 
-Dopo «Partecipanti e correzione» e «Testo della gara» la home mostra la sezione «Olimpiadi scientifiche». Se
+Dopo «Testo della gara» e «Partecipanti e correzione» la home mostra agli
+amministratori di Olifogli la sezione «⚙ Olimpiadi scientifiche»; agli altri
+utenti no, ma le pagine `/olimanager/…` restano raggiungibili dal loro
+indirizzo, con le autorizzazioni descritte sotto. Se
 Olimanager si può leggere (`session.olimanagerApiReady`) contiene la tabella delle olimpiadi
 (query `olimanagerOlympiads`, aperta a ogni utente autenticato); altrimenti
 spiega che bisogna rifare il login (token non più rinnovabile o sessione senza

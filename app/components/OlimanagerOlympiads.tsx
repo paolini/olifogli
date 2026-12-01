@@ -41,11 +41,12 @@ export function useOlympiads() {
     return useOlimanagerOlympiadsQuery()
 }
 
-// Home page section: the olympiads when Olimanager can be read (ready: a valid
-// token with the api scope), otherwise how to log in to read it.
+// Home page section, only for Olifogli administrators (hence the gear): the
+// olympiads when Olimanager can be read (ready: a valid token with the api
+// scope), otherwise how to log in to read it.
 export function OlimanagerOlympiads({ ready, expired }: { ready: boolean, expired: boolean }) {
     return <div className="p-4 space-y-4">
-        <h1>Olimpiadi scientifiche</h1>
+        <h1>⚙ Olimpiadi scientifiche</h1>
         {ready ? <OlympiadsTable />
             : <OlimanagerLogin expired={expired} intro="Per vedere i dati di olimpiadi-scientifiche (rubrica di CD, RD e RI)." />}
     </div>
