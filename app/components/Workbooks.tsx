@@ -42,8 +42,6 @@ export default function Workbooks() {
     </div>
   }
 
-  const sortedWorkbooks = [...workbooks].reverse()
-
   return <div className="p-4 space-y-4">
     <h1>Partecipanti e correzione</h1>
     <table className="table-auto">
@@ -55,7 +53,7 @@ export default function Workbooks() {
         </tr>
       </thead>
       <tbody>
-      {sortedWorkbooks.map((workbook) => (
+      {workbooks.map((workbook) => (
         workbook && (
           <tr key={workbook._id?.toString()}>
             <td className="p-2">
