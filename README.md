@@ -199,8 +199,15 @@ Compose del server lo prevede (vedi
 [docs/deploy.md](docs/deploy.md#migrazioni-del-database)); altrimenti le
 applica ogni istanza all'avvio.
 
-Le versioni si segnano con un tag annotato, per esempio
-`git tag -a v1.10.0 -m "Olifogli 1.10.0"` seguito da `git push origin v1.10.0`.
-I tag non avviano la CI: il numero di versione delle immagini viene da
-`package.json`.
+Le nuove versioni si creano con `npm version`, su `develop`:
+
+```sh
+npm version patch   # oppure minor / major
+git push origin develop --follow-tags
+```
+
+`npm version` aggiorna `package.json` e `package-lock.json`, fa il commit (con
+messaggio il numero di versione, per esempio `2.0.7`) e crea il tag annotato
+`v2.0.7`; `--follow-tags` manda su GitHub il ramo insieme al tag. I tag non
+avviano la CI: il numero di versione delle immagini viene da `package.json`.
 
