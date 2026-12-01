@@ -113,21 +113,21 @@ const olimat = { label: 'olimat', href: '/olimanager/olimat', title: 'Olimpiadi 
 
 test('the home section lists the olympiads, opened by «Apri» on their editions', async t => {
   const page = await mount(t, ({ OlimanagerOlympiads }) => React.createElement(OlimanagerOlympiads, { ready: true, expired: false }));
-  assert.equal(page.document.querySelector('h1').textContent, 'Olimpiadi scientifiche');
+  assert.equal(page.document.querySelector('h1').textContent, '⚙ Olimpiadi scientifiche');
   assert.deepEqual(page.links().map(([text]) => text), ['Apri']);
   assert.deepEqual(page.rows(), [['Olimpiadi della Matematica', '/olimanager/olimat']]);
 });
 
 test('the home section shows Olimanager errors inside the section', async t => {
   const page = await mount(t, ({ OlimanagerOlympiads }) => React.createElement(OlimanagerOlympiads, { ready: true, expired: false }), { olympiadsError: new Error('non raggiungibile') });
-  assert.equal(page.document.querySelector('h1').textContent, 'Olimpiadi scientifiche');
+  assert.equal(page.document.querySelector('h1').textContent, '⚙ Olimpiadi scientifiche');
   assert.equal(page.document.querySelector('[role="alert"]').textContent, 'non raggiungibile');
 });
 
 for (const [expired, message] of [[false, /Devi rifare il login/], [true, /sessione di olimpiadi-scientifiche è scaduta/]]) {
   test(`without a usable Olimanager token the home section asks to log in (expired ${expired}), without querying`, async t => {
     const page = await mount(t, ({ OlimanagerOlympiads }) => React.createElement(OlimanagerOlympiads, { ready: false, expired }));
-    assert.equal(page.document.querySelector('h1').textContent, 'Olimpiadi scientifiche');
+    assert.equal(page.document.querySelector('h1').textContent, '⚙ Olimpiadi scientifiche');
     assert.match(page.document.querySelector('p').textContent, message);
     assert.ok([...page.document.querySelectorAll('button')].some(b => b.textContent === 'Rientra'));
     assert.equal(page.document.querySelector('table'), null);
