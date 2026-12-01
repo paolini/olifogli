@@ -515,7 +515,10 @@ i dati dei fogli accessibili:
 - **Partecipanti**: scuole e alunni per indirizzo (`schoolsByIndirizzo`: le
   scuole per codice meccanografico, contate una volta anche con fogli di
   biennio e triennio; gli alunni sono le righe valide, `nValidRows`) e
-  distribuzioni per età e anno di corso;
+  distribuzioni per età e anno di corso. L'età è l'anno della gara
+  (`contest_year` del raccoglitore, altrimenti l'anno corrente) meno l'anno di
+  nascita, letto da `gg/mm/aaaa` (`birthYear` in
+  `workbookAgeDistributionReport.ts`);
 - **Configurazione**: campi `commonData` del raccoglitore ed eliminazione. Sotto
   l'editor, «Variabili riconosciute» descrive le variabili lette dal codice
   (`app/components/WorkbookVariablesHelp.tsx`): aggiornare l'elenco quando se ne

@@ -11,7 +11,7 @@ const SECTIONS: { title: string, variables: Variable[] }[] = [
         variables: [
             {
                 name: 'contest_year',
-                description: <>Anno della gara (es. <code>2026</code>). Serve a segnalare le date di nascita con età anomale. È l&apos;unica variabile visibile anche ai docenti.</>,
+                description: <>Anno della gara (es. <code>2026</code>). Serve a segnalare le date di nascita con età anomale e a calcolare l&apos;età nella linguetta «Partecipanti». È l&apos;unica variabile visibile anche ai docenti.</>,
             },
         ],
     },

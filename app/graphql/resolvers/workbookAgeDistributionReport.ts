@@ -1,5 +1,5 @@
 import { Context } from '../types'
-import { getRowsCollection } from '@/app/lib/mongodb'
+import { getRowsCollection, getWorkbooksCollection } from '@/app/lib/mongodb'
 import { QueryWorkbookAgeDistributionReportArgs, AgeDistributionReport, AgeDistributionItem } from '../generated'
 import { ObjectId, WithId } from 'mongodb'
 import { Sheet } from '@/app/lib/models'
@@ -14,6 +14,12 @@ export default async function workbookAgeDistributionReport(
     const allSheets = await getAllSheets(new ObjectId(workbookId), schema || null, commonData || {}, state || '', context, { macroarea, indirizzo })
     const allSchemas = Array.from(new Set(allSheets.map(s => s.schema)))
 
+    // Ages refer to the contest year of the workbook (as the «Età inconsueta»
+    // warning of the birth date field), or to the current year if it is not set.
+    const workbook = await (await getWorkbooksCollection()).findOne({ _id: new ObjectId(workbookId) })
+    const contestYear = parseInt(workbook?.commonData?.contest_year ?? '', 10)
+    const referenceYear = Number.isFinite(contestYear) ? contestYear : new Date().getFullYear()
+
     const reports: AgeDistributionReport[] = []
 
     for (const schema of allSchemas) {  
@@ -21,7 +27,7 @@ export default async function workbookAgeDistributionReport(
             const sheets = allSheets.filter(s => s.schema === schema)
             reports.push({
                 schema,
-                ...await generateAgeDistributionReport(sheets)
+                ...await generateAgeDistributionReport(sheets, referenceYear)
             })
         }
     }
@@ -29,7 +35,16 @@ export default async function workbookAgeDistributionReport(
     return reports
 }
 
-async function generateAgeDistributionReport(sheets: WithId<Sheet>[]) {
+// Year of a birth date as stored by DateField (gg/mm/aaaa), or in ISO form
+// (aaaa-mm-gg). `new Date()` must not be used: it reads 05/12/2010 as May 12
+// and 25/05/2010 as an invalid date.
+export function birthYear(value: unknown): number | null {
+    if (typeof value !== 'string') return null
+    const match = value.trim().match(/^\d{1,2}\/\d{1,2}\/(\d{4})$/) ?? value.trim().match(/^(\d{4})-\d{1,2}-\d{1,2}$/)
+    return match ? Number(match[1]) : null
+}
+
+async function generateAgeDistributionReport(sheets: WithId<Sheet>[], referenceYear: number) {
     const rowsCollection = await getRowsCollection() // Ottieni la collezione delle righe
     const sheetIds = sheets.map(s => s._id)
     const items: AgeDistributionItem[] = []
@@ -38,14 +53,6 @@ async function generateAgeDistributionReport(sheets: WithId<Sheet>[]) {
     const rows = await rowsCollection.find({
         sheetId: { $in: sheetIds }
     }).toArray()
-
-    const currentYear = new Date().getFullYear()
-
-    // Raggruppa
-    function getAge(date: Date): number {
-        const year = date.getFullYear()
-        return currentYear - year
-    }
 
     const ageMap = new Map<number, number>()
     const classYearMap = new Map([1, 2, 3, 4, 5].map(year => [year, 0]))
@@ -57,10 +64,9 @@ async function generateAgeDistributionReport(sheets: WithId<Sheet>[]) {
             const classYear = Number(classYearValue)
             classYearMap.set(classYear, classYearMap.get(classYear)! + 1)
         } else unknownClassYearRows++
-        const birthDateValue = row.data?.birthDate
-        const birthDate = new Date(birthDateValue)
-        if (isNaN(birthDate.getTime())) continue // Salta date non valide
-        let age = getAge(birthDate)
+        const year = birthYear(row.data?.birthDate)
+        if (year === null) continue // Salta date mancanti o non valide
+        let age = referenceYear - year
         if (age < 0) age = 0;
         if (age > 100) age = 100; // Limita età massima a 100
         ageMap.set(age, (ageMap.get(age) || 0) + 1)

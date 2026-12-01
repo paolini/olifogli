@@ -25,7 +25,7 @@ const source = ts.transpileModule(readFileSync(path.join(__dirname, '../app/grap
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 
-function fixture(rows, sheets = [{ _id: new ObjectId(), schema: 'archimede_biennio' }], realFilters = false) {
+function fixture(rows, sheets = [{ _id: new ObjectId(), schema: 'archimede_biennio' }], realFilters = false, workbookCommonData = {}) {
   const calls = [];
   const exports = {};
   const workbookId = new ObjectId();
@@ -66,7 +66,9 @@ function fixture(rows, sheets = [{ _id: new ObjectId(), schema: 'archimede_bienn
         calls.push(args);
         return realFilters ? helpers.getAllSheets(...args) : sheets;
       } };
-      if (name === '@/app/lib/mongodb') return { async getRowsCollection() { return {
+      if (name === '@/app/lib/mongodb') return { async getWorkbooksCollection() { return {
+        async findOne(query) { return String(query._id) === String(workbookId) ? { _id: workbookId, commonData: workbookCommonData } : null; },
+      }; }, async getRowsCollection() { return {
         find(query) {
           const allowed = query.sheetId.$in.map(String);
           return { async toArray() { return rows.filter(row => allowed.includes(String(row.sheetId ?? sheets[0]._id))); } };
@@ -101,6 +103,21 @@ test('class years include all participants independently of birth date and prese
   assert.deepEqual(report.classYearItems, [1, 2, 3, 4, 5].map((classYear, i) => ({ classYear, rows: [1, 2, 1, 0, 1][i] })));
   assert.equal(report.unknownClassYearRows, 3);
   assert.equal(report.classYearItems.reduce((sum, item) => sum + item.rows, report.unknownClassYearRows), 8);
+});
+
+test('birth dates stored as gg/mm/aaaa give the age at the contest year, whatever the day', async () => {
+  const rows = [
+    { data: { classYear: '1', birthDate: '25/05/2011' } }, // day > 12: an invalid date for new Date()
+    { data: { classYear: '1', birthDate: '05/12/2011' } },
+    { data: { classYear: '1', birthDate: '31/12/2010' } },
+    { data: { classYear: '1', birthDate: '' } },
+  ];
+  const [report] = await fixture(rows, undefined, false, { contest_year: '2025' }).run();
+  assert.deepEqual(report.items, [{ age: 14, rows: 2 }, { age: 15, rows: 1 }]);
+  assert.equal(report.unknownAgeRows, 1);
+  // Without the contest year the current year (2026 in the fixture) is used.
+  const [current] = await fixture(rows).run();
+  assert.deepEqual(current.items, [{ age: 15, rows: 2 }, { age: 16, rows: 1 }]);
 });
 
 test('schema, district and state selections restrict both distributions through the real sheet filter', async () => {
