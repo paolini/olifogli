@@ -1,5 +1,5 @@
 import { ObjectId } from "bson"
-import { CreateSheetsMutation, DeleteRowsMutation, PatchRowMutation, RequestScanSheetGenerationMutation, Row, Sheet, useDeleteRowsMutation, useRequestOlimanagerResultsMutation, useRequestOlimanagerCheckMutation, useRequestOlimanagerMatchMutation, useCreateSheetsMutation, usePatchRowMutation, useRequestScanSheetGenerationMutation, useOlimanagerUpdateExtraFieldsMutation, useRestoreRowHistoryMutation, MutationRequestOlimanagerCheckArgs, MutationRequestOlimanagerMatchArgs, MutationCreateSheetsArgs, MutationRequestOlimanagerResultsArgs, MutationRequestScanSheetGenerationArgs, MutationPatchRowArgs, MutationDeleteRowsArgs, MutationOlimanagerUpdateExtraFieldsArgs } from "../graphql/generated"
+import { CreateSheetsMutation, DeleteRowsMutation, PatchRowMutation, RequestScanSheetGenerationMutation, Row, Sheet, useDeleteRowsMutation, useRequestOlimanagerResultsMutation, useRequestOlimanagerCheckMutation, useRequestOlimanagerMatchMutation, useCreateSheetsMutation, usePatchRowMutation, useRequestScanSheetGenerationMutation, useOlimanagerUpdateExtraFieldsMutation, useRestoreRowHistoryMutation, useGenerateStudentIdsMutation, useDeleteStudentIdsMutation, GenerateStudentIdsMutation, DeleteStudentIdsMutation, MutationGenerateStudentIdsArgs, MutationDeleteStudentIdsArgs, MutationRequestOlimanagerCheckArgs, MutationRequestOlimanagerMatchArgs, MutationCreateSheetsArgs, MutationRequestOlimanagerResultsArgs, MutationRequestScanSheetGenerationArgs, MutationPatchRowArgs, MutationDeleteRowsArgs, MutationOlimanagerUpdateExtraFieldsArgs } from "../graphql/generated"
 import Schema from "../lib/schema/Schema"
 import Checkboxes, { CheckboxesState } from "./TableCheckboxes"
 import { TableState } from "./Table"
@@ -9,6 +9,18 @@ import ErrorElement from "./Error"
 import { pluralize } from "../lib/util"
 import Button from "./Button"
 import GlobalMessage from "./GlobalMessage"
+
+const _GENERATE_STUDENT_IDS = gql`
+  mutation GenerateStudentIds($sheetId: ObjectId!, $rowIds: [ObjectId!]) {
+    generateStudentIds(sheetId: $sheetId, rowIds: $rowIds)
+  }
+`
+
+const _DELETE_STUDENT_IDS = gql`
+  mutation DeleteStudentIds($sheetId: ObjectId!, $rowIds: [ObjectId!]) {
+    deleteStudentIds(sheetId: $sheetId, rowIds: $rowIds)
+  }
+`
 
 
 type TableActionInput = {
@@ -107,6 +119,8 @@ type TableActionContext = TableActionInput & {
     restoreRowHistory: (args: { variables: { sheetId: ObjectId, ids: ObjectId[] } }) => Promise<unknown>,
     restoring: boolean,
     patchRow: (args: { variables: MutationPatchRowArgs }) => Promise<FetchResult<PatchRowMutation>>,
+    generateStudentIds: (args: { variables: MutationGenerateStudentIdsArgs }) => Promise<FetchResult<GenerateStudentIdsMutation>>,
+    deleteStudentIds: (args: { variables: MutationDeleteStudentIdsArgs }) => Promise<FetchResult<DeleteStudentIdsMutation>>,
     requestScanSheetGeneration: (args: { variables: MutationRequestScanSheetGenerationArgs }) => Promise<FetchResult<RequestScanSheetGenerationMutation>>,
     requestOlimanagerMatch: (args: { variables: MutationRequestOlimanagerMatchArgs }) => Promise<unknown>,
     requestOlimanagerCheck: (args: { variables: MutationRequestOlimanagerCheckArgs }) => Promise<unknown>,
@@ -124,6 +138,9 @@ export function useTableActionsContext({profile, sheet, schema, checkboxesState,
   const [restoreRowHistory, { loading: restoring }] = useRestoreRowHistoryMutation({ refetchQueries: ['GetRows', 'getSheet'] })
   const [deletedRows, setDeletedRows] = useState<{ historyIds: ObjectId[] } | null>(null)
   const [patchRow, { loading: patchLoading }] = usePatchRowMutation()
+  // The changed rows come back with the refetch (and with sheetUpdated).
+  const [generateStudentIds, { loading: generateIdsLoading }] = useGenerateStudentIdsMutation({ refetchQueries: ['GetRows', 'getSheet'] })
+  const [deleteStudentIds, { loading: deleteIdsLoading }] = useDeleteStudentIdsMutation({ refetchQueries: ['GetRows', 'getSheet'] })
 
   const [requestScanSheetGeneration, { loading: scanSheetLoading, error: scanSheetError }] = useRequestScanSheetGenerationMutation({
     refetchQueries: ['ScanSheetJobs']
@@ -144,13 +161,15 @@ export function useTableActionsContext({profile, sheet, schema, checkboxesState,
             restoreRowHistory,
             restoring,
             patchRow,
+            generateStudentIds,
+            deleteStudentIds,
             requestScanSheetGeneration,
             createSheets,
             requestOlimanagerCheck,
             requestOlimanagerMatch,
             requestOlimanagerResults,
             olimanagerUpdateExtraFields,
-            loading: matchLoading || checkLoading || scanSheetLoading || createSheetsLoading || resultsLoading || olimanagerUpdateExtraFieldsLoading || patchLoading || deleteLoading,
+            loading: matchLoading || checkLoading || scanSheetLoading || createSheetsLoading || resultsLoading || olimanagerUpdateExtraFieldsLoading || patchLoading || deleteLoading || generateIdsLoading || deleteIdsLoading,
             errors: [matchError,checkError,resultsError,olimanagerUpdateExtraFieldsError,scanSheetError,createSheetsError].filter(e => e !== undefined),
         },
 
@@ -313,22 +332,25 @@ function handleGenerateScanSheet(ctx: TableActionContext) {
   alert(`Hai richiesto la generazione di ${selectedRowIds.length === 1 ? 'un foglio-risposta' : `${selectedRowIds.length} fogli-risposta`}. Vai sulla scheda GESTIONE LETTURA OTTICA per scaricare i PDF generati.`)
 }
 
+// Rows involved in the student id actions: the selected ones, or all of them,
+// in the order shown in the table (the ids are assigned in this order).
+function studentIdLines(ctx: TableActionContext) {
+  const { lines, selectedLineKeys } = ctx.tableState
+  return lines.filter(line => line.row && (selectedLineKeys.size === 0 || selectedLineKeys.has(line.key)))
+}
+
+// The ids are assigned by the server in one transaction: either all rows get
+// their id or none does.
 async function handleGenerateStudentIds(ctx: TableActionContext) {
   ctx.setCheckboxesState(prev => ({...prev, showHiddenColumns: true}))
 
-  // Trova il massimo valore del campo id
   const maxId = ctx.tableState.lines.reduce((max, line) => {
     const idValue = parseInt(line.row?.data.id || '0', 10)
     return isNaN(idValue) ? max : Math.max(max, idValue)
   }, 0)
 
-  const selectedLines = ctx.tableState.selectedLineKeys.size === 0 
-    ? ctx.tableState.lines.filter(line => line.row)
-    : ctx.tableState.lines.filter(line => line.row && ctx.tableState.selectedLineKeys.has(line.key))
+  const rowsWithEmptyId = studentIdLines(ctx).filter(line => !line.row?.data.id)
 
-  // Trova le righe con id vuoto
-  const rowsWithEmptyId = selectedLines.filter(line => line.row && (!line.row?.data.id || line.row?.data.id === ''))
-  
   if (rowsWithEmptyId.length === 0) {
     alert('Non ci sono righe con id vuoto tra quelle selezionate')
     return
@@ -337,30 +359,17 @@ async function handleGenerateStudentIds(ctx: TableActionContext) {
   const confirmed = confirm(
     `Vuoi generare ${pluralize(rowsWithEmptyId.length, 'ID studente', 'ID studenti')} a partire da ${maxId + 1}?`
   )
-  
   if (!confirmed) return
 
-  // Aggiorna le righe con id vuoto
-  let nextId = maxId + 1
   try {
-    await Promise.all(
-      rowsWithEmptyId.map(line => {
-        if (!line.row) return Promise.resolve()
-        const id = nextId++
-        return ctx.mutations.patchRow({
-          variables: {
-            _id: line.row._id,
-            updatedOn: line.row.updatedOn,
-            data: {
-              id: id.toString()
-            }
-          }
-        })
-      })
-    )
-    alert(pluralize(rowsWithEmptyId.length, 'generato un ID studente', 'generati % ID studenti'))
+    const result = await ctx.mutations.generateStudentIds({ variables: {
+      sheetId: ctx.sheet._id,
+      rowIds: rowsWithEmptyId.map(line => line.row!._id),
+    } })
+    const count = result.data?.generateStudentIds ?? 0
+    alert(count === 0 ? 'Nessun ID studente generato: le righe hanno già un ID' : pluralize(count, 'generato un ID studente', 'generati % ID studenti'))
   } catch (error) {
-    alert(`Errore durante la generazione degli ID: ${error}`)
+    alert(`Errore durante la generazione degli ID, nessun ID è stato assegnato: ${error instanceof Error ? error.message : error}`)
   }
 }
 
@@ -463,11 +472,7 @@ async function handleCsvDownload(ctx: TableActionContext) {
 }
 
 async function handleDeleteStudentIds(ctx: TableActionContext) {
-  const selectedLines = ctx.tableState.selectedLineKeys.size === 0 
-    ? ctx.tableState.lines.filter(line => line.row)
-    : ctx.tableState.lines.filter(line => line.row && ctx.tableState.selectedLineKeys.has(line.key))
-
-  const rowsWithId = selectedLines.filter(line => line.row && line.row.data.id)
+  const rowsWithId = studentIdLines(ctx).filter(line => line.row?.data.id)
 
   if (rowsWithId.length === 0) {
     alert('Non ci sono righe con ID studente tra quelle selezionate')
@@ -475,29 +480,19 @@ async function handleDeleteStudentIds(ctx: TableActionContext) {
   }
 
   const confirmed = confirm(
-    `Vuoi eliminare gli ID studenti da ${rowsWithId.length} righe?`
+    `Vuoi eliminare gli ID studenti da ${pluralize(rowsWithId.length, 'una riga', '% righe')}?`
   )
-  
   if (!confirmed) return
 
   try {
-    await Promise.all(
-      rowsWithId.map(line => {
-        if (!line.row) return Promise.resolve()
-        return ctx.mutations.patchRow({
-          variables: {
-            _id: line.row._id,
-            updatedOn: line.row.updatedOn,
-            data: {
-              id: ''
-            }
-          }
-        })
-      })
-    )
-    alert(`Eliminati ID studenti da ${rowsWithId.length} righe`)
+    const result = await ctx.mutations.deleteStudentIds({ variables: {
+      sheetId: ctx.sheet._id,
+      rowIds: rowsWithId.map(line => line.row!._id),
+    } })
+    const count = result.data?.deleteStudentIds ?? 0
+    alert(`Eliminati ID studenti da ${pluralize(count, 'una riga', '% righe')}`)
   } catch (error) {
-    alert(`Errore durante l'eliminazione degli ID: ${error}`)
+    alert(`Errore durante l'eliminazione degli ID, nessun ID è stato eliminato: ${error instanceof Error ? error.message : error}`)
   }
 }
 

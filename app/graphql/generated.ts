@@ -237,11 +237,15 @@ export type Mutation = {
   deleteScanSheetJob?: Maybe<Scalars['Boolean']['output']>;
   deleteSheet?: Maybe<Scalars['Boolean']['output']>;
   deleteSheets?: Maybe<Scalars['Boolean']['output']>;
+  /** Chi può modificare le righe del foglio: toglie l'ID studente dalle righe indicate (senza rowIds da tutte). Una sola transazione. Restituisce il numero di righe modificate. */
+  deleteStudentIds: Scalars['Int']['output'];
   deleteWorkbook?: Maybe<Scalars['ObjectId']['output']>;
   /** Solo amministratori: cancella tutti i file di un gruppo; non modifica il database. */
   deleteWorkerFileGroup: WorkerFileDeletion;
   /** Solo amministratori: cancella i file indicati. */
   deleteWorkerFiles: WorkerFileDeletion;
+  /** Chi può modificare le righe del foglio: assegna ID studente consecutivi (dopo il più grande del foglio) alle righe indicate che non lo hanno, nell'ordine dato; senza rowIds a tutte le righe. Una sola transazione. Restituisce il numero di righe modificate. */
+  generateStudentIds: Scalars['Int']['output'];
   lockSheet?: Maybe<Scalars['Boolean']['output']>;
   moveCursor?: Maybe<Scalars['Boolean']['output']>;
   olimanagerBulkUpdateResults: Scalars['Boolean']['output'];
@@ -398,6 +402,12 @@ export type MutationDeleteSheetsArgs = {
 };
 
 
+export type MutationDeleteStudentIdsArgs = {
+  rowIds?: InputMaybe<Array<Scalars['ObjectId']['input']>>;
+  sheetId: Scalars['ObjectId']['input'];
+};
+
+
 export type MutationDeleteWorkbookArgs = {
   _id: Scalars['ObjectId']['input'];
 };
@@ -411,6 +421,12 @@ export type MutationDeleteWorkerFileGroupArgs = {
 
 export type MutationDeleteWorkerFilesArgs = {
   files: Array<WorkerFileInput>;
+};
+
+
+export type MutationGenerateStudentIdsArgs = {
+  rowIds?: InputMaybe<Array<Scalars['ObjectId']['input']>>;
+  sheetId: Scalars['ObjectId']['input'];
 };
 
 
@@ -1948,6 +1964,22 @@ export type DeleteRowsMutationVariables = Exact<{
 
 
 export type DeleteRowsMutation = { __typename?: 'Mutation', deleteRows: Array<ObjectId> };
+
+export type GenerateStudentIdsMutationVariables = Exact<{
+  sheetId: Scalars['ObjectId']['input'];
+  rowIds?: InputMaybe<Array<Scalars['ObjectId']['input']> | Scalars['ObjectId']['input']>;
+}>;
+
+
+export type GenerateStudentIdsMutation = { __typename?: 'Mutation', generateStudentIds: number };
+
+export type DeleteStudentIdsMutationVariables = Exact<{
+  sheetId: Scalars['ObjectId']['input'];
+  rowIds?: InputMaybe<Array<Scalars['ObjectId']['input']> | Scalars['ObjectId']['input']>;
+}>;
+
+
+export type DeleteStudentIdsMutation = { __typename?: 'Mutation', deleteStudentIds: number };
 
 export type RequestOlimanagerMatchMutationVariables = Exact<{
   rowIds?: InputMaybe<Array<Scalars['ObjectId']['input']> | Scalars['ObjectId']['input']>;
@@ -4939,6 +4971,70 @@ export function useDeleteRowsMutation(baseOptions?: Apollo.MutationHookOptions<D
 export type DeleteRowsMutationHookResult = ReturnType<typeof useDeleteRowsMutation>;
 export type DeleteRowsMutationResult = Apollo.MutationResult<DeleteRowsMutation>;
 export type DeleteRowsMutationOptions = Apollo.BaseMutationOptions<DeleteRowsMutation, DeleteRowsMutationVariables>;
+export const GenerateStudentIdsDocument = gql`
+    mutation GenerateStudentIds($sheetId: ObjectId!, $rowIds: [ObjectId!]) {
+  generateStudentIds(sheetId: $sheetId, rowIds: $rowIds)
+}
+    `;
+export type GenerateStudentIdsMutationFn = Apollo.MutationFunction<GenerateStudentIdsMutation, GenerateStudentIdsMutationVariables>;
+
+/**
+ * __useGenerateStudentIdsMutation__
+ *
+ * To run a mutation, you first call `useGenerateStudentIdsMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useGenerateStudentIdsMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [generateStudentIdsMutation, { data, loading, error }] = useGenerateStudentIdsMutation({
+ *   variables: {
+ *      sheetId: // value for 'sheetId'
+ *      rowIds: // value for 'rowIds'
+ *   },
+ * });
+ */
+export function useGenerateStudentIdsMutation(baseOptions?: Apollo.MutationHookOptions<GenerateStudentIdsMutation, GenerateStudentIdsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<GenerateStudentIdsMutation, GenerateStudentIdsMutationVariables>(GenerateStudentIdsDocument, options);
+      }
+export type GenerateStudentIdsMutationHookResult = ReturnType<typeof useGenerateStudentIdsMutation>;
+export type GenerateStudentIdsMutationResult = Apollo.MutationResult<GenerateStudentIdsMutation>;
+export type GenerateStudentIdsMutationOptions = Apollo.BaseMutationOptions<GenerateStudentIdsMutation, GenerateStudentIdsMutationVariables>;
+export const DeleteStudentIdsDocument = gql`
+    mutation DeleteStudentIds($sheetId: ObjectId!, $rowIds: [ObjectId!]) {
+  deleteStudentIds(sheetId: $sheetId, rowIds: $rowIds)
+}
+    `;
+export type DeleteStudentIdsMutationFn = Apollo.MutationFunction<DeleteStudentIdsMutation, DeleteStudentIdsMutationVariables>;
+
+/**
+ * __useDeleteStudentIdsMutation__
+ *
+ * To run a mutation, you first call `useDeleteStudentIdsMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteStudentIdsMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteStudentIdsMutation, { data, loading, error }] = useDeleteStudentIdsMutation({
+ *   variables: {
+ *      sheetId: // value for 'sheetId'
+ *      rowIds: // value for 'rowIds'
+ *   },
+ * });
+ */
+export function useDeleteStudentIdsMutation(baseOptions?: Apollo.MutationHookOptions<DeleteStudentIdsMutation, DeleteStudentIdsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<DeleteStudentIdsMutation, DeleteStudentIdsMutationVariables>(DeleteStudentIdsDocument, options);
+      }
+export type DeleteStudentIdsMutationHookResult = ReturnType<typeof useDeleteStudentIdsMutation>;
+export type DeleteStudentIdsMutationResult = Apollo.MutationResult<DeleteStudentIdsMutation>;
+export type DeleteStudentIdsMutationOptions = Apollo.BaseMutationOptions<DeleteStudentIdsMutation, DeleteStudentIdsMutationVariables>;
 export const RequestOlimanagerMatchDocument = gql`
     mutation RequestOlimanagerMatch($rowIds: [ObjectId!], $sheetIds: [ObjectId!]) {
   requestOlimanagerMatch(rowIds: $rowIds, sheetIds: $sheetIds) {
@@ -6632,9 +6728,11 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   deleteScanSheetJob?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationDeleteScanSheetJobArgs, 'jobId'>>;
   deleteSheet?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationDeleteSheetArgs, '_id'>>;
   deleteSheets?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationDeleteSheetsArgs, 'ids'>>;
+  deleteStudentIds?: Resolver<ResolversTypes['Int'], ParentType, ContextType, RequireFields<MutationDeleteStudentIdsArgs, 'sheetId'>>;
   deleteWorkbook?: Resolver<Maybe<ResolversTypes['ObjectId']>, ParentType, ContextType, RequireFields<MutationDeleteWorkbookArgs, '_id'>>;
   deleteWorkerFileGroup?: Resolver<ResolversTypes['WorkerFileDeletion'], ParentType, ContextType, RequireFields<MutationDeleteWorkerFileGroupArgs, 'kind'>>;
   deleteWorkerFiles?: Resolver<ResolversTypes['WorkerFileDeletion'], ParentType, ContextType, RequireFields<MutationDeleteWorkerFilesArgs, 'files'>>;
+  generateStudentIds?: Resolver<ResolversTypes['Int'], ParentType, ContextType, RequireFields<MutationGenerateStudentIdsArgs, 'sheetId'>>;
   lockSheet?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationLockSheetArgs, '_id'>>;
   moveCursor?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationMoveCursorArgs, 'sheetId' | 'tabId'>>;
   olimanagerBulkUpdateResults?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, Partial<MutationOlimanagerBulkUpdateResultsArgs>>;

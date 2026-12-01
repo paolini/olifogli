@@ -795,6 +795,10 @@ type Mutation {
   deleteAllRows(sheetId: ObjectId!): Int
   """Chi può modificare le righe del foglio: ripristina le voci dello storico indicate (righe cancellate o versioni precedenti). Restituisce il numero di voci ripristinate."""
   restoreRowHistory(sheetId: ObjectId!, ids: [ObjectId!]!): Int!
+  """Chi può modificare le righe del foglio: assegna ID studente consecutivi (dopo il più grande del foglio) alle righe indicate che non lo hanno, nell'ordine dato; senza rowIds a tutte le righe. Una sola transazione. Restituisce il numero di righe modificate."""
+  generateStudentIds(sheetId: ObjectId!, rowIds: [ObjectId!]): Int!
+  """Chi può modificare le righe del foglio: toglie l'ID studente dalle righe indicate (senza rowIds da tutte). Una sola transazione. Restituisce il numero di righe modificate."""
+  deleteStudentIds(sheetId: ObjectId!, rowIds: [ObjectId!]): Int!
   addRows(sheetId: ObjectId!, columns: [String!]!, rows: [[String!]!]!): Int
   validateRows(sheetId: ObjectId!): Int
   

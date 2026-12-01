@@ -415,3 +415,48 @@ test('the history ids returned by deleteRows restore the deleted rows at once', 
   assert.deepEqual(f.store.rows.map(row => String(row._id)).sort(), [...ids.map(String), String(f.store.rows.find(r => !ids.some(id => String(id) === String(r._id)))._id)].sort());
   assert.deepEqual(counters(f.sheet()), [3, 2, 1, 0]);
 });
+
+// Student ids: one transaction for all the rows, instead of one patchRow per row.
+function withIdField(f) {
+  f.schema.fields = [{ name: 'id', editable: true, display: v => ({ value: v }) }];
+  return f;
+}
+
+test('generateStudentIds numbers the rows without an id after the largest id, in the given order, in one transaction', async () => {
+  const f = withIdField(fixture());
+  const [a, b, c] = f.store.rows;
+  b.data.id = '7';
+  // c invalid → valid once the derived data are recomputed: the counters follow.
+  c.data.name = 'fine';
+  const ids = [c._id, b._id, a._id];
+  assert.equal(await f.call('generateStudentIds', { sheetId: f.sheetId, rowIds: ids }), 2);
+  assert.deepEqual([a.data.id, b.data.id, c.data.id], ['9', '7', '8']);
+  assert.deepEqual(counters(f.sheet()), [3, 3, 1, 2]); // b is not touched
+  assert.equal(f.log.filter(entry => entry === 'rows.bulkWrite').length, 1);
+  assert.equal(f.store.row_history.length, 0); // only empty values were filled
+  assert.ok(f.published.some(event => event.topic.startsWith('SHEET_UPDATED')));
+  // Rows that already have an id are left alone.
+  assert.equal(await f.call('generateStudentIds', { sheetId: f.sheetId }), 0);
+});
+
+test('deleteStudentIds clears the ids of the given rows and keeps their previous version', async () => {
+  const f = withIdField(fixture());
+  const [a, b, c] = f.store.rows;
+  a.data.id = '1'; b.data.id = '2';
+  assert.equal(await f.call('deleteStudentIds', { sheetId: f.sheetId, rowIds: [a._id, c._id] }), 1);
+  assert.deepEqual([a.data.id, b.data.id], ['', '2']);
+  assert.equal(f.store.row_history.length, 1);
+  assert.equal(f.store.row_history[0].data.id, '1');
+  assert.equal(await f.call('deleteStudentIds', { sheetId: f.sheetId }), 1);
+  assert.equal(b.data.id, '');
+});
+
+test('student ids: rows of other sheets are ignored and editing rights are required', async () => {
+  const f = withIdField(fixture());
+  const other = { _id: new ObjectId(), sheetId: new ObjectId(), error: '', anomalies: 0, data: { name: 'x' }, updatedOn: new Date() };
+  f.store.rows.push(other);
+  assert.equal(await f.call('generateStudentIds', { sheetId: f.sheetId, rowIds: [other._id] }), 0);
+  assert.equal(other.data.id, undefined);
+  f.store.users[0].isAdmin = false;
+  await assert.rejects(f.call('generateStudentIds', { sheetId: f.sheetId }), error => error.extensions?.code === 'FORBIDDEN');
+});

@@ -57,6 +57,17 @@ trattini. Un file il cui nome non rispetta questo formato finisce subito in
 `aborted/`. In `olisheet` il campo `id` di ogni record del JSONL deve essere una
 stringa di al massimo 4 cifre.
 
+Il codice studente si assegna dalla tabella del foglio con **Genera ID studenti**
+(mutation `generateStudentIds`) e si toglie con **Elimina ID studenti**
+(`deleteStudentIds`), sulle righe selezionate o, senza selezione, su tutte. Il
+server modifica tutte le righe in una sola transazione: o tutte ricevono il
+codice o nessuna. I codici sono consecutivi, a partire dal più grande già
+presente nel foglio (letto nella transazione, quindi senza doppioni), e seguono
+l'ordine delle righe nella tabella; le righe che hanno già un codice non
+cambiano. In passato il browser inviava una `patchRow` per riga, tutte insieme:
+con qualche centinaio di righe le transazioni si contendevano il documento del
+foglio e una parte falliva.
+
 Sottocartelle (`processing/`, `completed/`, `aborted/`, `tmp/`) e collezioni
 MongoDB sono fisse: le variabili che le rendevano configurabili
 (`PROCESSING_DIR`, `ABORTED_DIR`, `COMPLETED_DIR`, `TMP_DIR`, `COLLECTION_NAME`,

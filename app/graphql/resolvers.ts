@@ -29,6 +29,8 @@ import sheet from './resolvers/sheet'
 import rows from './resolvers/rows'
 import rowHistory from './resolvers/rowHistory'
 import restoreRowHistory from './resolvers/restoreRowHistory'
+import generateStudentIds from './resolvers/generateStudentIds'
+import deleteStudentIds from './resolvers/deleteStudentIds'
 import scanJobs from './resolvers/scanJobs'
 import scanSheetJobs from './resolvers/scanSheetJobs'
 import scanResults from './resolvers/scanResults'
@@ -173,6 +175,8 @@ export const resolvers: Resolvers = {
     deleteRow,
     deleteRows,
     restoreRowHistory,
+    generateStudentIds,
+    deleteStudentIds,
     deleteAllRows,
     addRows,
     deleteScan,

@@ -280,6 +280,7 @@ eseguito l'operazione (`userId`), mai email, nomi o dati delle righe:
 | `scan.uploaded`, `scan.deleted` | Caricamento o eliminazione di una scansione |
 | `scan_sheets.requested` | Richiesta di generazione dei fogli risposta |
 | `row.deleted`, `rows.deleted`, `rows.deleted_all` | Cancellazione di righe (con il numero di righe) |
+| `student_ids.generated`, `student_ids.cleared` | **Genera ID studenti** ed **Elimina ID studenti** (numero di righe modificate) |
 | `sheet.deleted`, `sheets.deleted`, `workbook.deleted` | Cancellazione di fogli o raccoglitori |
 | `sheet.recounted` | Ricalcolo dei contatori di un foglio (`recountSheet`) |
 | `worker_files.deleted` | Cancellazione dalla pagina **file** (numero di file cancellati e non cancellati) |
