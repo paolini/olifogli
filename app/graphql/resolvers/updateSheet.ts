@@ -15,12 +15,17 @@ export default async function updateSheet(_: unknown, args: MutationUpdateSheetA
 
   const update: Record<string, unknown> = {}
 
-  // Finalized or closed sheets keep their definition; only system admins may change it.
-  const changesDefinition = typeof args.name === 'string' || typeof args.schema === 'string'
-  if (changesDefinition && (sheet.locked || sheet.closed) && !user.isAdmin) {
-    throw new ForbiddenError('il foglio è chiuso o finalizzato: nome e schema non possono essere modificati')
+  // Only system admins rename sheets, whatever the state of the sheet.
+  if (typeof args.name === 'string') {
+    check_admin(user)
+    const name = args.name.trim()
+    if (!name) throw new UserInputError('il nome del foglio non può essere vuoto')
+    update.name = name
   }
-  if (typeof args.name === 'string') update.name = args.name
+  // Finalized or closed sheets keep their schema; only system admins may change it.
+  if (typeof args.schema === 'string' && (sheet.locked || sheet.closed) && !user.isAdmin) {
+    throw new ForbiddenError('il foglio è chiuso o finalizzato: lo schema non può essere modificato')
+  }
   if (typeof args.schema === 'string') {
     if (!Object.hasOwn(schemas, args.schema)) throw new UserInputError('schema sconosciuto')
     update.schema = args.schema

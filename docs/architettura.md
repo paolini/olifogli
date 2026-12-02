@@ -289,6 +289,11 @@ che riservava risultati e cancellazione a chi aveva caricato il PDF.
 | Chiuso (`closed=true`) | nessuno, nemmeno il responsabile | `manager` del foglio | il responsabile può riaprire; l'amministratore globale può bloccare |
 | Bloccato/finalizzato (`locked=true`) | solo amministratori globali | solo amministratori globali | solo l'amministratore globale può sbloccare |
 
+Il nome del foglio fa eccezione: solo gli amministratori globali lo cambiano, in
+qualunque stato (`updateSheet` con `name`, campo «⚙ Nome» in cima alle
+informazioni del foglio). Il nome viene ripulito dagli spazi iniziali e finali
+e non può essere vuoto.
+
 Flusso tipico: il foglio è aperto durante la raccolta dei dati, il responsabile
 lo chiude al termine, l'amministratore globale lo finalizza. Le operazioni
 verso Olimanager richiedono fogli finalizzati. Un foglio riservato a un lavoro in

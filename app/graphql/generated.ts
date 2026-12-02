@@ -1838,6 +1838,14 @@ export type UpdateSheetMutationVariables = Exact<{
 
 export type UpdateSheetMutation = { __typename?: 'Mutation', updateSheet?: boolean | null };
 
+export type RenameSheetMutationVariables = Exact<{
+  _id: Scalars['ObjectId']['input'];
+  name: Scalars['String']['input'];
+}>;
+
+
+export type RenameSheetMutation = { __typename?: 'Mutation', updateSheet?: boolean | null };
+
 export type RecountSheetMutationVariables = Exact<{
   _id: Scalars['ObjectId']['input'];
 }>;
@@ -4383,6 +4391,38 @@ export function useUpdateSheetMutation(baseOptions?: Apollo.MutationHookOptions<
 export type UpdateSheetMutationHookResult = ReturnType<typeof useUpdateSheetMutation>;
 export type UpdateSheetMutationResult = Apollo.MutationResult<UpdateSheetMutation>;
 export type UpdateSheetMutationOptions = Apollo.BaseMutationOptions<UpdateSheetMutation, UpdateSheetMutationVariables>;
+export const RenameSheetDocument = gql`
+    mutation RenameSheet($_id: ObjectId!, $name: String!) {
+  updateSheet(_id: $_id, name: $name)
+}
+    `;
+export type RenameSheetMutationFn = Apollo.MutationFunction<RenameSheetMutation, RenameSheetMutationVariables>;
+
+/**
+ * __useRenameSheetMutation__
+ *
+ * To run a mutation, you first call `useRenameSheetMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRenameSheetMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [renameSheetMutation, { data, loading, error }] = useRenameSheetMutation({
+ *   variables: {
+ *      _id: // value for '_id'
+ *      name: // value for 'name'
+ *   },
+ * });
+ */
+export function useRenameSheetMutation(baseOptions?: Apollo.MutationHookOptions<RenameSheetMutation, RenameSheetMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<RenameSheetMutation, RenameSheetMutationVariables>(RenameSheetDocument, options);
+      }
+export type RenameSheetMutationHookResult = ReturnType<typeof useRenameSheetMutation>;
+export type RenameSheetMutationResult = Apollo.MutationResult<RenameSheetMutation>;
+export type RenameSheetMutationOptions = Apollo.BaseMutationOptions<RenameSheetMutation, RenameSheetMutationVariables>;
 export const RecountSheetDocument = gql`
     mutation RecountSheet($_id: ObjectId!) {
   recountSheet(_id: $_id)

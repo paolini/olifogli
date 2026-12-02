@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Button from './Button'
 import Error from './Error'
-import {Row, Sheet, User, useDeleteSheetMutation } from '@/app/graphql/generated'
+import {Row, Sheet, User, useDeleteSheetMutation, useRenameSheetMutation } from '@/app/graphql/generated'
 import { Data } from '../lib/models'
 import { myTimestamp, pluralize } from '../lib/util'
 import { schemas } from '../lib/schema'
@@ -21,6 +21,13 @@ const DELETE_SHEET = gql`
 const UPDATE_SHEET = gql`
   mutation UpdateSheet($_id: ObjectId!, $permissions: [PermissionInput!], $commonData: Data) {
     updateSheet(_id: $_id, permissions: $permissions, commonData: $commonData)
+  }
+`
+
+// eslint-disable-next-line @typescript-eslint/no-unused-expressions
+gql`
+  mutation RenameSheet($_id: ObjectId!, $name: String!) {
+    updateSheet(_id: $_id, name: $name)
   }
 `
 
@@ -80,6 +87,7 @@ export default function SheetInfo({sheet,data,profile}:{
 
     return <>
         <GlobalMessage name={`panel_instructions_${sheet.schema}`} title="istruzioni" collapsed={true} />
+        {profile?.isAdmin && <SheetName sheet={sheet} />}
         <SheetInfoPanel sheet={sheet} profile={profile} />
         <div>
               <span><b>{pluralize(rows.length, "riga", "righe")}</b></span>
@@ -108,6 +116,44 @@ export default function SheetInfo({sheet,data,profile}:{
         // The server recomputes the counters from the stored rows.
         await recountSheet({ variables: { _id: sheet._id }, refetchQueries: ['getSheet'] })
             .catch(() => { /* shown by recountError */ })
+    }
+}
+
+// Renaming is for system admins only (updateSheet checks it), whatever the
+// state of the sheet.
+function SheetName({sheet}: {sheet: Sheet}) {
+    const savedName = sheet.name ?? ''
+    const [name, setName] = useState(savedName)
+    const [renameSheet, {loading, error, reset}] = useRenameSheetMutation({
+        refetchQueries: ['getSheet', 'GetSheets']
+    })
+    const trimmed = name.trim()
+    const changed = trimmed !== '' && trimmed !== savedName
+
+    return <div className="mb-4">
+        <label htmlFor="sheet-name" className="block mb-2 font-medium">⚙ Nome</label>
+        <div className="flex flex-wrap items-center gap-2">
+            <input
+                id="sheet-name"
+                className="p-1 border rounded w-96 max-w-full"
+                value={name}
+                disabled={loading}
+                onChange={e => { setName(e.target.value); reset() }}
+                onKeyDown={e => { if (e.key === 'Enter' && changed) void save() }}
+            />
+            <Button onClick={save} disabled={loading || !changed}>Salva</Button>
+            {changed && <Button variant="secondary" disabled={loading} onClick={() => { setName(savedName); reset() }}>Annulla</Button>}
+        </div>
+        <Error error={error} dismiss={reset}/>
+    </div>
+
+    async function save() {
+        try {
+            await renameSheet({variables: {_id: sheet._id, name: trimmed}})
+            setName(trimmed)
+        } catch {
+            // The mutation error is displayed below the field.
+        }
     }
 }
 

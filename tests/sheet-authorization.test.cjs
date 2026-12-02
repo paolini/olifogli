@@ -132,13 +132,27 @@ test('the sheet creator has no special rights and nobody may grant the owner rol
 });
 
 for (const status of ['locked', 'closed']) {
-  test(`name and schema of a ${status} sheet can be changed only by system admins`, async () => {
+  test(`the schema of a ${status} sheet can be changed only by system admins`, async () => {
     const f = fixture({ role: 'manager', sheet: { [status]: true } });
-    await assert.rejects(f.call('updateSheet', { _id: f.sheetId, name: 'Altro' }), code('FORBIDDEN'));
     await assert.rejects(f.call('updateSheet', { _id: f.sheetId, schema: 'known' }), code('FORBIDDEN'));
     const admin = fixture({ role: null, isAdmin: true, sheet: { [status]: true } });
-    await admin.call('updateSheet', { _id: admin.sheetId, name: 'Altro' });
+    await admin.call('updateSheet', { _id: admin.sheetId, schema: 'known' });
     assert.equal(admin.state.sheetUpdates.length, 1);
+  });
+}
+
+for (const sheet of [{}, { closed: true }, { locked: true }]) {
+  test(`only system admins rename a sheet (${JSON.stringify(sheet)}), and the name is trimmed and not empty`, async () => {
+    for (const role of ['manager', 'editor', 'viewer']) {
+      const f = fixture({ role, sheet });
+      await assert.rejects(f.call('updateSheet', { _id: f.sheetId, name: 'Altro' }), error => ['FORBIDDEN', 'BAD_USER_INPUT'].includes(error.extensions?.code));
+      assert.deepEqual(f.state.sheetUpdates, []);
+    }
+    const admin = fixture({ role: null, isAdmin: true, sheet });
+    await assert.rejects(admin.call('updateSheet', { _id: admin.sheetId, name: '  ' }), code('BAD_USER_INPUT'));
+    await admin.call('updateSheet', { _id: admin.sheetId, name: '  Altro ' });
+    assert.equal(admin.state.sheetUpdates.length, 1);
+    assert.equal(admin.state.sheetUpdates[0].$set.name, 'Altro');
   });
 }
 
