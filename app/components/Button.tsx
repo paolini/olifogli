@@ -65,6 +65,8 @@ function isAsync(fn: unknown) {
 // Ctrl+click and «open in a new tab» work. Disabled: a grey label, no link.
 // plain: an <a> instead of next/link, for files served by a route (downloads):
 // no client navigation and no prefetch, which would count as a download.
+// No prefetch in any case: LinkButton is used in tables, and prefetching one
+// row per link (hundreds of sheets in a workbook) gets the client rate limited.
 export function LinkButton({ href, className, children, disabled, title, plain }: {
   href: string, className?: string, children: ReactNode, disabled?: boolean, title?: string, plain?: boolean
 }) {
@@ -74,7 +76,7 @@ export function LinkButton({ href, className, children, disabled, title, plain }
   </span>
   const enabledClass = classNames('inline-block px-1 py-1 font-medium transition rounded bg-blue-600 text-white hover:bg-blue-700 hover:text-white', className)
   if (plain) return <a href={href} title={title} className={enabledClass}>{children}</a>
-  return <Link href={href} title={title} className={enabledClass}>
+  return <Link href={href} prefetch={false} title={title} className={enabledClass}>
     {children}
   </Link>
 }

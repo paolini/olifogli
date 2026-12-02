@@ -247,7 +247,7 @@ function FoldersAdmin() {
                 <th className="text-center p-2">Download</th>
             </tr></thead>
             <tbody>{data.documentFolders.map(folder => <tr key={String(folder._id)} className="border-b">
-                <td className="p-2 pr-6 long"><Link className={linkClass} href={folderHref(folder._id)}>{folder.title}</Link></td>
+                <td className="p-2 pr-6 long"><Link prefetch={false} className={linkClass} href={folderHref(folder._id)}>{folder.title}</Link></td>
                 <td className="p-2 pr-6 text-gray-600">{folder.editionId}</td>
                 <td className="p-2 pr-6">{folderState(folder)}</td>
                 <td className="p-2 pr-6 text-right">{folder.files.length}</td>
@@ -519,7 +519,7 @@ function Schools({ folderId }: { folderId: string }) {
     const time = (date: unknown) => date ? new Date(date as string).getTime() : null
     const columns: Column<School>[] = [
         { key: 'school', header: 'Scuola', value: s => s.schoolCode ?? 'amministratori',
-            render: s => <Link className={linkClass} href={downloadsHref(folderId, s.schoolCode ?? null)}>{s.schoolCode ?? 'amministratori'}</Link> },
+            render: s => <Link prefetch={false} className={linkClass} href={downloadsHref(folderId, s.schoolCode ?? null)}>{s.schoolCode ?? 'amministratori'}</Link> },
         { key: 'variant', header: 'Plico', value: s => s.variant ?? '' },
         { key: 'assignedOn', header: 'Prima apertura', value: s => time(s.assignedOn), render: s => s.assignedOn ? formatDate(s.assignedOn) : '' },
         { key: 'user', header: 'Aperto da', value: s => s.assignedToEmail ?? '', className: 'text-gray-600', long: true },

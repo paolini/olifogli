@@ -36,7 +36,7 @@ export function SheetLinks({ sheets }: { sheets: Sheet[] }) {
     return <>{sheets.map((sheet, i) => <span key={String(sheet._id)} className="whitespace-nowrap">
         {i > 0 && ', '}
         <SheetState sheet={sheet} />{' '}
-        <Link className="text-blue-600 hover:underline" href={`/sheet/${sheet._id}`} title={sheet.name}>{sheet.label}</Link>
+        <Link prefetch={false} className="text-blue-600 hover:underline" href={`/sheet/${sheet._id}`} title={sheet.name}>{sheet.label}</Link>
         {' '}<span title="righe valide / righe">{sheet.nValidRows}/{sheet.nRows}</span>
     </span>)}</>
 }

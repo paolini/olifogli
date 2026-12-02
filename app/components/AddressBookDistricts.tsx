@@ -50,7 +50,7 @@ export default function AddressBookDistricts({ districts, districtHref, roles, s
                         <td className="pr-3">{e.role}</td>
                         <td className="pr-3 long"><Person entry={e} /></td>
                         <td className="pr-3 long">{e.code} {e.school}{e.city ? `, ${e.city}` : ''}</td>
-                        <td className="pr-3 long">{district ? <Link className="text-blue-600 hover:underline" href={districtHref(district)}>{e.district}</Link> : e.district}</td>
+                        <td className="pr-3 long">{district ? <Link prefetch={false} className="text-blue-600 hover:underline" href={districtHref(district)}>{e.district}</Link> : e.district}</td>
                         <td className="long"><SheetLinks sheets={e.sheets} /></td>
                     </tr>
                 })}</tbody>

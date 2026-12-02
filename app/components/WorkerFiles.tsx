@@ -198,7 +198,7 @@ function EntryList({ entries, busy, onDelete }: {
                   ? [...list, entry.key] : list.filter(key => key !== entry.key))} />
             </td>
             <td className="long">
-              <Link href={entry.href} className="text-blue-600 hover:underline">📁 {entry.label}</Link>
+              <Link prefetch={false} href={entry.href} className="text-blue-600 hover:underline">📁 {entry.label}</Link>
             </td>
             <td className="long">{entry.info ?? (sum.jobs > 0 && pluralize(sum.jobs, 'lavoro', 'lavori'))}</td>
             <td className="text-right">{sum.files}</td>
