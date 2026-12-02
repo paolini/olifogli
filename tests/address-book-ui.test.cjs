@@ -40,7 +40,7 @@ async function mount(t) {
   }
   const { createRoot } = require('react-dom/client');
   const base = { react: React, 'react/jsx-runtime': require('react/jsx-runtime') };
-  const link = { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
+  const link = { __esModule: true, default: ({ href, children, prefetch: _prefetch, ...rest }) => React.createElement('a', { href, ...rest }, children) };
   const entries = transpile('app/lib/addressBookEntries.ts', {});
   const button = { __esModule: true, default: ({ children, variant, ...rest }) => React.createElement('button', rest, children), // eslint-disable-line no-unused-vars
     LinkButton: ({ href, children }) => React.createElement('a', { href }, children) };

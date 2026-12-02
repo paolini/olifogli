@@ -44,7 +44,7 @@ async function mount(t, render, { districts = [district(3, 'Pisa'), district(4, 
   const shared = {
     ...base,
     '@apollo/client': { gql: () => null },
-    'next/link': { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) },
+    'next/link': { __esModule: true, default: ({ href, children, prefetch: _prefetch, ...rest }) => React.createElement('a', { href, ...rest }, children) },
     '../graphql/generated': {
       useOlimanagerOlympiadsQuery: (options = {}) => {
         calls.olympiads.push(options);

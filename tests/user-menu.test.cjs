@@ -27,7 +27,7 @@ async function mount(t, props) {
   }).outputText;
   const dependencies = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
-    'next/link': { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) },
+    'next/link': { __esModule: true, default: ({ href, children, prefetch: _prefetch, ...rest }) => React.createElement('a', { href, ...rest }, children) },
     'next-auth/react': { signOut: options => { signOuts.push(options); return Promise.resolve(); } },
     'lucide-react': { ChevronDown: () => null },
   };
