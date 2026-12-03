@@ -517,6 +517,11 @@ i dati dei fogli accessibili:
 - **Risultati**: classifica per punteggio, separata per Archimede Biennio e
   Triennio;
 - **Distribuzione**: grafico della distribuzione dei punteggi;
+- **Distribuzione Quesiti**: per ogni quesito risposte giuste, sbagliate, vuote
+  (`-`) e nulle (`X`, e le celle vuote, che la validazione non produce)
+  (`workbookExerciseReport`). L'istogramma del singolo quesito
+  (`AnswerDistributionChart`) mostra le risposte date e, in grigio, la colonna
+  «X» con vuote e nulle sommate, in percentuale sul totale del quesito;
 - **Partecipanti**: scuole e alunni per indirizzo (`schoolsByIndirizzo`: le
   scuole per codice meccanografico, contate una volta anche con fogli di
   biennio e triennio; gli alunni sono le righe valide, `nValidRows`) e

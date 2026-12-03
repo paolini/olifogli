@@ -100,7 +100,8 @@ async function generateExerciseReport(sheets: WithId<Sheet>[], schema: string, c
 
             if (given === '-') {
                 counts.empty++
-            } else if (given === 'X') {
+            } else if (given === 'X' || given === '') {
+                // La validazione non produce celle vuote: le contiamo come nulle.
                 counts.invalid++
             } else {
                 if (given === correct) counts.correct++

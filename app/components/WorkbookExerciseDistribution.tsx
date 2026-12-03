@@ -215,29 +215,38 @@ function ExerciseDistributionChart({ distribution, totalStudents }: { distributi
 }
 
 function AnswerDistributionChart({ item }: { item: ExerciseReport['exerciseDistribution'][0] }) {
-    if (item.answers.length === 0) {
+    const total = item.correct + item.wrong + item.empty + item.invalid
+    if (total === 0) {
         return null
     }
 
-    // Le risposte sono già ordinate server-side usando field.cmp()
-    const answers = item.answers
+    // Le risposte sono già ordinate server-side usando field.cmp().
+    // In fondo la colonna «X»: vuote e nulle sommate, in grigio.
+    const bars = [
+        ...item.answers.map(a => ({
+            label: a.answer,
+            count: a.count,
+            kind: a.answer === item.correct_answer ? 'giusta' : 'sbagliata',
+            color: a.answer === item.correct_answer ? '#10b981' : '#ef4444',
+        })),
+        {
+            label: 'X',
+            count: item.empty + item.invalid,
+            kind: 'vuote o nulle',
+            color: '#6b7280',
+        },
+    ]
 
-    const labels = answers.map(a => {
-        const answer = a.answer
-        if (answer === '' || answer === '-') return 'bianca'
-        return answer
-    })
-
-    const data = answers.map(a => a.count)
-    // Verde la risposta esatta, rosse le sbagliate (stessi colori del grafico per quesito).
-    const colors = answers.map(a => a.answer === item.correct_answer ? '#10b981' : '#ef4444')
+    // Percentuale sul totale delle risposte del quesito: le colonne sommano a 100%.
+    const percentage = (count: number) => count / total * 100
+    const colors = bars.map(b => b.color)
 
     const chartData = {
-        labels: labels as string[],
+        labels: bars.map(b => b.label),
         datasets: [
             {
                 label: 'Risposte',
-                data: data,
+                data: bars.map(b => percentage(b.count)),
                 backgroundColor: colors,
                 borderColor: colors,
                 borderWidth: 1
@@ -258,10 +267,8 @@ function AnswerDistributionChart({ item }: { item: ExerciseReport['exerciseDistr
                 callbacks: {
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     label: function(context: any) {
-                        const value = context.parsed.y
-                        const percentage = item.correct + item.wrong + item.empty + item.invalid > 0 ? ((value / (item.correct + item.wrong + item.empty + item.invalid)) * 100).toFixed(1) : '0.0'
-                        const kind = answers[context.dataIndex].answer === item.correct_answer ? 'giusta' : 'sbagliata'
-                        return `${kind}: ${value} risposte (${percentage}%)`
+                        const bar = bars[context.dataIndex]
+                        return `${bar.kind}: ${bar.count} risposte (${percentage(bar.count).toFixed(1)}%)`
                     }
                 }
             }
@@ -276,9 +283,12 @@ function AnswerDistributionChart({ item }: { item: ExerciseReport['exerciseDistr
             y: {
                 title: {
                     display: true,
-                    text: 'Conteggio'
+                    text: 'Percentuale'
                 },
-                beginAtZero: true
+                beginAtZero: true,
+                ticks: {
+                    callback: (value: string | number) => `${value}%`
+                }
             }
         }
     }
