@@ -355,6 +355,8 @@ type ReportEntry {
   rank: Int!
   rowId: ObjectId!
   participantId: String
+  "Prova di riserva (Archimede: codice compito 4xy o 5xy)."
+  reserve: Boolean
 }
 
 type ScoreDistributionItem {
@@ -730,8 +732,8 @@ type Query {
   rows(sheetId: ObjectId!): [Row!]!
   """Responsabili, aiutanti e amministratori: righe cancellate non ancora ripristinate e versioni precedenti delle righe modificate del foglio, dalla più recente."""
   rowHistory(sheetId: ObjectId!): [RowHistoryEntry!]!
-  workbookDistributionReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String): [DistributionReport!]!
-  workbookExerciseReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String): [ExerciseReport!]!
+  workbookDistributionReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String, reserve: Boolean): [DistributionReport!]!
+  workbookExerciseReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String, reserve: Boolean): [ExerciseReport!]!
   workbookRankingReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, limit: Int, orderBy: String, orderDirection: Int): [RankingReport!]!
   workbookAgeDistributionReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String): [AgeDistributionReport!]!
   workbookTimeDistributionReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String): [TimeDistributionReport!]!

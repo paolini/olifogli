@@ -34,6 +34,7 @@ const _ = gql`
                 score
                 rank
                 rowId
+                reserve
                 sheet {
                     commonData
                 }
@@ -114,7 +115,8 @@ export default function WorkbookRanking({ workbookId }: { workbookId: ObjectId }
                     'Città': entry.city,
                     'Distretto': entry.district,
                     'Anno': entry.classYear,
-                    'Sezione': entry.classSection
+                    'Sezione': entry.classSection,
+                    'Prova': entry.reserve ? 'riserva' : 'ordinaria',
                 }));
                 const csv = unparseCsv(csvData);
                 const blob = csvBlob(csv);
@@ -182,7 +184,10 @@ export default function WorkbookRanking({ workbookId }: { workbookId: ObjectId }
                         {ranking.map((entry) => (
                             <tr key={`${entry.sheetId}-${entry.rank}`} className="hover:bg-gray-50">
                                 <td className="border p-2 text-center">{entry.rank}</td>
-                                <td className="border p-2 text-center font-semibold" style={score_to_color_style(entry.score.toString())}>{Math.round(entry.score)}</td>
+                                <td className="border p-2 text-center font-semibold" style={score_to_color_style(entry.score.toString())}>
+                                    {Math.round(entry.score)}
+                                    {entry.reserve && <sup className="ml-1 text-gray-600" title="prova di riserva">R</sup>}
+                                </td>
                                 <td className="border p-2 long w-40 truncate" title={entry.studentSurname}>{entry.studentSurname}</td>
                                 <td className="border p-2 long w-40 truncate" title={entry.studentName}>{entry.studentName}</td>
                                 <td className="border p-2 long max-w-48 truncate" title={entry.school || ''}>{entry.school}</td>

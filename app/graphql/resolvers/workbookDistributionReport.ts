@@ -5,10 +5,11 @@ import { ObjectId, WithId } from 'mongodb'
 import { Sheet } from '@/app/lib/models'
 import { getAllSheets } from './sheetsReportHelper'
 import { schemas } from '@/app/lib/schema'
+import { variantRowFilter } from '@/app/lib/schema/Competition'
 
 export default async function workbookDistributionReport(
     _: unknown, 
-    { workbookId, schema, commonData, state, macroarea, indirizzo, classYear }: QueryWorkbookDistributionReportArgs, 
+    { workbookId, schema, commonData, state, macroarea, indirizzo, classYear, reserve }: QueryWorkbookDistributionReportArgs, 
     context: Context
 ): Promise<DistributionReport[]> {
     const allSheets = await getAllSheets(new ObjectId(workbookId), schema || null, commonData || {}, state || '', context, { macroarea, indirizzo })
@@ -16,11 +17,12 @@ export default async function workbookDistributionReport(
     const reports: DistributionReport[] = []
     
     for (const schema of allSchemas) {  
-        if (schemas[schema].extract_ranking) {     
+        const variantFilter = variantRowFilter(schemas[schema], !!reserve)
+        if (schemas[schema].extract_ranking && variantFilter) {
             const sheets = allSheets.filter(s => s.schema === schema)
             reports.push({
                 schema,
-                ...await generateDistributionReport(sheets, classYear || null)
+                ...await generateDistributionReport(sheets, classYear || null, variantFilter)
             })
         }
     }
@@ -28,7 +30,7 @@ export default async function workbookDistributionReport(
     return reports
 }
 
-async function generateDistributionReport(sheets: WithId<Sheet>[], classYear: string | null) {
+async function generateDistributionReport(sheets: WithId<Sheet>[], classYear: string | null, variantFilter: Record<string, unknown>) {
     const rowsCollection = await getRowsCollection() // Ottieni la collezione delle righe
     const sheetIds = sheets.map(s => s._id)
     
@@ -37,6 +39,8 @@ async function generateDistributionReport(sheets: WithId<Sheet>[], classYear: st
         sheetId: { $in: sheetIds },
         error: "",
         ...classYear ? { 'data.classYear': classYear } : {},
+        // Prove ordinarie o di riserva: domande diverse, non vanno mescolate.
+        ...variantFilter,
     }).toArray()
 
     // Prepara le entry con punteggio

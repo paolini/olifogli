@@ -149,6 +149,7 @@ export default class ArchimedeCommon extends Competition {
             score,
             rowId: row._id,
             participantId: row.olimanager?.participantId,
+            reserve: this.isReserveVariant(row.data?.variant || ''),
             rank: 0, // Verrà calcolato dopo
             sheet: sheet,
         }

@@ -7,6 +7,12 @@ import Schema, { DerivedData, OlimanagerProblemResult, RowCalculationResult } fr
 export default class Competition extends Schema {
     // First digits accepted for three-digit task codes (undefined: any).
     variant_years: string[] | undefined = undefined
+    // Among variant_years, those of the reserve tests (Archimede: 4 and 5).
+    reserve_variant_years: string[] = []
+
+    isReserveVariant(variant: string): boolean {
+        return variant.length === 3 && this.reserve_variant_years.includes(variant.charAt(0))
+    }
 
     constructor(name: string, header: string, fields: Field[]) {
         super(name, header, fields)
@@ -178,4 +184,17 @@ export default class Competition extends Schema {
 
         return problemResults;
     }
+}
+
+/**
+ * MongoDB filter on rows selecting the ordinary tests or, with `reserve`, the
+ * reserve tests, from the first digit of the task code. Schemas without
+ * reserve tests have only ordinary rows: no filter for the ordinary tests,
+ * null (no report) for the reserve ones.
+ */
+export function variantRowFilter(schema: unknown, reserve: boolean): Record<string, unknown> | null {
+    if (!(schema instanceof Competition) || !schema.variant_field || !schema.reserve_variant_years.length) return reserve ? null : {}
+    const reserveYears = schema.reserve_variant_years
+    const years = reserve ? reserveYears : (schema.variant_years || []).filter(y => !reserveYears.includes(y))
+    return { [`data.${schema.variant_field}`]: { $regex: `^[${years.join('')}][0-9]{2}$` } }
 }

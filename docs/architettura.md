@@ -239,10 +239,15 @@ punteggi (`permutations_points_correct`, `_wrong`, `_empty`, `_invalid`), ogni
 ogni `permutations_answers_*` una permutazione di `ABCDE` e ogni
 `permutations_correct*` lunga n, con sole lettere A-E, `X` o `-`. Per Archimede
 la prima cifra del codice compito deve corrispondere allo schema
-(`variant_years`: 2 per il biennio, 3 per il triennio); un codice di un altro
-anno dà "codice compito non valido" invece di essere corretto con la chiave
-sbagliata. Il Distrettuale usa impostazioni diverse (`correct_answers`,
-`points_*`), con punteggio 0 per i valori mancanti.
+(`variant_years`: 2 e 4 per il biennio, 3 e 5 per il triennio); un codice di un
+altro anno dà "codice compito non valido" invece di essere corretto con la
+chiave sbagliata. Le cifre 4 e 5 sono le prove di riserva
+(`reserve_variant_years`), con domande diverse: si correggono con
+`permutations_correct_4` e `permutations_correct_5`, mentre le permutazioni
+(`permutations_questions_*`, `permutations_answers_*`) sono comuni e i codici
+delle prove di riserva possono usarne di proprie. Il Distrettuale usa
+impostazioni diverse (`correct_answers`, `points_*`), con punteggio 0 per i
+valori mancanti.
 
 Per aggiungere uno schema: creare la classe in `app/lib/schema/`, registrarla in
 `app/lib/schema.ts` e, se serve la scansione OMR, aggiungere il template nel
@@ -515,7 +520,8 @@ Le pagine del raccoglitore mostrano, nel rispetto dei permessi dell'utente, solo
 i dati dei fogli accessibili:
 
 - **Risultati**: classifica per punteggio, separata per Archimede Biennio e
-  Triennio;
+  Triennio. Comprende prove ordinarie e di riserva; queste ultime hanno il
+  segno «R» accanto ai punti e «riserva» nella colonna «Prova» del CSV;
 - **Distribuzione**: grafico della distribuzione dei punteggi;
 - **Distribuzione Quesiti**: per ogni quesito risposte giuste, sbagliate, vuote
   (`-`) e nulle (`X`, e le celle vuote, che la validazione non produce)
@@ -544,7 +550,13 @@ scuola del codice, preso da `commonData.Codice_meccanografico` o, in mancanza,
 dal nome del foglio; `getAllSheets` li applica dopo la query. Distribuzione dei
 punteggi e dei quesiti hanno anche il filtro per anno di corso, che seleziona
 le righe (`data.classYear`) e non i fogli: il conteggio di fogli e righe accanto
-ai filtri non ne tiene conto.
+ai filtri non ne tiene conto. Allo stesso modo, se un foglio ha uno schema con
+prove di riserva, separano prove ordinarie (predefinite) e di riserva
+(`provaFilter=riserva` nell'URL, argomento `reserve` delle query) secondo la
+prima cifra del codice compito (`variantRowFilter` in `Competition.ts`): le due
+prove hanno domande diverse e non vanno mescolate. Gli schemi senza prove di
+riserva mostrano tutte le righe tra le ordinarie e nessun report tra quelle di
+riserva.
 
 ## Autenticazione
 

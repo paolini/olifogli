@@ -151,13 +151,53 @@ test('regression #66: Archimede biennio rejects a triennio task code (and vice v
   const biennio = archimede();
   const row = { ...student, classYear: '1', variant: '311', ...answers(archimedeKeys.permutations_correct_3) };
   const result = score(biennio, row, sheetData, workbook());
-  assert.match(result.error, /deve iniziare con 2/);
+  assert.match(result.error, /deve iniziare con 2 o 4/);
   assert.equal(result.data.score, '');
   const triennio = archimede('app/lib/schema/ArchimedeTriennio.ts');
   const ok = score(triennio, { ...row, classYear: '3' }, sheetData, workbook());
   assert.equal(ok.error, '');
   assert.equal(ok.data.score, '80');
-  assert.match(score(triennio, { ...row, classYear: '3', variant: '211' }, sheetData, workbook()).error, /deve iniziare con 3/);
+  assert.match(score(triennio, { ...row, classYear: '3', variant: '211' }, sheetData, workbook()).error, /deve iniziare con 3 o 5/);
+  assert.match(score(triennio, { ...row, classYear: '3', variant: '411' }, sheetData, workbook()).error, /deve iniziare con 3 o 5/);
+});
+
+test('reserve tests: 4xy on the biennio and 5xy on the triennio are scored with their own key', () => {
+  const reserveKey = archimedeKeys.permutations_correct_3; // any valid key, different from the ordinary one
+  const keys = { permutations_correct_4: reserveKey, permutations_correct_5: archimedeKeys.permutations_correct_2 };
+  const biennio = archimede();
+  const row = { ...student, classYear: '1', variant: '411', ...answers(reserveKey) };
+  const result = score(biennio, row, sheetData, workbook(keys));
+  assert.equal(result.error, '');
+  assert.equal(result.data.score, '80');
+  // The ordinary key does not apply to the reserve test.
+  assert.notEqual(score(biennio, { ...row, variant: '211' }, sheetData, workbook(keys)).data.score, '80');
+  const triennio = archimede('app/lib/schema/ArchimedeTriennio.ts');
+  const ok = score(triennio, { ...row, classYear: '3', variant: '511', ...answers(archimedeKeys.permutations_correct_2) }, sheetData, workbook(keys));
+  assert.equal(ok.error, '');
+  assert.equal(ok.data.score, '80');
+  // Without the reserve key the code is invalid, not scored with another key.
+  assert.equal(score(biennio, row, sheetData, workbook()).error, 'codice compito non valido');
+});
+
+test('reserve tests: ranking entries and the row filter tell them apart', () => {
+  const { variantRowFilter } = load('app/lib/schema/Competition.ts');
+  const biennio = archimede();
+  const triennio = archimede('app/lib/schema/ArchimedeTriennio.ts');
+  const entry = (variant) => biennio.extract_ranking({ _id: 1, sheetId: 2, data: { ...student, variant, score: '50' } }, { name: 'foglio', commonData: {} });
+  assert.equal(entry('411').reserve, true);
+  assert.equal(entry('211').reserve, false);
+
+  const matches = (filter, variant) => new RegExp(filter['data.variant'].$regex).test(variant);
+  const ordinary = variantRowFilter(biennio, false);
+  const reserve = variantRowFilter(biennio, true);
+  assert.ok(matches(ordinary, '211') && !matches(ordinary, '411') && !matches(ordinary, '000'));
+  assert.ok(matches(reserve, '411') && !matches(reserve, '211') && !matches(reserve, '000'));
+  assert.ok(matches(variantRowFilter(triennio, true), '523') && !matches(variantRowFilter(triennio, false), '523'));
+
+  // Schemas without reserve tests: every row is ordinary, no reserve report.
+  const GaraPrime = load('app/lib/schema/GaraPrime.ts').default;
+  assert.equal(JSON.stringify(variantRowFilter(new GaraPrime(), false)), '{}');
+  assert.equal(variantRowFilter(new GaraPrime(), true), null);
 });
 
 test('regression #66: an unknown answers code is reported as an invalid task code', () => {

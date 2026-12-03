@@ -8,11 +8,11 @@ import { schemas } from '@/app/lib/schema'
 import { AnswerField, ChoiceAnswerField, Field } from '@/app/lib/schema/fields'
 import { getAllSheets } from './sheetsReportHelper'
 import { ObjectId } from 'bson'
-import Competition from '@/app/lib/schema/Competition'
+import Competition, { variantRowFilter } from '@/app/lib/schema/Competition'
 
 export default async function workbookExerciseReport(
     _: unknown, 
-    { workbookId, schema, commonData, state, macroarea, indirizzo, classYear }: QueryWorkbookExerciseReportArgs, 
+    { workbookId, schema, commonData, state, macroarea, indirizzo, classYear, reserve }: QueryWorkbookExerciseReportArgs, 
     context: Context
 ): Promise<ExerciseReport[]> {
     const allSheets = await getAllSheets(new ObjectId(workbookId), schema || null, commonData || {}, state || '', context, { macroarea, indirizzo })
@@ -24,17 +24,19 @@ export default async function workbookExerciseReport(
         const theSchema = schemas[schema]
         if (!theSchema) continue
         if (!(theSchema instanceof Competition)) continue
+        const variantFilter = variantRowFilter(theSchema, !!reserve)
+        if (!variantFilter) continue
         const sheets = allSheets.filter(s => s.schema === schema)
         reports.push({
             schema,
-            ...await generateExerciseReport(sheets, schema, classYear || null)
+            ...await generateExerciseReport(sheets, schema, classYear || null, variantFilter)
         })
     }
 
     return reports
 }
 
-async function generateExerciseReport(sheets: WithId<Sheet>[], schema: string, classYear: string | null): Promise<{totalStudents: number, exerciseDistribution: ExerciseDistributionItem[]}> {
+async function generateExerciseReport(sheets: WithId<Sheet>[], schema: string, classYear: string | null, variantFilter: Record<string, unknown>): Promise<{totalStudents: number, exerciseDistribution: ExerciseDistributionItem[]}> {
     const rowsCollection = await getRowsCollection()
     const sheetIds = sheets.map(s => s._id)
     const theSchema = schemas[schema]
@@ -50,6 +52,8 @@ async function generateExerciseReport(sheets: WithId<Sheet>[], schema: string, c
         error: "", // righe valide
         "data.score": { $exists: true, $ne: "" }, // togli studenti assenti
         ...classYear ? { 'data.classYear': classYear } : {},
+        // Prove ordinarie o di riserva: domande diverse, non vanno mescolate.
+        ...variantFilter,
     }).toArray()
 
     type Counts = {

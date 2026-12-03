@@ -20,6 +20,9 @@ export type SheetsFilterState = {
     // Filtra le righe, non i fogli: lo applicano solo i report che lo supportano.
     classYearFilter: string,
     setClassYearFilter: Dispatch<SetStateAction<string>>,
+    // Anche questo filtra le righe: '' prove ordinarie, 'riserva' prove di riserva.
+    provaFilter: string,
+    setProvaFilter: Dispatch<SetStateAction<string>>,
 }
 
 export function useSheetsFilterState({schema=''}: { schema?: string } = {}): SheetsFilterState {
@@ -32,9 +35,11 @@ export function useSheetsFilterState({schema=''}: { schema?: string } = {}): She
     const [macroareaFilter, setMacroareaFilter] = useState<string>('')
     const [indirizzoFilter, setIndirizzoFilter] = useState<string>('')
     const [classYearFilter, setClassYearFilter] = useState<string>('')
+    const [provaFilter, setProvaFilter] = useState<string>('')
     return {
         schema, schemaFilter, setSchemaFilter, distrettoFilter, setDistrettoFilter, statoFilter, setStatoFilter,
         macroareaFilter, setMacroareaFilter, indirizzoFilter, setIndirizzoFilter, classYearFilter, setClassYearFilter,
+        provaFilter, setProvaFilter,
     }
 }
 
@@ -85,16 +90,31 @@ export function filterSheets<Sheet extends FilterSheetsSheet>(filterState: Sheet
     return sheets
 }
 
-export default function SheetsFilter({ filterState, sheets, filteredSheets, showClassYear = false }: {
+// Variabili dei report che separano prove ordinarie e di riserva.
+export function reportRowFilterVariables(filterState: SheetsFilterState) {
+    return {
+        classYear: filterState.classYearFilter || null,
+        reserve: filterState.provaFilter === 'riserva',
+    }
+}
+
+export default function SheetsFilter({ filterState, sheets, filteredSheets, showClassYear = false, showProva = false }: {
     filterState: SheetsFilterState,
     sheets: GetSheetsQuery['sheets'],
     filteredSheets: GetSheetsQuery['sheets'],
     showClassYear?: boolean,
+    // Il selettore compare solo se uno schema dei fogli ha prove di riserva.
+    showProva?: boolean,
 }) {
     const {
         schemaFilter, setSchemaFilter, distrettoFilter, setDistrettoFilter, statoFilter, setStatoFilter,
         macroareaFilter, setMacroareaFilter, indirizzoFilter, setIndirizzoFilter, classYearFilter, setClassYearFilter,
+        provaFilter, setProvaFilter,
     } = filterState
+    const hasReserve = sheets.some(s => {
+        const schema = schemas[s.schema] as { reserve_variant_years?: string[] } | undefined
+        return !!schema?.reserve_variant_years?.length
+    })
 
     // Calcola gli schemi unici presenti nei fogli
     const availableSchemas = Array.from(new Set(sheets.map(s => s.schema)))
@@ -157,6 +177,12 @@ export default function SheetsFilter({ filterState, sheets, filteredSheets, show
             <select value={classYearFilter} onChange={e => setClassYearFilter(e.target.value)} className="border rounded px-2 py-1">
                 <option value="">Tutti gli anni di corso</option>
                 {['1', '2', '3', '4', '5'].map(y => <option key={y} value={y}>{y}° anno</option>)}
+            </select>
+        }
+        {showProva && (hasReserve || !!provaFilter) &&
+            <select value={provaFilter} onChange={e => setProvaFilter(e.target.value)} className="border rounded px-2 py-1">
+                <option value="">Prove ordinarie</option>
+                <option value="riserva">Prove di riserva</option>
             </select>
         }
         <span>{pluralize(filteredSheets.length, "foglio", "fogli")} con {pluralize(filteredRows, "riga", "righe")} {(schemaFilter || distrettoFilter || statoFilter || macroareaFilter || indirizzoFilter) && ` (su ${sheets.length} fogli e ${totalRows} righe)`}</span>

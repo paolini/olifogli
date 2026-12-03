@@ -130,7 +130,9 @@ for (const report of ['workbookDistributionReport', 'workbookExerciseReport']) {
       if (name === '@/app/lib/mongodb') return { async getRowsCollection() { return {
         find(query) { queries.push(query); return { async toArray() { return []; } }; },
       }; } };
-      if (name === '@/app/lib/schema/Competition') return { default: Competition };
+      if (name === '@/app/lib/schema/Competition') return { default: Competition, variantRowFilter(schema, reserve) {
+        return reserve ? { 'data.variant': 'reserve' } : { 'data.variant': 'ordinary' };
+      } };
       if (name === '@/app/lib/schema') return { schemas: {
         archimede_biennio: Object.assign(new Competition(), { extract_ranking: true, fields: [] }),
       } };
@@ -144,5 +146,9 @@ for (const report of ['workbookDistributionReport', 'workbookExerciseReport']) {
     assert.deepEqual(JSON.parse(JSON.stringify(gotSheets.map(a => a[5]))), [{ macroarea: 'S', indirizzo: 'TP' }, { macroarea: 'S', indirizzo: 'TP' }]);
     assert.equal(queries[0]['data.classYear'], '3');
     assert.ok(!('data.classYear' in queries[1]));
+    // Ordinary tests by default, reserve tests on request.
+    assert.equal(queries[1]['data.variant'], 'ordinary');
+    await exports.default(null, { ...args, reserve: true }, {});
+    assert.equal(queries[2]['data.variant'], 'reserve');
   });
 }

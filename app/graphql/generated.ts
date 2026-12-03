@@ -1082,6 +1082,7 @@ export type QueryWorkbookDistributionReportArgs = {
   commonData?: InputMaybe<Scalars['Data']['input']>;
   indirizzo?: InputMaybe<Scalars['String']['input']>;
   macroarea?: InputMaybe<Scalars['String']['input']>;
+  reserve?: InputMaybe<Scalars['Boolean']['input']>;
   schema?: InputMaybe<Scalars['String']['input']>;
   state?: InputMaybe<SheetState>;
   workbookId: Scalars['ObjectId']['input'];
@@ -1093,6 +1094,7 @@ export type QueryWorkbookExerciseReportArgs = {
   commonData?: InputMaybe<Scalars['Data']['input']>;
   indirizzo?: InputMaybe<Scalars['String']['input']>;
   macroarea?: InputMaybe<Scalars['String']['input']>;
+  reserve?: InputMaybe<Scalars['Boolean']['input']>;
   schema?: InputMaybe<Scalars['String']['input']>;
   state?: InputMaybe<SheetState>;
   workbookId: Scalars['ObjectId']['input'];
@@ -1142,6 +1144,8 @@ export type ReportEntry = {
   district?: Maybe<Scalars['String']['output']>;
   participantId?: Maybe<Scalars['String']['output']>;
   rank: Scalars['Int']['output'];
+  /** Prova di riserva (Archimede: codice compito 4xy o 5xy). */
+  reserve?: Maybe<Scalars['Boolean']['output']>;
   rowId: Scalars['ObjectId']['output'];
   school?: Maybe<Scalars['String']['output']>;
   score: Scalars['Float']['output'];
@@ -2077,6 +2081,7 @@ export type GetWorkbookDistributionReportQueryVariables = Exact<{
   macroarea?: InputMaybe<Scalars['String']['input']>;
   indirizzo?: InputMaybe<Scalars['String']['input']>;
   classYear?: InputMaybe<Scalars['String']['input']>;
+  reserve?: InputMaybe<Scalars['Boolean']['input']>;
 }>;
 
 
@@ -2090,6 +2095,7 @@ export type GetWorkbookExerciseReportQueryVariables = Exact<{
   macroarea?: InputMaybe<Scalars['String']['input']>;
   indirizzo?: InputMaybe<Scalars['String']['input']>;
   classYear?: InputMaybe<Scalars['String']['input']>;
+  reserve?: InputMaybe<Scalars['Boolean']['input']>;
 }>;
 
 
@@ -2108,7 +2114,7 @@ export type GetWorkbookRankingReportQueryVariables = Exact<{
 }>;
 
 
-export type GetWorkbookRankingReportQuery = { __typename?: 'Query', workbookRankingReport: Array<{ __typename?: 'RankingReport', schema: string, totalStudents: number, ranking: Array<{ __typename?: 'ReportEntry', sheetId: ObjectId, sheetName: string, studentName: string, studentSurname: string, school?: string | null, city?: string | null, district?: string | null, classYear?: string | null, classSection?: string | null, score: number, rank: number, rowId: ObjectId, sheet: { __typename?: 'ReportEntrySheet', commonData: any } }> }> };
+export type GetWorkbookRankingReportQuery = { __typename?: 'Query', workbookRankingReport: Array<{ __typename?: 'RankingReport', schema: string, totalStudents: number, ranking: Array<{ __typename?: 'ReportEntry', sheetId: ObjectId, sheetName: string, studentName: string, studentSurname: string, school?: string | null, city?: string | null, district?: string | null, classYear?: string | null, classSection?: string | null, score: number, rank: number, rowId: ObjectId, reserve?: boolean | null, sheet: { __typename?: 'ReportEntrySheet', commonData: any } }> }> };
 
 export type GetSheetsQueryVariables = Exact<{
   workbookId?: InputMaybe<Scalars['ObjectId']['input']>;
@@ -5463,7 +5469,7 @@ export type RenameWorkbookMutationHookResult = ReturnType<typeof useRenameWorkbo
 export type RenameWorkbookMutationResult = Apollo.MutationResult<RenameWorkbookMutation>;
 export type RenameWorkbookMutationOptions = Apollo.BaseMutationOptions<RenameWorkbookMutation, RenameWorkbookMutationVariables>;
 export const GetWorkbookDistributionReportDocument = gql`
-    query GetWorkbookDistributionReport($workbookId: ObjectId!, $schema: String, $commonData: Data, $state: SheetState, $macroarea: String, $indirizzo: String, $classYear: String) {
+    query GetWorkbookDistributionReport($workbookId: ObjectId!, $schema: String, $commonData: Data, $state: SheetState, $macroarea: String, $indirizzo: String, $classYear: String, $reserve: Boolean) {
   workbookDistributionReport(
     workbookId: $workbookId
     schema: $schema
@@ -5472,6 +5478,7 @@ export const GetWorkbookDistributionReportDocument = gql`
     macroarea: $macroarea
     indirizzo: $indirizzo
     classYear: $classYear
+    reserve: $reserve
   ) {
     schema
     totalStudents
@@ -5504,6 +5511,7 @@ export const GetWorkbookDistributionReportDocument = gql`
  *      macroarea: // value for 'macroarea'
  *      indirizzo: // value for 'indirizzo'
  *      classYear: // value for 'classYear'
+ *      reserve: // value for 'reserve'
  *   },
  * });
  */
@@ -5524,7 +5532,7 @@ export type GetWorkbookDistributionReportLazyQueryHookResult = ReturnType<typeof
 export type GetWorkbookDistributionReportSuspenseQueryHookResult = ReturnType<typeof useGetWorkbookDistributionReportSuspenseQuery>;
 export type GetWorkbookDistributionReportQueryResult = Apollo.QueryResult<GetWorkbookDistributionReportQuery, GetWorkbookDistributionReportQueryVariables>;
 export const GetWorkbookExerciseReportDocument = gql`
-    query GetWorkbookExerciseReport($workbookId: ObjectId!, $schema: String, $commonData: Data, $state: SheetState, $macroarea: String, $indirizzo: String, $classYear: String) {
+    query GetWorkbookExerciseReport($workbookId: ObjectId!, $schema: String, $commonData: Data, $state: SheetState, $macroarea: String, $indirizzo: String, $classYear: String, $reserve: Boolean) {
   workbookExerciseReport(
     workbookId: $workbookId
     schema: $schema
@@ -5533,6 +5541,7 @@ export const GetWorkbookExerciseReportDocument = gql`
     macroarea: $macroarea
     indirizzo: $indirizzo
     classYear: $classYear
+    reserve: $reserve
   ) {
     schema
     totalStudents
@@ -5571,6 +5580,7 @@ export const GetWorkbookExerciseReportDocument = gql`
  *      macroarea: // value for 'macroarea'
  *      indirizzo: // value for 'indirizzo'
  *      classYear: // value for 'classYear'
+ *      reserve: // value for 'reserve'
  *   },
  * });
  */
@@ -5618,6 +5628,7 @@ export const GetWorkbookRankingReportDocument = gql`
       score
       rank
       rowId
+      reserve
       sheet {
         commonData
       }
@@ -7149,6 +7160,7 @@ export type ReportEntryResolvers<ContextType = any, ParentType extends Resolvers
   district?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   participantId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   rank?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  reserve?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   rowId?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
   school?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   score?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;

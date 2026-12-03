@@ -30,6 +30,7 @@ export function useSheetsFilterWithQuerystring(defaults: { schema?: string } = {
     const macroareaFilter = searchParams.get('macroareaFilter') || '';
     const indirizzoFilter = searchParams.get('indirizzoFilter') || '';
     const classYearFilter = searchParams.get('classYearFilter') || '';
+    const provaFilter = searchParams.get('provaFilter') || '';
     const sortField = searchParams.get('sortField');
     const sort: Sort = sortField ? { field: sortField, direction: Number(searchParams.get('sortDirection') || 1) } : null;
     const urlColumnFilters = readColumnFilters(searchParams);
@@ -113,6 +114,8 @@ export function useSheetsFilterWithQuerystring(defaults: { schema?: string } = {
         setIndirizzoFilter: (next: SetStateAction<string>) => setFilter('indirizzoFilter', indirizzoFilter, next),
         classYearFilter,
         setClassYearFilter: (next: SetStateAction<string>) => setFilter('classYearFilter', classYearFilter, next),
+        provaFilter,
+        setProvaFilter: (next: SetStateAction<string>) => setFilter('provaFilter', provaFilter, next),
     };
 
     return { filterState, columnFilters, setColumnFilters, sort, setSort };
