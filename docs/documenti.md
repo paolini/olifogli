@@ -79,7 +79,14 @@ una sessione che legga olimpiadi-scientifiche: un login con lo scope `api`.
   caratteri diversi da lettere e cifre. Togliere l'accesso a una scuola che ha
   già aperto il fascicolo non toglie il plico assegnato né i download
   registrati: blocca solo gli accessi successivi.
-- Nessun altro vede niente: né OA né CD/RD, né supervisori di Olifogli.
+- I **supervisori di Olifogli** (`isSupervisor`) vedono in sola lettura
+  quello che vedono gli amministratori: elenco dei fascicoli, impostazioni,
+  plichi, file, scuole e registro dei download; scaricano i file da
+  `/documents/files/<id>` come gli amministratori (il download è registrato).
+  Non creano né modificano fascicoli e non caricano, rinominano, spostano o
+  eliminano file: le mutation e il caricamento (`/api/documents`) restano
+  riservati agli amministratori.
+- Nessun altro vede niente: né OA né CD/RD.
 
 I ruoli si leggono da olimpiadi-scientifiche a ogni richiesta (`loadMyRoles`,
 `app/lib/olimanagerRoles.ts`, da `schools.mySubscriptions`) con la sessione
@@ -122,13 +129,13 @@ subito.
 
 Ogni download, non solo il primo, è registrato in `document_downloads`:
 fascicolo, file, plico, versione (`sha256`), utente (`userId`), scuola
-(assente per gli amministratori), data e ora.
+(assente per amministratori e supervisori), data e ora.
 
 Nella pagina del fascicolo l'amministratore vede i plichi (con il numero di
 file e di scuole) e la tabella delle **scuole** (`documentSchools`): una riga
 per ogni scuola che ha aperto il fascicolo o scaricato qualcosa, con plico,
 prima apertura e chi l'ha fatta, numero di download e ultimo download, più una
-riga «amministratori» per i loro download. Cliccando sulla scuola si apre la
+riga «amministratori» per i download di amministratori e supervisori. Cliccando sulla scuola si apre la
 pagina dei suoi download (`/documents?folder=<id>&downloads=<codice>`, `*` per
 gli amministratori), con file, plico, utente e versione; nome ed email sono
 letti dalla collezione `users`.

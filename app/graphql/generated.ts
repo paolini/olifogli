@@ -125,7 +125,7 @@ export type DocumentFile = {
   variant: Scalars['String']['output'];
 };
 
-/** Fascicolo di documenti di gara (docs/documenti.md); solo amministratori. */
+/** Fascicolo di documenti di gara (docs/documenti.md); amministratori e supervisori (in sola lettura). */
 export type DocumentFolder = {
   __typename?: 'DocumentFolder';
   _id: Scalars['ObjectId']['output'];
@@ -161,7 +161,7 @@ export type DocumentRuleInput = {
   kind: Scalars['String']['input'];
 };
 
-/** Una scuola che ha aperto il fascicolo o scaricato qualcosa; schoolCode null raccoglie i download degli amministratori. */
+/** Una scuola che ha aperto il fascicolo o scaricato qualcosa; schoolCode null raccoglie i download di amministratori e supervisori. */
 export type DocumentSchool = {
   __typename?: 'DocumentSchool';
   /** Prima apertura del fascicolo, se la scuola ha un plico */
@@ -914,13 +914,13 @@ export type Query = {
   appLogs: AppLogs;
   config?: Maybe<Config>;
   cursors: Array<UserCursor>;
-  /** Solo amministratori: download di una scuola (schoolCode null: degli amministratori), dal più recente. */
+  /** Amministratori e supervisori: download di una scuola (schoolCode null: di amministratori e supervisori), dal più recente. */
   documentDownloads: Array<DocumentDownload>;
-  /** Solo amministratori. */
+  /** Amministratori e supervisori. */
   documentFolder?: Maybe<DocumentFolder>;
-  /** Solo amministratori: fascicoli di documenti di gara, dal più recente. */
+  /** Amministratori e supervisori: fascicoli di documenti di gara, dal più recente. */
   documentFolders: Array<DocumentFolder>;
-  /** Solo amministratori: le scuole che hanno aperto il fascicolo o scaricato, con plico e numero di download. */
+  /** Amministratori e supervisori: le scuole che hanno aperto il fascicolo o scaricato, con plico e numero di download. */
   documentSchools: Array<DocumentSchool>;
   getSetting?: Maybe<Setting>;
   hello?: Maybe<Scalars['String']['output']>;

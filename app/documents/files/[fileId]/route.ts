@@ -10,7 +10,8 @@ import { contentDisposition } from '@/app/lib/documents'
 import { appLog } from '@/app/lib/appLog'
 import { logDiagnostic } from '@/app/lib/logging'
 
-// Administrators download any file, at any time (docs/documenti.md).
+// Administrators and supervisors download any file, at any time
+// (docs/documenti.md).
 export async function GET(req: NextRequest, { params }: { params: Promise<{ fileId: string }> }) {
     const { fileId } = await params
     let user
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ file
     } catch {
         return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
     }
-    if (!user.isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+    if (!user.isAdmin && !user.isSupervisor) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
     if (!ObjectId.isValid(fileId)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
     const file = await (await getDocumentFilesCollection()).findOne({ _id: new ObjectId(fileId) })

@@ -259,7 +259,8 @@ progetto **archiomr**.
 
 - **Amministratore** (`isAdmin`): può fare tutto. Gli utenti in `ADMIN_EMAILS`
   ricevono il ruolo all'avvio dell'applicazione.
-- **Supervisore** (`isSupervisor`): può vedere tutti i fogli, senza modificarli.
+- **Supervisore** (`isSupervisor`): può vedere tutti i fogli e i fascicoli dei
+  testi di gara (`docs/documenti.md`), senza modificarli.
 
 ### Ruoli sul foglio
 

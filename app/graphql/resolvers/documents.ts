@@ -13,12 +13,12 @@ import {
 } from '@/app/lib/documents'
 import { loadMyRoles } from '@/app/lib/olimanagerRoles'
 import { appLog } from '@/app/lib/appLog'
-import { check_admin, get_authenticated_user } from './utils'
+import { check_admin, check_admin_or_supervisor, get_authenticated_user } from './utils'
 import type { Context } from '../types'
 
 // Competition documents (docs/documenti.md): folders of files with variants.
-// Only administrators manage folders and files and see assignments and
-// downloads; RI see the folders of their schools (myDocumentFolders),
+// Only administrators manage folders and files; administrators and
+// supervisors see folders, files, assignments and downloads; RI see the folders of their schools (myDocumentFolders),
 // open them (openDocumentFolder, which assigns the variant) and download
 // through /documents/download/….
 
@@ -86,12 +86,12 @@ async function checkFileUnused(file: DocumentFile, action: string) {
 }
 
 export async function documentFolders(_: unknown, __: unknown, context: Context) {
-    check_admin(await get_authenticated_user(context))
+    check_admin_or_supervisor(await get_authenticated_user(context))
     return withDetails(await (await getDocumentFoldersCollection()).find({}, { sort: { createdOn: -1 } }).toArray())
 }
 
 export async function documentFolder(_: unknown, args: { _id: ObjectId }, context: Context) {
-    check_admin(await get_authenticated_user(context))
+    check_admin_or_supervisor(await get_authenticated_user(context))
     const folder = await (await getDocumentFoldersCollection()).findOne({ _id: args._id })
     return folder ? (await withDetails([folder]))[0] : null
 }
@@ -102,9 +102,9 @@ async function usersById(userIds: ObjectId[]) {
 }
 
 // One row per school that opened the folder or downloaded from it, plus one
-// (schoolCode null) for the downloads of administrators.
+// (schoolCode null) for the downloads of administrators and supervisors.
 export async function documentSchools(_: unknown, args: { folderId: ObjectId }, context: Context) {
-    check_admin(await get_authenticated_user(context))
+    check_admin_or_supervisor(await get_authenticated_user(context))
     const assignments = await (await getDocumentAssignmentsCollection()).find({ folderId: args.folderId }).toArray()
     const downloads = await (await getDocumentDownloadsCollection()).aggregate<{ _id: string | null, n: number, last: Date }>([
         { $match: { folderId: args.folderId } },
@@ -124,7 +124,7 @@ export async function documentSchools(_: unknown, args: { folderId: ObjectId }, 
 }
 
 export async function documentDownloads(_: unknown, args: { folderId: ObjectId, schoolCode?: string | null }, context: Context) {
-    check_admin(await get_authenticated_user(context))
+    check_admin_or_supervisor(await get_authenticated_user(context))
     const school = args.schoolCode ? normalizeSchoolCode(args.schoolCode) : null
     const downloads = await (await getDocumentDownloadsCollection())
         .find({ folderId: args.folderId, schoolCode: school ?? { $exists: false } }, { sort: { at: -1 } }).toArray()

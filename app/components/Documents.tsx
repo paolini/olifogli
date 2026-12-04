@@ -26,7 +26,7 @@ import useProfile from '../lib/useProfile'
 // RI open the folders of their schools (the first opening assigns the school
 // a variant) and download the files of that variant; administrators create
 // folders, upload files, set variants, names, rules and dates, and see
-// assignments and downloads.
+// assignments and downloads; supervisors see the same pages read only.
 //
 // Mutations report errors through their result (onError), never by
 // rejecting: Button keeps itself disabled after a rejected click handler.
@@ -139,13 +139,15 @@ export default function Documents() {
     const school = params.get('school')
     const downloads = params.get('downloads')
     if (profile === undefined) return <Loading />
+    const canView = !!(profile?.isAdmin || profile?.isSupervisor)
+    const editable = !!profile?.isAdmin
     if (folderId && school) return <OpenedFolder folderId={folderId} schoolCode={school} />
-    if (folderId && downloads && profile?.isAdmin) return <SchoolDownloads folderId={folderId} schoolCode={downloads === ADMINS ? null : downloads} />
-    if (folderId && profile?.isAdmin) return <FolderAdmin folderId={folderId} />
+    if (folderId && downloads && canView) return <SchoolDownloads folderId={folderId} schoolCode={downloads === ADMINS ? null : downloads} />
+    if (folderId && canView) return <FolderAdmin folderId={folderId} editable={editable} />
     return <div className="p-2 space-y-6">
         <HeaderBreadcrumbs breadcrumbs={[{ label: ROOT_CRUMB.label, title: ROOT_CRUMB.title }]} />
         <MyFolders />
-        {profile?.isAdmin && <FoldersAdmin />}
+        {canView && <FoldersAdmin editable={editable} />}
     </div>
 }
 
@@ -230,10 +232,10 @@ function OpenedFolder({ folderId, schoolCode }: { folderId: string, schoolCode: 
     </div>
 }
 
-function FoldersAdmin() {
+function FoldersAdmin({ editable }: { editable: boolean }) {
     const { data, loading, error } = useDocumentFoldersQuery({ fetchPolicy: 'cache-and-network' })
     return <section className="space-y-3">
-        <h2 className="text-lg font-bold">Fascicoli (amministratori)</h2>
+        <h2 className="text-lg font-bold">Fascicoli ({editable ? 'amministratori' : 'supervisori, sola lettura'})</h2>
         {loading && !data && <Loading />}
         <ErrorElement error={error} />
         {data && data.documentFolders.length > 0 && <table className="table-auto">
@@ -257,7 +259,7 @@ function FoldersAdmin() {
             </tr>)}</tbody>
         </table>}
         {data && !data.documentFolders.length && <p>Nessun fascicolo.</p>}
-        <NewFolder />
+        {editable && <NewFolder />}
     </section>
 }
 
@@ -294,7 +296,8 @@ function NewFolder() {
     </div>
 }
 
-function FolderAdmin({ folderId }: { folderId: string }) {
+// Supervisors (not editable) see the folder without forms and buttons.
+function FolderAdmin({ folderId, editable }: { folderId: string, editable: boolean }) {
     const { data, loading, error, refetch } = useDocumentFolderQuery({ variables: { _id: new ObjectId(folderId) }, fetchPolicy: 'cache-and-network' })
     const folder = data?.documentFolder
     if (loading && !data) return <Loading />
@@ -303,13 +306,39 @@ function FolderAdmin({ folderId }: { folderId: string }) {
         <ErrorElement error={error} />
         {data && !folder && <ErrorElement error="Fascicolo non trovato." />}
         {folder && <>
-            <FolderForm key={String(folder.updatedOn)} folder={folder} />
-            <Upload folderId={folder._id} variants={folder.variants.map(v => v.name)} onUploaded={() => refetch()} />
+            {editable ? <>
+                <FolderForm key={String(folder.updatedOn)} folder={folder} />
+                <Upload folderId={folder._id} variants={folder.variants.map(v => v.name)} onUploaded={() => refetch()} />
+            </> : <FolderInfo folder={folder} />}
             <Variants folder={folder} />
-            <Files folder={folder} refetch={refetch} />
+            <Files folder={folder} refetch={refetch} editable={editable} />
             <Schools folderId={folderId} />
         </>}
     </div>
+}
+
+const folderSubtitle = (folder: Folder) =>
+    `Edizione ${folder.editionId} (${folder.olympiadId}) · ${folderState(folder)} · creato da ${folder.createdBy} il ${formatDate(folder.createdOn)}`
+
+// The settings of FolderForm, read only.
+function FolderInfo({ folder }: { folder: Folder }) {
+    return <section className="space-y-2">
+        {/* The title is in the breadcrumbs. */}
+        <p className="text-gray-600">{folderSubtitle(folder)}</p>
+        <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 max-w-2xl">
+            <span>Chi apre</span>
+            <span>{folder.rules.some(r => r.kind === 'ri') ? 'RI di un’iscrizione valida all’edizione' : 'solo amministratori'}</span>
+            <span>Scuole</span>
+            <span>
+                {DOCUMENT_SCHOOL_MODES[folder.schoolMode as keyof typeof DOCUMENT_SCHOOL_MODES] ?? folder.schoolMode}
+                {folder.schoolMode !== 'all' && <span className="font-mono">: {folder.schoolCodes.join(', ') || '—'}</span>}
+            </span>
+            <span>Apertura</span>
+            <span>{folder.opensAt ? formatDate(folder.opensAt) : 'senza data: non è disponibile'}</span>
+            <span>Chiusura</span>
+            <span>{folder.closesAt ? formatDate(folder.closesAt) : 'senza data: non chiude'}</span>
+        </div>
+    </section>
 }
 
 function FolderForm({ folder }: { folder: Folder }) {
@@ -325,9 +354,7 @@ function FolderForm({ folder }: { folder: Folder }) {
     const saved = { title: folder.title, ri: folder.rules.some(r => r.kind === 'ri'), schoolMode: folder.schoolMode, schoolCodes: folder.schoolCodes.join('\n'), opensAt: toLocalInput(folder.opensAt), closesAt: toLocalInput(folder.closesAt) }
     return <section className="space-y-2">
         {/* The title is in the breadcrumbs. */}
-        <p className="text-gray-600">
-            Edizione {folder.editionId} ({folder.olympiadId}) · {folderState(folder)} · creato da {folder.createdBy} il {formatDate(folder.createdOn)}
-        </p>
+        <p className="text-gray-600">{folderSubtitle(folder)}</p>
         <ErrorElement error={error || deletion.error} />
         <div className="grid grid-cols-[auto_1fr] gap-2 items-center max-w-2xl">
             <label>Nome</label>
@@ -435,7 +462,7 @@ function Variants({ folder }: { folder: Folder }) {
     </section>
 }
 
-function Files({ folder, refetch }: { folder: Folder, refetch: () => unknown }) {
+function Files({ folder, refetch, editable }: { folder: Folder, refetch: () => unknown, editable: boolean }) {
     const [selected, setSelected] = useState<string[]>([])
     const [bulkVariant, setBulkVariant] = useState('')
     const [setVariant, settingVariant] = useSetDocumentFilesVariantMutation({ onError: () => {} })
@@ -446,21 +473,21 @@ function Files({ folder, refetch }: { folder: Folder, refetch: () => unknown }) 
         {files.length > 0 && <>
             <table className="table-auto">
                 <thead><tr className="border-b">
-                    <th className="p-2"><input type="checkbox" checked={selected.length === files.length}
-                        onChange={e => setSelected(e.target.checked ? files.map(f => String(f._id)) : [])} /></th>
+                    {editable && <th className="p-2"><input type="checkbox" checked={selected.length === files.length}
+                        onChange={e => setSelected(e.target.checked ? files.map(f => String(f._id)) : [])} /></th>}
                     <th className="text-center p-2 pr-4">Plico</th>
                     <th className="text-center p-2 pr-4">Nome file caricato</th>
                     <th className="text-center p-2 pr-4">Nome file scaricato</th>
                     <th className="text-center p-2 pr-4">Dimensione</th>
                     <th className="text-center p-2 pr-4">Download</th>
                     <th className="text-center p-2 pr-4">Scarica</th>
-                    <th></th>
+                    {editable && <th></th>}
                 </tr></thead>
-                <tbody>{files.map(file => <FileRow key={`${file._id}|${file.downloadName}|${file.variant}`} file={file} refetch={refetch}
+                <tbody>{files.map(file => <FileRow key={`${file._id}|${file.downloadName}|${file.variant}`} file={file} refetch={refetch} editable={editable}
                     selected={selected.includes(String(file._id))}
                     onSelect={checked => setSelected(checked ? [...selected, String(file._id)] : selected.filter(id => id !== String(file._id)))} />)}</tbody>
             </table>
-            <div className="flex flex-wrap gap-2 items-center">
+            {editable && <div className="flex flex-wrap gap-2 items-center">
                 <span>Ai file selezionati:</span>
                 <label>plico <input className="border p-1 w-24" list="document-variants" value={bulkVariant} onChange={e => setBulkVariant(e.target.value)} /></label>
                 <Button disabled={!selected.length} onClick={async () => {
@@ -469,13 +496,15 @@ function Files({ folder, refetch }: { folder: Folder, refetch: () => unknown }) 
                     await refetch()
                 }}>Imposta</Button>
                 <span className="text-gray-600">vuoto: per tutte le scuole</span>
-            </div>
+            </div>}
         </>}
     </section>
 }
 
 // Keyed by name and variant: a saved change remounts the row with fresh values.
-function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, selected: boolean, onSelect: (checked: boolean) => void, refetch: () => unknown }) {
+function FileRow({ file, selected, onSelect, refetch, editable }: {
+    file: FolderFile, selected: boolean, onSelect: (checked: boolean) => void, refetch: () => unknown, editable: boolean,
+}) {
     const [downloadName, setDownloadName] = useState(file.downloadName)
     const [variant, setVariant] = useState(file.variant)
     const [updateFile, updating] = useUpdateDocumentFileMutation({ onError: () => {} })
@@ -483,10 +512,14 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
     const changed = downloadName !== file.downloadName || variant !== file.variant
     return <>
         <tr className="align-top">
-            <td className="p-2"><input type="checkbox" checked={selected} onChange={e => onSelect(e.target.checked)} /></td>
-            <td className="p-2 pr-4 text-center"><input className={`border p-1 w-20 text-center ${unsaved(variant !== file.variant)}`} list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} /></td>
+            {editable && <td className="p-2"><input type="checkbox" checked={selected} onChange={e => onSelect(e.target.checked)} /></td>}
+            <td className="p-2 pr-4 text-center">{editable
+                ? <input className={`border p-1 w-20 text-center ${unsaved(variant !== file.variant)}`} list="document-variants" value={variant} onChange={e => setVariant(e.target.value)} />
+                : file.variant || '—'}</td>
             <td className="p-2 pr-4 long" title={`caricato il ${formatDate(file.uploadedOn)} da ${file.uploadedBy}`}>{file.filename}</td>
-            <td className="p-2 pr-4 long"><input className={`border p-1 w-72 ${unsaved(downloadName !== file.downloadName)}`} value={downloadName} onChange={e => setDownloadName(e.target.value)} /></td>
+            <td className="p-2 pr-4 long">{editable
+                ? <input className={`border p-1 w-72 ${unsaved(downloadName !== file.downloadName)}`} value={downloadName} onChange={e => setDownloadName(e.target.value)} />
+                : file.downloadName}</td>
             <td className="p-2 pr-4 text-center">{formatSize(file.size)}</td>
             <td className="p-2 pr-4 text-center">{file.nDownloads}</td>
             <td className="p-2 pr-4 text-center">
@@ -494,7 +527,7 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
                     <Download size={16} />
                 </a>
             </td>
-            <td className="p-2 space-x-2 whitespace-nowrap">
+            {editable && <td className="p-2 space-x-2 whitespace-nowrap">
                 {changed && <Button onClick={async () => {
                     const result = await updateFile({ variables: { _id: file._id, downloadName, variant } })
                     if (result.data) await refetch()
@@ -506,7 +539,7 @@ function FileRow({ file, selected, onSelect, refetch }: { file: FolderFile, sele
                     const result = await deleteFile({ variables: { _id: file._id, force: file.inUse } })
                     if (result.data?.deleteDocumentFile) await refetch()
                 }}>Elimina</Button>
-            </td>
+            </td>}
         </tr>
         {(updating.error || deletion.error) && <tr><td></td><td className="long" colSpan={7}><ErrorElement error={updating.error || deletion.error} /></td></tr>}
     </>

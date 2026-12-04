@@ -597,7 +597,7 @@ type DocumentVariant {
   nSchools: Int!
 }
 
-"""Fascicolo di documenti di gara (docs/documenti.md); solo amministratori."""
+"""Fascicolo di documenti di gara (docs/documenti.md); amministratori e supervisori (in sola lettura)."""
 type DocumentFolder {
   _id: ObjectId!
   title: String!
@@ -622,7 +622,7 @@ type DocumentFolder {
   nDownloads: Int!
 }
 
-"""Una scuola che ha aperto il fascicolo o scaricato qualcosa; schoolCode null raccoglie i download degli amministratori."""
+"""Una scuola che ha aperto il fascicolo o scaricato qualcosa; schoolCode null raccoglie i download di amministratori e supervisori."""
 type DocumentSchool {
   schoolCode: String
   """Plico; assente se il fascicolo non ha plichi"""
@@ -710,13 +710,13 @@ type Query {
   olimanagerJobItems(jobId: ObjectId!, after: ObjectId, failedOnly: Boolean, limit: Int): [OlimanagerJobItem!]!
   """Solo amministratori: ultima importazione dei partecipanti nel raccoglitore, con l'anteprima."""
   olimanagerImport(workbookId: ObjectId!): OlimanagerImport
-  """Solo amministratori: fascicoli di documenti di gara, dal più recente."""
+  """Amministratori e supervisori: fascicoli di documenti di gara, dal più recente."""
   documentFolders: [DocumentFolder!]!
-  """Solo amministratori."""
+  """Amministratori e supervisori."""
   documentFolder(_id: ObjectId!): DocumentFolder
-  """Solo amministratori: le scuole che hanno aperto il fascicolo o scaricato, con plico e numero di download."""
+  """Amministratori e supervisori: le scuole che hanno aperto il fascicolo o scaricato, con plico e numero di download."""
   documentSchools(folderId: ObjectId!): [DocumentSchool!]!
-  """Solo amministratori: download di una scuola (schoolCode null: degli amministratori), dal più recente."""
+  """Amministratori e supervisori: download di una scuola (schoolCode null: di amministratori e supervisori), dal più recente."""
   documentDownloads(folderId: ObjectId!, schoolCode: String): [DocumentDownload!]!
   """Fascicoli aperti o che apriranno che l'utente può consultare come RI, letti da olimpiadi-scientifiche."""
   myDocumentFolders: [MyDocumentFolder!]!
