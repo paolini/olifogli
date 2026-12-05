@@ -123,6 +123,7 @@ function fixture() {
       if (id.endsWith('/pubsub')) return { TOPICS: new Proxy({}, { get: (_, n) => x => `${String(n)}.${x}` }), workbookUpdatedPayload: () => ({ workbookUpdated: true }) };
       if (id.endsWith('/appLog')) return { appLog() {} };
       if (id === '@/app/lib/scanSheetOrder') return load('app/lib/scanSheetOrder.ts');
+      if (id === '@/app/lib/rowCounters') return load('app/lib/rowCounters.ts');
       if (id === '@/app/lib/spool') return { async stageSpoolFile(dir, filename, data) {
         const file = { dir, filename, data, published: false, discarded: false };
         store.spool.push(file);
@@ -229,6 +230,32 @@ test('empty rows: counted in nEmptyRows, never in nValidRows, through patchRow, 
   assert.deepEqual([...counters(f.sheet()), f.sheet().nEmptyRows], [4, 2, 1, 2, 1]);
   await f.call('deleteRows', { ids: [f.store.rows[3]._id] });
   assert.deepEqual([...counters(f.sheet()), f.sheet().nEmptyRows], [3, 2, 1, 2, 0]);
+});
+
+test('closeSheet deletes the empty rows into the history and closes the sheet in one transaction', async () => {
+  const f = fixture();
+  f.store.rows[2].error = '';
+  f.store.rows[2].data = { name: ' ' };
+  Object.assign(f.sheet(), { nValidRows: 2, nEmptyRows: 1 });
+  assert.equal(await f.call('closeSheet', { _id: f.sheetId }), true);
+  assert.equal(f.sheet().closed, true);
+  assert.equal(f.store.rows.length, 2);
+  assert.deepEqual([...counters(f.sheet()), f.sheet().nEmptyRows], [2, 2, 1, 3, 0]);
+  assert.equal(f.store.row_history.length, 1);
+  assert.equal(f.store.row_history[0].reason, 'deleted');
+  assert.ok(f.log.includes('row_history.insertMany'));
+  assert.ok(f.published.some(event => event.topic.startsWith('ROWS_DELETED')));
+});
+
+test('closeSheet refused because of invalid rows deletes nothing', async () => {
+  const f = fixture();
+  f.store.users[0].isAdmin = false;
+  f.sheet().permissions = [{ email: 'admin@example.org', role: 'manager' }];
+  f.store.rows.push({ _id: new ObjectId(), sheetId: f.sheetId, error: 'manca', anomalies: 0, data: { name: '' } });
+  Object.assign(f.sheet(), { nRows: 4, nEmptyRows: 1 });
+  await assert.rejects(f.call('closeSheet', { _id: f.sheetId }), /1 righe non valide/);
+  assert.equal(f.store.rows.length, 4);
+  assert.equal(f.sheet().closed, undefined);
 });
 
 test('validateRows is admin only and sets the counters from the rows read in the transaction', async () => {

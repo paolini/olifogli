@@ -576,10 +576,11 @@ function SheetConfigure({sheet, profile, sheetContainsErrors}: {
 
     async function doCloseSheet() {
         if (sheet.anomalies && !confirm("Ci sono delle anomalie nelle righe valide di questo foglio. Sei sicuro di volerlo chiudere lo stesso?")) return
-        if (!confirm("Se chiudi il foglio nessuno potrà modificarne le righe e permetterai la finalizzazione dei dati. Finché non verrà finalizzato dagli amministratori potrai riaprirlo se necessario.")) return
+        const emptyRows = sheet.nEmptyRows > 0 ? ` Le righe vuote (${sheet.nEmptyRows}) verranno cancellate.` : ''
+        if (!confirm(`Se chiudi il foglio nessuno potrà modificarne le righe e permetterai la finalizzazione dei dati. Finché non verrà finalizzato dagli amministratori potrai riaprirlo se necessario.${emptyRows}`)) return
         await closeSheet({
             variables: {_id: sheet._id},
-            refetchQueries: ['getSheet']
+            refetchQueries: ['getSheet', 'GetRows']
         })
     }
 

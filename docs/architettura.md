@@ -132,7 +132,9 @@ di validità sulle righe vuote), nel pannello informazioni, nell'elenco dei fogl
 (colonna «vuote», anche nel CSV) e nella rubrica Olimanager, dove `nRows` di
 `OlimanagerAddressBookSheet` è già al netto delle righe vuote. Per chiudere un
 foglio basta che tutte le righe non vuote siano valide
-(`nValidRows === nRows - nEmptyRows`). La migrazione
+(`nValidRows === nRows - nEmptyRows`). `closeSheet` cancella le righe vuote
+nella stessa transazione in cui chiude il foglio: passano da `moveRowsToTrash`,
+quindi restano nello storico delle righe e si possono ripristinare. La migrazione
 `20261205000000-sheet-empty-rows` ha aggiunto `nEmptyRows` e ricalcolato
 `nValidRows` dei fogli esistenti.
 
@@ -311,7 +313,7 @@ che riservava risultati e cancellazione a chi aveva caricato il PDF.
 
 | Stato | Righe | Metadati e permessi | Chi cambia stato |
 |---|---|---|---|
-| Aperto (`closed=false`, `locked=false`) | `editor` o superiore | `manager` del foglio | il responsabile può chiudere, se tutte le righe non vuote sono valide |
+| Aperto (`closed=false`, `locked=false`) | `editor` o superiore | `manager` del foglio | il responsabile può chiudere, se tutte le righe non vuote sono valide; le righe vuote vengono cancellate |
 | Chiuso (`closed=true`) | nessuno, nemmeno il responsabile | `manager` del foglio | il responsabile può riaprire; l'amministratore globale può bloccare |
 | Bloccato/finalizzato (`locked=true`) | solo amministratori globali | solo amministratori globali | solo l'amministratore globale può sbloccare |
 
