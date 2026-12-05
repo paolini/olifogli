@@ -7,6 +7,7 @@ import { OlimanagerLogin } from './LoginForm'
 import Error from './Error'
 import Loading from './Loading'
 import { LinkButton } from './Button'
+import { useConfig } from './ConfigProvider'
 
 // Olimanager pages: /olimanager/<olympiad> lists the editions,
 // /olimanager/<olympiad>/<edition>[/<district>] is the address book.
@@ -42,55 +43,43 @@ export function useOlympiads() {
 }
 
 // Home page section, only for Olifogli administrators (hence the gear): the
-// olympiads when Olimanager can be read (ready: a valid token with the api
-// scope), otherwise how to log in to read it.
+// editions of the configured olympiad (`OLIMANAGER_OLYMPIAD`, default olimat)
+// with the user's roles, when Olimanager can be read (ready: a valid token
+// with the api scope), otherwise how to log in to read it.
 export function OlimanagerOlympiads({ ready, expired }: { ready: boolean, expired: boolean }) {
+    const { olimanagerOlympiad } = useConfig()
     return <div className="p-4 space-y-4">
-        <h1>⚙ Olimpiadi scientifiche</h1>
-        {ready ? <OlympiadsTable />
+        <h1>⚙ Olimpiadi scientifiche: {olimanagerOlympiad}</h1>
+        {ready ? <OlympiadEditions olympiadId={olimanagerOlympiad} />
             : <OlimanagerLogin expired={expired} intro="Per vedere i dati di olimpiadi-scientifiche (rubrica di CD, RD e RI)." />}
     </div>
 }
 
-function OlympiadsTable() {
-    const { data, loading, error } = useOlympiads()
-    return <>
-        {loading && <Loading />}
-        <Error error={error} />
-        {data && <table className="table-auto">
-            <thead><tr className="border-b">
-                <th className="text-center p-2">Azione</th>
-                <th className="text-center p-2 pr-8">Olimpiade</th>
-                <th className="text-center p-2">Sigla</th>
-            </tr></thead>
-            <tbody>{data.olimanagerOlympiads.map(olympiad => <tr key={olympiad.id}>
-                <td className="p-2"><LinkButton className="px-3" href={olympiadHref(olympiad.id)}>Apri</LinkButton></td>
-                <td className="p-2 pr-8 long">{olympiad.name}</td>
-                <td className="p-2 text-gray-600">{olympiad.id}</td>
-            </tr>)}</tbody>
-        </table>}
-    </>
-}
-
-// The editions of an olympiad, latest first.
+// The page of an olympiad: its editions, with the olympiad in the breadcrumbs.
 export function OlimanagerEditions({ olympiadId }: { olympiadId: string }) {
-    const { data, loading, error } = useOlympiads()
-    const roles = useOlimanagerMyRolesQuery({ variables: { olympiadId } })
-    const myRoles = roles.data?.olimanagerMyRoles
+    const { data } = useOlympiads()
     const { setBreadcrumbs } = useBreadcrumbs()
-    const olympiad = data?.olimanagerOlympiads.find(o => o.id === olympiadId)
-    const olympiadName = olympiad?.name
+    const olympiadName = data?.olimanagerOlympiads.find(o => o.id === olympiadId)?.name
     useEffect(() => {
         setBreadcrumbs([{ label: olympiadId, title: olympiadName }])
         return () => setBreadcrumbs([])
     }, [olympiadId, olympiadName, setBreadcrumbs])
+    return <OlympiadEditions olympiadId={olympiadId} />
+}
+
+// The editions of an olympiad, latest first, with the user's roles.
+function OlympiadEditions({ olympiadId }: { olympiadId: string }) {
+    const { data, loading, error } = useOlympiads()
+    const roles = useOlimanagerMyRolesQuery({ variables: { olympiadId } })
+    const myRoles = roles.data?.olimanagerMyRoles
+    const olympiad = data?.olimanagerOlympiads.find(o => o.id === olympiadId)
 
     if (loading) return <Loading />
     if (error) return <div className="p-2"><Error error={error} /></div>
-    if (!olympiad) return <div className="p-2"><Error error="Olimpiade non trovata." /></div>
+    if (!olympiad) return <div className="p-2"><Error error={`Olimpiade «${olympiadId}» non trovata.`} /></div>
     const editions = [...olympiad.editions].sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
     return <div className="p-2 space-y-3">
-        <p>Scegli l’edizione per la rubrica di coordinatori distrettuali (CD), responsabili di distretto (RD) e referenti di istituto (RI), con i fogli Olifogli dell’edizione.</p>
+        <p>Scegli l’edizione per l’elenco di coordinatori distrettuali (CD), responsabili di distretto (RD) e referenti di istituto (RI), con i fogli Olifogli dell’edizione.</p>
         <Error error={roles.error} />
         {myRoles && <OlympiadRoles roles={myRoles} />}
         <table className="table-auto">
@@ -104,7 +93,8 @@ export function OlimanagerEditions({ olympiadId }: { olympiadId: string }) {
                 <td className="p-2"><LinkButton className="px-3" href={editionHref(olympiad.id, edition.id)}>Apri</LinkButton></td>
                 <td className="p-2 pr-8">{schoolYearLabel(edition)}</td>
                 <td className="p-2 pr-8 text-gray-600 long">{edition.name}</td>
-                <td className="p-2 long">{myRoles?.schools.filter(s => s.editionId === edition.id).map(school =>
+                <td className="p-2 long">{myRoles?.olympiadAdmin && <div>{olympiadAdminLabel(myRoles)}</div>}
+                    {myRoles?.schools.filter(s => s.editionId === edition.id).map(school =>
                     <div key={`${school.code}-${school.name}`}>
                         RI di {school.name}{school.city && `, ${school.city}`} {school.code && <span className="text-gray-600">{school.code}</span>}
                         {!school.valid && <span className="text-gray-600"> (iscrizione non valida)</span>}
@@ -117,12 +107,12 @@ export function OlimanagerEditions({ olympiadId }: { olympiadId: string }) {
 
 type MyRoles = OlimanagerMyRolesQuery['olimanagerMyRoles']
 
-// Roles that hold for the whole olympiad, so for every edition.
+const olympiadAdminLabel = (roles: MyRoles) => roles.olympiadAdminReadOnly ? 'OA (sola lettura)' : 'OA'
+
+// District roles hold for the whole olympiad, so for every edition. OA holds
+// for every edition too, but is shown in the roles column of each edition.
 function OlympiadRoles({ roles }: { roles: MyRoles }) {
-    const labels = [
-        ...(roles.olympiadAdmin ? [roles.olympiadAdminReadOnly ? 'OA (sola lettura)' : 'OA'] : []),
-        ...roles.districts.map(d => `${d.primary ? 'CD' : 'RD'} di ${d.name}`),
-    ]
+    const labels = roles.districts.map(d => `${d.primary ? 'CD' : 'RD'} di ${d.name}`)
     if (!labels.length) return null
     return <p>I tuoi ruoli in questa olimpiade, validi per tutte le edizioni: {labels.join(', ')}.</p>
 }

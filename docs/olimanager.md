@@ -272,12 +272,15 @@ Dopo «Testo della gara» e «Partecipanti e correzione» la home mostra agli
 amministratori di Olifogli la sezione «⚙ Olimpiadi scientifiche»; agli altri
 utenti no, ma le pagine `/olimanager/…` restano raggiungibili dal loro
 indirizzo, con le autorizzazioni descritte sotto. Se
-Olimanager si può leggere (`session.olimanagerApiReady`) contiene la tabella delle olimpiadi
-(query `olimanagerOlympiads`, aperta a ogni utente autenticato); altrimenti
-spiega che bisogna rifare il login (token non più rinnovabile o sessione senza
-scope `api`), con il pulsante «Rientra». Le
-pagine seguono i livelli; nelle tabelle delle olimpiadi, delle edizioni e dei
-distretti si entra con il pulsante «Apri» della prima colonna:
+Olimanager si può leggere (`session.olimanagerApiReady`) contiene direttamente
+la tabella delle edizioni dell'olimpiade configurata, con i ruoli dell'utente,
+la stessa di `/olimanager/<olimpiade>`. L'olimpiade è la variabile
+d'ambiente `OLIMANAGER_OLYMPIAD` (default `olimat`, `DEFAULT_OLIMANAGER_OLYMPIAD`),
+letta a runtime in `app/layout.tsx` e passata al client con `ConfigProvider`.
+Altrimenti la sezione spiega che bisogna rifare il login (token non più
+rinnovabile o sessione senza scope `api`), con il pulsante «Rientra». Le
+pagine seguono i livelli; nelle tabelle delle edizioni e dei distretti si entra
+con il pulsante «Apri» della prima colonna:
 
 - `/olimanager/<olimpiade>`: le edizioni dell'olimpiade, dalla più recente,
   indicate con l'anno scolastico (l'edizione 2027 è «2026/2027»,
@@ -322,8 +325,9 @@ all'utente (query `olimanagerMyRoles`, `app/lib/olimanagerRoles.ts`):
 - **OA** (amministratore dell'olimpiade, `olympiads.admin`, eventualmente in
   sola lettura) e **CD**/**RD** (`olympiads.myZoneAdmins`, CD se `isPrimary`)
   appartengono all'olimpiade, non a un'edizione: Olimanager non ne conserva la
-  storia. Compaiono quindi in una riga sopra la tabella, valida per tutte le
-  edizioni;
+  storia. CD e RD compaiono quindi in una riga sopra la tabella, valida per
+  tutte le edizioni; OA compare invece nella colonna «I tuoi ruoli» di ogni
+  edizione;
 - **RI** (`schools.mySubscriptions`: iscrizioni di cui l'utente è referente)
   appartiene all'edizione e compare nella colonna «I tuoi ruoli», con scuola,
   città e codice meccanografico; le iscrizioni non valide sono indicate come

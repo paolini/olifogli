@@ -4,6 +4,7 @@ import "./globals.css";
 
 import SessionProviderWrapper from "./components/SessionProviderWrapper"
 import { ConfigProvider } from "./components/ConfigProvider"
+import { DEFAULT_OLIMANAGER_OLYMPIAD } from "./lib/olimanagerOlympiad"
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export default function RootLayout({
   const serverName = process.env["SERVER_NAME"]  || "Olifogli";
   const serverBackgroundColor = process.env["SERVER_BACKGROUND_COLOR"];
   const appInstance = process.env["APP_INSTANCE"];
+  const olimanagerOlympiad = process.env["OLIMANAGER_OLYMPIAD"]?.trim() || DEFAULT_OLIMANAGER_OLYMPIAD;
 
   return (
     <html lang="it">
@@ -37,7 +39,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         style={serverBackgroundColor ? { '--server-background': serverBackgroundColor } as React.CSSProperties : undefined}
       >
-          <ConfigProvider serverName={serverName} appInstance={appInstance} olimanagerUrl={process.env.OLIMANAGER_URL}>
+          <ConfigProvider serverName={serverName} appInstance={appInstance} olimanagerUrl={process.env.OLIMANAGER_URL} olimanagerOlympiad={olimanagerOlympiad}>
             <SessionProviderWrapper>
               {children}
             </SessionProviderWrapper>

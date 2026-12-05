@@ -71,6 +71,7 @@ per `oliscan` e `olisheet` impostare anche `DB_NAME` se il nome non è `olifogli
 | `OLIMANAGER_URL` | app, worker | URL di Olimanager per il login OAuth e il rinnovo dei token, vedi [olimanager.md](olimanager.md#login-oauth) |
 | `OLIMANAGER_OAUTH_CLIENT_ID`, `OLIMANAGER_OAUTH_CLIENT_SECRET` | app, worker | Credenziali dell'applicazione OAuth |
 | `OLIMANAGER_GRAPHQL_ENDPOINT` | app, worker | Endpoint GraphQL di Olimanager |
+| `OLIMANAGER_OLYMPIAD` | app | Id dell'olimpiade Olimanager mostrata nella home (default `olimat`); letta a runtime |
 | `ADMIN_EMAILS` | app | Email separate da virgole: all'avvio i relativi utenti ricevono `isAdmin` |
 | `SCANS_SPOOL_DIR`, `SCANS_DATA_DIR` | app | Directory condivise con `oliscan`; abilitano l'importazione delle scansioni |
 | `SHEETGENSPOOL_DIR` | app | Directory delle richieste di generazione per `olisheet` (default `/app/sheetgenspool`) |
