@@ -1,6 +1,7 @@
 import { Dispatch, Fragment, SetStateAction } from "react"
 import type { CellEditorState } from './useCellEditor'
 import TableRow, { RowSelectionState } from "./TableRow"
+import { isEmptyRowData } from "../lib/rowCounters"
 import { Column, Line, OtherCursors, TableState } from "./Table"
 import { ApolloError } from "@apollo/client"
 import Button from "./Button"
@@ -28,6 +29,8 @@ export default function TableBody({sheet, schema, edit, columns, tableState, set
 }) {
     const focusLine = tableState.lines.find(l => l.key === tableState.focusLineKey)
     const validationContext = schema.displayValidationContext(sheet.workbook.commonData ?? {})
+    const nonEmptyLines = tableState.lines.filter(line => !isEmptyRowData({...line.row?.data, ...line.data}))
+    const nEmptyLines = tableState.lines.length - nonEmptyLines.length
 
     return <tbody>
         {tableState.lines.map(line => {
@@ -70,7 +73,10 @@ export default function TableBody({sheet, schema, edit, columns, tableState, set
           <Button className="px-8" onClick={e => addNewRow()} disabled={loading}>
             aggiungi nuova riga
           </Button>}
-        <span className="mx-8">{pluralize(tableState.lines.length,"riga","righe")}, {pluralize(tableState.lines.filter(line => !line?.row?.error).length,"valida","valide")}</span>
+        <span className="mx-8">
+          {pluralize(nonEmptyLines.length,"riga","righe")}, {pluralize(nonEmptyLines.filter(line => !line?.row?.error).length,"valida","valide")}
+          {nEmptyLines > 0 && <>, {pluralize(nEmptyLines,"vuota","vuote")}</>}
+        </span>
         </td></tr>
     </tbody>
 

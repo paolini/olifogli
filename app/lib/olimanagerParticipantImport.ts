@@ -6,6 +6,7 @@ import { venueSheetNames, type NamedVenue } from './olimanagerVenueNames'
 import { isParticipantImportSchema } from './olimanagerVenueSheetConfig'
 import { sheetContest } from './olimanagerVenueSheetPlan'
 import { schemas } from './schema'
+import { addCounters, rowCounters, zeroCounters, type RowCounters } from './rowCounters'
 
 // Import of the participants of a zone contest (e.g. the district contest)
 // into the sheets created from its venues. Two phases in the worker:
@@ -242,7 +243,7 @@ async function apply(context: ImportJobContext) {
         if (!batch.length) break
         await transaction(async session => {
             await checkpoint(session)
-            const counters = new Map<string, { sheetId: ObjectId, nRows: number, nValidRows: number, anomalies: number }>()
+            const counters = new Map<string, { sheetId: ObjectId, totals: RowCounters }>()
             const outcomes: { item: OlimanagerJobItem, status: OlimanagerJobItem['status'], checkResult?: 'imported' | 'already_present', error?: string }[] = []
             for (const item of batch) {
                 const sheet = await sheets.findOne({ _id: item.sheetId }, { session })
@@ -269,17 +270,15 @@ async function apply(context: ImportJobContext) {
                 }
                 await rows.insertOne(row, { session })
                 const key = sheet!._id.toString()
-                const counter = counters.get(key) || { sheetId: sheet!._id, nRows: 0, nValidRows: 0, anomalies: 0 }
-                counter.nRows++
-                if (!row.error) counter.nValidRows++
-                counter.anomalies += row.anomalies
+                const counter = counters.get(key) || { sheetId: sheet!._id, totals: zeroCounters() }
+                addCounters(counter.totals, rowCounters(row))
                 counters.set(key, counter)
                 outcomes.push({ item, status: 'succeeded', checkResult: 'imported' })
             }
             // Denormalized counters change in the same transaction as the rows.
-            for (const { sheetId, nRows, nValidRows, anomalies } of counters.values()) {
+            for (const { sheetId, totals } of counters.values()) {
                 const updated = await sheets.updateOne({ _id: sheetId, olimanagerJobId: job._id },
-                    { $inc: { nRows, nValidRows, anomalies }, $set: { updatedAt: now() } }, { session })
+                    { $inc: totals, $set: { updatedAt: now() } }, { session })
                 if (!updated.matchedCount) throw new Error('Il foglio non è più riservato al lavoro.')
             }
             await items.bulkWrite(outcomes.map(({ item, status, checkResult, error }): AnyBulkWriteOperation<OlimanagerJobItem> => ({ updateOne: {

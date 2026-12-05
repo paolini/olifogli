@@ -212,8 +212,12 @@ type Sheet {
   createdBy: String
   workbook: Workbook!
   commonData: Data!
+  """Tutte le righe, comprese quelle vuote."""
   nRows: Int!
+  """Righe valide e non vuote."""
   nValidRows: Int!
+  """Righe con tutti i campi vuoti (mai valide)."""
+  nEmptyRows: Int!
   nSyncedRows: Int!
   anomalies: Int!
   nScanJobs: Int!
@@ -493,6 +497,7 @@ type OlimanagerAddressBookSheet {
   name: String!
   """Tipo di foglio (es. «Archimede Biennio») o, se sconosciuto, nome del contest."""
   label: String!
+  """Righe non vuote del foglio."""
   nRows: Int!
   nValidRows: Int!
   closed: Boolean!

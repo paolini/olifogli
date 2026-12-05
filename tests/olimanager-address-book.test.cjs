@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
+const rowCounters = require('./helpers/row-counters.cjs');
 
 function load(relative, dependencies) {
   const exports = {};
@@ -13,6 +14,7 @@ function load(relative, dependencies) {
   }).outputText;
   vm.runInNewContext(source, { exports, Intl, require(name) {
     if (name in dependencies) return dependencies[name];
+    if (name === './rowCounters') return rowCounters;
     throw new Error(`Unexpected dependency: ${name}`);
   } }, { filename });
   return exports;

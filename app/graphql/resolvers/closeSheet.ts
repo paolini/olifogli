@@ -21,15 +21,13 @@ export default async function closeSheet(_: unknown, args: { _id: ObjectId }, co
     throw new Error('Il foglio non ha il campo nValidRows. Esegui la migrazione del database.')
   }
   
-  // Verifica che tutte le righe siano valide prima di chiudere
-  const nRows = sheet.nRows
-  const nValidRows = sheet.nValidRows
-  
-  if (!(user.isAdmin || nValidRows === nRows)) {
-    const nInvalidRows = nRows - nValidRows
+  // Verifica che tutte le righe non vuote siano valide prima di chiudere
+  const nInvalidRows = sheet.nRows - (sheet.nEmptyRows ?? 0) - sheet.nValidRows
+
+  if (!(user.isAdmin || nInvalidRows === 0)) {
     throw new Error(
       `Impossibile chiudere il foglio: ci sono ${nInvalidRows} righe non valide. ` +
-      `Tutte le righe devono essere valide per poter chiudere il foglio.`
+      `Tutte le righe non vuote devono essere valide per poter chiudere il foglio.`
     )
   }
 

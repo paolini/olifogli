@@ -114,9 +114,29 @@ verità; qui ne è riassunto il ruolo.
 | `olifogli_workers` | Segnale di presenza dei worker di Olifogli |
 | `omr_workers` | Segnale di presenza dei worker archiomr, scritto da `oliscan` e `olisheet` (vedi [omr.md](omr.md)) |
 
-I contatori di `sheets` (`nRows`, `nValidRows`, `nSyncedRows`, `anomalies`,
-`nScanJobs`, `nScanSheetJobs`) sono aggiornati nella stessa transazione che
-modifica le righe o i lavori collegati. Le cancellazioni di righe e fogli
+I contatori di `sheets` (`nRows`, `nValidRows`, `nEmptyRows`, `nSyncedRows`,
+`anomalies`, `nScanJobs`, `nScanSheetJobs`) sono aggiornati nella stessa
+transazione che modifica le righe o i lavori collegati. Il contributo di ogni
+riga è calcolato da `rowCounters` (`app/lib/rowCounters.ts`), usato da tutti i
+resolver che modificano righe; `COUNTER_ACCUMULATORS` applica le stesse regole
+in MongoDB (`recountSheet`, e una copia in `scripts/consistency-check.js`).
+
+**Righe vuote.** Una riga è vuota se tutti i valori di `data` sono vuoti o
+fatti di soli spazi (`isEmptyRowData`); la cifratura conserva le iniziali, quindi
+non cambia questa condizione. `nRows` conta tutte le righe, `nEmptyRows` quelle
+vuote, `nValidRows` le righe senza errore **e non vuote**: una riga vuota non è
+mai valida, anche se lo schema non segnala errori. Nell'interfaccia «righe»
+indica le righe non vuote (`nonEmptyRows`, cioè `nRows - nEmptyRows`): così
+nella tabella del foglio (con il conteggio «vuote» a parte, e nessuna icona
+di validità sulle righe vuote), nel pannello informazioni, nell'elenco dei fogli
+(colonna «vuote», anche nel CSV) e nella rubrica Olimanager, dove `nRows` di
+`OlimanagerAddressBookSheet` è già al netto delle righe vuote. Per chiudere un
+foglio basta che tutte le righe non vuote siano valide
+(`nValidRows === nRows - nEmptyRows`). La migrazione
+`20261205000000-sheet-empty-rows` ha aggiunto `nEmptyRows` e ricalcolato
+`nValidRows` dei fogli esistenti.
+
+Le cancellazioni di righe e fogli
 passano da `moveRowsToTrash`/`moveSheetsToTrash` (`rowTrash.ts`), che leggono le
 righe con la sessione della transazione, ne conservano una copia in
 `row_history` (e i fogli in `deleted_sheets`) e aggiornano i contatori, compreso
@@ -291,7 +311,7 @@ che riservava risultati e cancellazione a chi aveva caricato il PDF.
 
 | Stato | Righe | Metadati e permessi | Chi cambia stato |
 |---|---|---|---|
-| Aperto (`closed=false`, `locked=false`) | `editor` o superiore | `manager` del foglio | il responsabile può chiudere |
+| Aperto (`closed=false`, `locked=false`) | `editor` o superiore | `manager` del foglio | il responsabile può chiudere, se tutte le righe non vuote sono valide |
 | Chiuso (`closed=true`) | nessuno, nemmeno il responsabile | `manager` del foglio | il responsabile può riaprire; l'amministratore globale può bloccare |
 | Bloccato/finalizzato (`locked=true`) | solo amministratori globali | solo amministratori globali | solo l'amministratore globale può sbloccare |
 

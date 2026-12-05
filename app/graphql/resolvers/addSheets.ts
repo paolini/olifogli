@@ -16,6 +16,7 @@ export default async function addSheets (_: unknown, { sheets }: MutationAddShee
             commonData: {},
             nRows: 0,
             nValidRows: 0,
+            nEmptyRows: 0,
             anomalies: 0,
             nSyncedRows: 0,
             nScanJobs: 0,

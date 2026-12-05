@@ -7,7 +7,7 @@ import { overwritesData, rowHistoryEntry } from '../../lib/rowHistory'
 import { Context } from '../types'
 import { MutationRestoreRowHistoryArgs } from '../generated'
 import { get_authenticated_user, check_user_can_edit_rows } from './utils'
-import { rowCounters } from './rowTrash'
+import { addCounters, rowCounters, zeroCounters } from '../../lib/rowCounters'
 
 // Fields of a row imported from Olimanager that only admins can change (as in patchRow).
 const OLIMANAGER_FIELDS = ['name', 'surname', 'birthDate', 'classYear', 'classSection']
@@ -45,10 +45,8 @@ export default async function restoreRowHistory(_: unknown, { sheetId, ids }: Mu
         if (new Set(rowKeys).size !== rowKeys.length) throw new Error('Sono state indicate più voci della stessa riga: sceglierne una sola per riga.')
         const restoredOn = new Date()
         const restoredEntries = []
-        const totals = { nRows: 0, nValidRows: 0, nSyncedRows: 0, anomalies: 0 }
-        const add = (counters: typeof totals, sign: 1 | -1) => {
-            for (const key of Object.keys(totals) as (keyof typeof totals)[]) totals[key] += sign * counters[key]
-        }
+        const totals = zeroCounters()
+        const add = (counters: typeof totals, sign: 1 | -1) => addCounters(totals, counters, sign)
 
         const deleted = entries.filter(entry => entry.reason === 'deleted')
         const existing = new Set((await rows.find({ _id: { $in: deleted.map(entry => entry.rowId) } }, { session, projection: { _id: 1 } }).toArray())

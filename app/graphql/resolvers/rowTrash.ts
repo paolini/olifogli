@@ -2,16 +2,7 @@ import { ClientSession, Filter, ObjectId } from 'mongodb'
 import { getDb, getRowHistoryCollection, getRowsCollection, getSheetsCollection } from '@/app/lib/mongodb'
 import { Row, Sheet } from '@/app/lib/models'
 import { rowHistoryEntry } from '../../lib/rowHistory'
-
-// Contributions of a row to the denormalized counters of its sheet.
-export function rowCounters(row: Pick<Row, 'error' | 'anomalies' | 'olimanager'>) {
-    return {
-        nRows: 1,
-        nValidRows: !row.error ? 1 : 0,
-        nSyncedRows: row.olimanager?.resultsUpdatedOn ? 1 : 0,
-        anomalies: row.anomalies || 0,
-    }
-}
+import { addCounters, RowCounters, rowCounters, zeroCounters } from '../../lib/rowCounters'
 
 /**
  * Deletes the rows matching `filter`, keeping a snapshot of each one in
@@ -32,21 +23,16 @@ export async function moveRowsToTrash(filter: Filter<Row>, deletedBy: string, se
     await history.insertMany(entries, { session })
     await rows.deleteMany({ _id: { $in: found.map(row => row._id) } }, { session })
 
-    const bySheet = new Map<string, { nRows: number, nValidRows: number, nSyncedRows: number, anomalies: number }>()
+    const bySheet = new Map<string, RowCounters>()
     for (const row of found) {
-        const total = bySheet.get(row.sheetId.toString()) ?? { nRows: 0, nValidRows: 0, nSyncedRows: 0, anomalies: 0 }
-        const counters = rowCounters(row)
-        total.nRows += counters.nRows
-        total.nValidRows += counters.nValidRows
-        total.nSyncedRows += counters.nSyncedRows
-        total.anomalies += counters.anomalies
-        bySheet.set(row.sheetId.toString(), total)
+        const key = row.sheetId.toString()
+        bySheet.set(key, addCounters(bySheet.get(key) ?? zeroCounters(), rowCounters(row), -1))
     }
     const sheets = await getSheetsCollection()
     await sheets.bulkWrite([...bySheet].map(([sheetId, total]) => ({ updateOne: {
         filter: { _id: new ObjectId(sheetId) },
         update: {
-            $inc: { nRows: -total.nRows, nValidRows: -total.nValidRows, nSyncedRows: -total.nSyncedRows, anomalies: -total.anomalies },
+            $inc: total,
             $set: { updatedAt: deletedOn },
         },
     } })), { session })

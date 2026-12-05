@@ -3,6 +3,7 @@ import { UserInputError } from 'apollo-server-errors'
 import { getRowsCollection, getSheetsCollection, withTransaction } from '@/app/lib/mongodb'
 import { appLog } from '@/app/lib/appLog'
 import { TOPICS } from '@/app/lib/pubsub'
+import { COUNTER_ACCUMULATORS, RowCounters, zeroCounters } from '@/app/lib/rowCounters'
 import { Context } from '../types'
 import { check_admin, get_authenticated_user } from './utils'
 
@@ -15,23 +16,13 @@ export default async function recountSheet(_: unknown, { _id }: { _id: ObjectId 
   await withTransaction(async (session) => {
     const sheet = await sheets.findOne({ _id }, { session })
     if (!sheet) throw new UserInputError('foglio inesistente')
-    const [counts] = await rows.aggregate<{ nRows: number, nValidRows: number, nSyncedRows: number, anomalies: number }>([
+    const [counts] = await rows.aggregate<RowCounters & { _id: null }>([
       { $match: { sheetId: _id } },
-      { $group: {
-        _id: null,
-        nRows: { $sum: 1 },
-        nValidRows: { $sum: { $cond: [{ $eq: ['$error', ''] }, 1, 0] } },
-        nSyncedRows: { $sum: { $cond: [{ $ifNull: ['$olimanager.resultsUpdatedOn', false] }, 1, 0] } },
-        anomalies: { $sum: { $ifNull: ['$anomalies', 0] } },
-      } },
+      { $group: { _id: null, ...COUNTER_ACCUMULATORS } },
     ], { session }).toArray()
-    await sheets.updateOne({ _id }, { $set: {
-      nRows: counts?.nRows ?? 0,
-      nValidRows: counts?.nValidRows ?? 0,
-      nSyncedRows: counts?.nSyncedRows ?? 0,
-      anomalies: counts?.anomalies ?? 0,
-      updatedAt: new Date(),
-    } }, { session })
+    const totals = zeroCounters()
+    for (const key of Object.keys(totals) as (keyof RowCounters)[]) totals[key] = counts?.[key] ?? 0
+    await sheets.updateOne({ _id }, { $set: { ...totals, updatedAt: new Date() } }, { session })
   })
   appLog('sheet.recounted', { sheetId: _id.toString() }, { userId: user._id })
   context.pubsub?.publish(TOPICS.SHEET_UPDATED(_id.toString()), { sheetUpdated: await sheets.findOne({ _id }) })

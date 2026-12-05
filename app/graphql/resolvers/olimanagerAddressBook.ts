@@ -30,7 +30,7 @@ export async function olimanagerAddressBook(_: unknown, args: { olympiadId: stri
     const seesAllSheets = !!(user.isAdmin || user.isSupervisor)
     const findSheets = (contestIds: string[]) => sheets.find(
         { [`commonData.${SHEET_CONTEST_KEY}`]: { $in: contestIds }, ...(seesAllSheets ? {} : { 'permissions.email': user.email }) },
-        { projection: { name: 1, schema: 1, 'commonData.Codice_meccanografico': 1, 'commonData.Distretto': 1, [`commonData.${SHEET_CONTEST_KEY}`]: 1, nRows: 1, nValidRows: 1, closed: 1, locked: 1 } },
+        { projection: { name: 1, schema: 1, 'commonData.Codice_meccanografico': 1, 'commonData.Distretto': 1, [`commonData.${SHEET_CONTEST_KEY}`]: 1, nRows: 1, nValidRows: 1, nEmptyRows: 1, closed: 1, locked: 1 } },
     ).toArray()
     const addressBook = await loadAddressBook(context.req, args.olympiadId, args.editionId, { findSheets, hideEmpty: !user.isAdmin })
     appLog('olimanager.address_book_viewed', { olympiadId: args.olympiadId, editionId: args.editionId }, { userId: user._id })

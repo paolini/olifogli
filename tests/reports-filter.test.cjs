@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 const ts = require('typescript');
 const { ObjectId } = require('mongodb');
+const rowCounters = require('./helpers/row-counters.cjs');
 
 const schoolCode = {};
 vm.runInNewContext(ts.transpileModule(readFileSync(path.join(__dirname, '../app/lib/schoolCode.ts'), 'utf8'), {
@@ -104,6 +105,7 @@ test('#88: filterSheets applies macroarea and indirizzo on the client too', () =
     if (name === '../lib/schoolCode') return schoolCode;
     if (name === '../graphql/generated' || name === '../lib/util') return {};
     if (name === '../lib/schema') return { schemas: {} };
+    if (name === '../lib/rowCounters') return rowCounters;
     throw new Error(`Unexpected import: ${name}`);
   } });
   const state = { schemaFilter: '', distrettoFilter: '', statoFilter: '', macroareaFilter: 'NO', indirizzoFilter: 'LS', classYearFilter: '2' };

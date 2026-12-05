@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 const ts = require('typescript');
 const { ObjectId } = require('mongodb');
+const rowCounters = require('./helpers/row-counters.cjs');
 
 // Run the real resolver and authorization helpers without a live database.
 function fixture({ user, existing = false, permissions = [{ email: 'teacher@example.org', role: 'editor' }] } = {}) {
@@ -71,6 +72,7 @@ function fixture({ user, existing = false, permissions = [{ email: 'teacher@exam
       require(id) {
         if (id === '@/app/lib/mongodb') return database;
         if (id === '@/app/lib/schema') return { schemas };
+        if (id === '@/app/lib/rowCounters') return rowCounters;
         if (id === './utils') return load('app/graphql/resolvers/utils.ts');
         if (['mongodb', 'apollo-server-errors'].includes(id)) return require(id);
         throw new Error(`Unexpected dependency: ${id}`);

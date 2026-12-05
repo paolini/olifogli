@@ -5,6 +5,7 @@ import { schemas } from '@/app/lib/schema'
 import { get_authenticated_user, check_user_can_edit_rows } from './utils'
 import { MutationAddRowArgs } from '../generated'
 import { TOPICS, workbookUpdatedPayload } from '../../lib/pubsub'
+import { rowCounters } from '../../lib/rowCounters'
 
 export default async function addRow(_: unknown, args: MutationAddRowArgs, context: Context) {
     const user = await get_authenticated_user(context)
@@ -26,7 +27,6 @@ export default async function addRow(_: unknown, args: MutationAddRowArgs, conte
     const derivedData = await schema.computeDerivedData(data, validationContext)
     data = derivedData.data
     const error = derivedData.error || ''
-    const nValidRows = (error === '' ) ? 1 : 0
     const anomalies = derivedData.anomalies || 0
     
     // Usa una transazione per garantire la consistenza tra row e sheet
@@ -45,12 +45,7 @@ export default async function addRow(_: unknown, args: MutationAddRowArgs, conte
             createdBy
         }, { session })
         
-        // Incrementa nRows e, se la riga è valida, nValidRows, anomalies
-        const updateFields = { 
-            nRows: 1, 
-            nValidRows, 
-            anomalies
-        }
+        const updateFields = rowCounters({ data, error, anomalies })
         
         await sheetsCollection.updateOne(
             { _id: args.sheetId },

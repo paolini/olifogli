@@ -2,6 +2,7 @@ import { Dispatch, SetStateAction, useState } from "react"
 import { GetSheetsQuery, Maybe, SheetState } from "../graphql/generated"
 import { schemas } from "../lib/schema"
 import { pluralize } from "../lib/util"
+import { nonEmptyRows } from "../lib/rowCounters"
 import { classifySchoolCode, sheetSchoolCode, MACROAREE, INDIRIZZI, Macroarea, Indirizzo } from "../lib/schoolCode"
 
 export type SheetsFilterState = {
@@ -135,8 +136,8 @@ export default function SheetsFilter({ filterState, sheets, filteredSheets, show
     const showSchoolFilters = availableMacroaree.length > 0 || !!macroareaFilter || !!indirizzoFilter
 
     // Calcola il totale delle righe
-    const totalRows = sheets.reduce((sum, s) => sum + s.nRows, 0)
-    const filteredRows = filteredSheets.reduce((sum, s) => sum + s.nRows, 0)
+    const totalRows = sheets.reduce((sum, s) => sum + nonEmptyRows(s), 0)
+    const filteredRows = filteredSheets.reduce((sum, s) => sum + nonEmptyRows(s), 0)
 
 
     return <div className="mb-2 flex flex-wrap items-center gap-3">

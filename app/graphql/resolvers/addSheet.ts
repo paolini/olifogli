@@ -27,6 +27,7 @@ export default async function addSheet (_: unknown, args:MutationAddSheetArgs, c
         commonData: {},
         nRows: 0,
         nValidRows: 0,
+        nEmptyRows: 0,
         anomalies: 0,
         nSyncedRows: 0,
         nScanJobs: 0,

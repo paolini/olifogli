@@ -7,6 +7,7 @@ import { schemas } from '@/app/lib/schema'
 import { Data } from '@/app/lib/models'
 import { get_authenticated_user, check_user_can_edit_rows } from './utils'
 import { TOPICS, workbookUpdatedPayload } from '../../lib/pubsub'
+import { counterDelta } from '../../lib/rowCounters'
 
 export default async function patchRow(_: unknown, {_id, updatedOn, data, tabId}: {
     _id: ObjectId,
@@ -55,9 +56,7 @@ export default async function patchRow(_: unknown, {_id, updatedOn, data, tabId}
     const validationContext = schema.validationContext(sheet.commonData, workbook.commonData)
     const derived_data = await schema.computeDerivedData(data, validationContext)
     
-    // calcola l'incremento di nValid e anomalies:
-    const nValidRows = (derived_data.error === '' ? 1 : 0) - (row.error === '' ? 1 : 0)
-    const anomalies = derived_data.anomalies - row.anomalies
+    const delta = counterDelta(row, { ...row, ...derived_data })
     
     // Usa una transazione per garantire la consistenza
     const updatedRow = await withTransaction(async (session) => {
@@ -81,7 +80,7 @@ export default async function patchRow(_: unknown, {_id, updatedOn, data, tabId}
             { _id: row.sheetId },
             { 
                 $set: { updatedAt: new Date() },
-                $inc: { nValidRows, anomalies }, 
+                $inc: delta,
             },
             { session }
         )

@@ -17,6 +17,7 @@ import { myTimestamp, pluralize } from '../lib/util';
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery';
 import { csvBlob, unparseCsv } from '../lib/csv'
 import { SHEET_CONTEST_KEY } from '../lib/olimanagerVenueSheetConfig'
+import { nonEmptyRows } from '../lib/rowCounters'
 
 const DELETE_WORKBOOK = gql`
     mutation DeleteWorkbook($_id: ObjectId!) {
@@ -128,8 +129,9 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
             long: true,
             className: `attr-${header.replace(/\s+/g, '_')}`,
         })),
-        number('##nRows', 'righe', sheet => sheet.nRows),
+        number('##nRows', 'righe', nonEmptyRows),
         number('##nValidRows', 'valide', sheet => sheet.nValidRows),
+        number('##nEmptyRows', 'vuote', sheet => sheet.nEmptyRows),
         number('##anomalies', 'anomalie', sheet => sheet.anomalies),
         number('##nScanJobs', 'scansioni', sheet => sheet.nScanJobs),
         number('##nScanSheetJobs', 'scan sheets', sheet => sheet.nScanSheetJobs),
@@ -175,7 +177,7 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
     // colonne già calcolate sopra (columns)
 
     function downloadCSV() {
-        const headers = ['Nome', 'Schema', ...columns, 'righe', 'valide', 'anomalie', 'scansioni', 'scan sheets'];
+        const headers = ['Nome', 'Schema', ...columns, 'righe', 'valide', 'vuote', 'anomalie', 'scansioni', 'scan sheets'];
         if (profile?.isAdmin) headers.push('sincronizzate');
         headers.push('aggiornato', 'stato');
 
@@ -183,8 +185,9 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
             'Nome': sheet.name,
             'Schema': sheet.schema && schemas[sheet.schema]?.header || 'unknown schema',
             ...Object.fromEntries(columns.map(col => [col, sheet.commonData?.[col] ?? ''])),
-            'righe': sheet.nRows,
+            'righe': nonEmptyRows(sheet),
             'valide': sheet.nValidRows,
+            'vuote': sheet.nEmptyRows,
             'anomalie': sheet.anomalies,
             'scansioni': sheet.nScanJobs,
             'scan sheets': sheet.nScanSheetJobs,
@@ -228,7 +231,7 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
             <>
             {compact
                 ? <div className="mb-2">
-                    {pluralize(sheets.length, 'foglio', 'fogli')} con {pluralize(sheets.reduce((sum, s) => sum + s.nRows, 0), 'riga', 'righe')}
+                    {pluralize(sheets.length, 'foglio', 'fogli')} con {pluralize(sheets.reduce((sum, s) => sum + nonEmptyRows(s), 0), 'riga', 'righe')}
                 </div>
                 : <div className="flex justify-between mb-2 items-start">
                     <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets}/>

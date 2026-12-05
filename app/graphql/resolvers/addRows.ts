@@ -4,6 +4,7 @@ import { Context } from '../types'
 import { schemas } from '@/app/lib/schema'
 import { Data, Row } from '@/app/lib/models'
 import { TOPICS, workbookUpdatedPayload } from '@/app/lib/pubsub'
+import { addCounters, rowCounters, zeroCounters } from '@/app/lib/rowCounters'
 
 import { ForbiddenError } from 'apollo-server-errors'
 import { get_authenticated_user, check_user_can_edit_rows } from './utils'
@@ -72,9 +73,7 @@ export default async function addRows(_: unknown, {sheetId, columns, rows}: Muta
             }
         })
     
-    // Calcola quante righe valide e quante anomalie sono state inserite
-    const nValidRows = validatedRows.filter(r => r.error === '' || !r.error).length
-    const anomalies = validatedRows.reduce((sum, r) => sum + r.anomalies, 0)
+    const totals = validatedRows.reduce((total, row) => addCounters(total, rowCounters(row)), zeroCounters())
 
     // Usa una transazione per garantire la consistenza
     const insertedCount = await withTransaction(async (session) => {
@@ -85,7 +84,7 @@ export default async function addRows(_: unknown, {sheetId, columns, rows}: Muta
         await sheetsCollection.updateOne(
             { _id: sheetId },
             { 
-                $inc: { nRows: res.insertedCount, nValidRows, anomalies },
+                $inc: totals,
                 $set: { updatedAt: updatedOn }
             },
             { session }

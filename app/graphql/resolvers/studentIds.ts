@@ -6,7 +6,7 @@ import { schemas } from '@/app/lib/schema'
 import { ObjectId } from 'mongodb'
 import { Context } from '../types'
 import { get_authenticated_user, check_user_can_edit_rows } from './utils'
-import { rowCounters } from './rowTrash'
+import { addCounters, counterDelta, zeroCounters } from '../../lib/rowCounters'
 import { hasStudentId, maxStudentId } from '@/app/lib/scanSheetOrder'
 
 /**
@@ -46,16 +46,14 @@ export async function setStudentIds(sheetId: ObjectId, rowIds: ObjectId[] | null
         let nextId = maxStudentId(all) + 1
 
         const updatedOn = new Date()
-        const totals = { nValidRows: 0, anomalies: 0 }
+        const totals = zeroCounters()
         const updates = []
         const snapshots: RowHistoryEntry[] = []
         for (const row of targets) {
             const id = mode === 'generate' ? String(nextId++) : ''
             const derived = await schema.computeDerivedData(schema.clean({ ...row.data, id }), validationContext)
             if (overwritesData(schema.fields, row.data, derived.data)) snapshots.push(rowHistoryEntry(row, 'modified', updatedOn, user.email))
-            const before = rowCounters(row), after = rowCounters({ ...row, ...derived })
-            totals.nValidRows += after.nValidRows - before.nValidRows
-            totals.anomalies += after.anomalies - before.anomalies
+            addCounters(totals, counterDelta(row, { ...row, ...derived }))
             updates.push({ updateOne: { filter: { _id: row._id }, update: { $set: { ...derived, updatedOn, updatedBy: user.email } } } })
         }
         await rows.bulkWrite(updates, { session })

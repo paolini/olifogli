@@ -6,6 +6,7 @@ import { ObjectId, WithoutId } from "mongodb";
 import { Sheet, Row } from "@/app/lib/models";
 import { RowToSheetsResult } from "@/app/lib/schema/Schema";
 import { check_admin, get_authenticated_user } from "./utils";
+import { addCounters, rowCounters } from "@/app/lib/rowCounters";
 import { UserInputError } from "apollo-server-errors";
 
 // Obsolete: creates sheets and rows from the rows of an import sheet
@@ -126,6 +127,7 @@ export default async function createSheets(
                     commonData: data.sheet.data || {},
                     nRows: 0,
                     nValidRows: 0,
+                    nEmptyRows: 0,
                     nSyncedRows: 0,
                     anomalies: 0,
                     nScanJobs: 0,
@@ -259,10 +261,6 @@ export default async function createSheets(
             if (!res) throw new Error('Failed to insert row');
         }
         ret.rows_created++;
-        sheet.nRows++;
-        if (!error) {
-            sheet.nValidRows++;
-        }
-        sheet.anomalies += anomalies;
+        addCounters(sheet, rowCounters(row));
     } 
 }

@@ -8,6 +8,7 @@ import { RowValidationContext } from "../lib/schema/Context"
 import { Check, Cloud, CloudAlert, X } from "lucide-react"
 import type { OlimanagerRowData } from "../graphql/generated"
 import { myTimestamp } from "../lib/util"
+import { isEmptyRowData } from "../lib/rowCounters"
 
 export type RowSelectionState = {
     isSelected: boolean,
@@ -74,7 +75,8 @@ export default function TableRow({line, columns, selectionState, focusColumnName
         : <InfoCell key={column.name} line={line} column={column}/>
         )}
         <td className="row-status-cell">
-            <RowValidationIcon error={line.row?.error} />
+            {/* righe vuote: non valide, ma senza icona di errore */}
+            {!(line.row && isEmptyRowData(line.row.data)) && <RowValidationIcon error={line.row?.error} />}
             <RowSyncIcon olimanager={line.row?.olimanager} />
         </td>
     </tr>

@@ -10,6 +10,7 @@ import { Data } from '../lib/models'
 import { myTimestamp, pluralize } from '../lib/util'
 import { schemas } from '../lib/schema'
 import { SHEET_CONTEST_KEY } from '../lib/olimanagerVenueSheetConfig'
+import { rowCounters } from '../lib/rowCounters'
 import GlobalMessage from './GlobalMessage'
 import RowHistory from './RowHistory'
 
@@ -80,7 +81,9 @@ export default function SheetInfo({sheet,data,profile}:{
     const canSeeRowHistory = !!profile?.isAdmin || canEdit
     const canRestoreRowHistory = !!profile?.isAdmin || (canEdit && !sheet.closed && !sheet.locked)
     const rows = data?.rows
-    const n_valid_rows = rows?.filter(r => !r.error).length || 0
+    const counts = (rows ?? []).map(row => rowCounters({ data: row.data, error: row.error ?? '', anomalies: row.anomalies }))
+    const n_valid_rows = counts.filter(c => c.nValidRows).length
+    const n_empty_rows = counts.filter(c => c.nEmptyRows).length
     
     if (rows === undefined) return <Loading />
     const sheetContainsErrors = !!(data?.rows.filter(row => row.error!=='').length)
@@ -90,13 +93,14 @@ export default function SheetInfo({sheet,data,profile}:{
         {profile?.isAdmin && <SheetName sheet={sheet} />}
         <SheetInfoPanel sheet={sheet} profile={profile} />
         <div>
-              <span><b>{pluralize(rows.length, "riga", "righe")}</b></span>
+              <span><b>{pluralize(rows.length - n_empty_rows, "riga", "righe")}</b></span>
               {' • '}
               <span><b>{pluralize(n_valid_rows, "valida", "valide")}</b></span>
+              {n_empty_rows > 0 && <>{' • '}<span><b>{pluralize(n_empty_rows, "vuota", "vuote")}</b></span></>}
               {sheet.anomalies > 0 && <>{' • '}<span><b>{pluralize(sheet.anomalies, "anomalia", "anomalie")}</b></span></>}
-              {n_valid_rows < rows.length && <>{' • '}<span>non è possibile chiudere il foglio</span></>}
+              {n_valid_rows < rows.length - n_empty_rows && <>{' • '}<span>non è possibile chiudere il foglio</span></>}
               <br />
-              {(sheet.nRows !== rows.length || sheet.nValidRows !== n_valid_rows) && profile?.isAdmin && <>
+              {(sheet.nRows !== rows.length || sheet.nValidRows !== n_valid_rows || sheet.nEmptyRows !== n_empty_rows) && profile?.isAdmin && <>
                 <span className="error">attenzione: dati disallineati: </span>
                 <Button disabled={recounting} onClick={() => syncNormalizedData()}>⚙ Sincronizza</Button>
                 <br /></>}
@@ -451,7 +455,7 @@ function SheetConfigure({sheet, profile, sheetContainsErrors}: {
                     </td>
                 }
                 { open &&
-                    <td><Button className="mx-4" variant="danger" disabled={!(canConfigureSheet && sheet.nValidRows === sheet.nRows || profile?.isAdmin)} onClick={doCloseSheet}>
+                    <td><Button className="mx-4" variant="danger" disabled={!(canConfigureSheet && sheet.nValidRows === sheet.nRows - sheet.nEmptyRows || profile?.isAdmin)} onClick={doCloseSheet}>
                         chiudi
                         </Button>
                     </td>

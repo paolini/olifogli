@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 const { ObjectId } = require('mongodb');
+const rowCounters = require('./helpers/row-counters.cjs');
 
 // Real modules needed by the code under test.
 function loadTs(relative, dependencies = {}) {
@@ -216,7 +217,7 @@ test('the statistics page renders both charts with separate labels and counts', 
       default: () => null,
       filterSheets: (_, sheets) => sheets,
       reportFilterVariables: loadTs('app/components/SheetsFilter.tsx', {
-        '../graphql/generated': {}, '../lib/schema': { schemas: {} }, '../lib/util': {}, '../lib/schoolCode': schoolCode,
+        '../graphql/generated': {}, '../lib/schema': { schemas: {} }, '../lib/util': {}, '../lib/schoolCode': schoolCode, '../lib/rowCounters': rowCounters,
       }).reportFilterVariables,
     };
     if (name === './SheetsFilterQuery') return { useSheetsFilterWithQuerystring: () => ({ filterState: {

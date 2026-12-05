@@ -26,6 +26,7 @@ const _ = gql`query GetSheets($workbookId: ObjectId) {
             updatedAt
             nRows
             nValidRows
+            nEmptyRows
             nSyncedRows
             anomalies
             nScanJobs

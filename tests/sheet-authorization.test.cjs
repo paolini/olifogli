@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 const ts = require('typescript');
 const { ObjectId } = require('mongodb');
+const rowCounters = require('./helpers/row-counters.cjs');
 
 // Run the real resolvers and authorization helpers against in-memory collections.
 const root = path.resolve(__dirname, '..');
@@ -65,6 +66,7 @@ function fixture({ role = 'viewer', isAdmin = false, sheet: sheetFields = {} } =
         };
         if (id.endsWith('/schema')) return { schemas: { known: {} } };
         if (id.endsWith('/appLog')) return { appLog() {} };
+        if (id.endsWith('/rowCounters')) return rowCounters;
         if (id === './utils') return load('app/graphql/resolvers/utils.ts');
         if (id === '../types' || id.endsWith('/models')) return {};
         if (['mongodb', 'bson', 'apollo-server-errors'].includes(id)) return require(id);

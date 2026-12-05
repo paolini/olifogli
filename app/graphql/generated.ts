@@ -686,6 +686,7 @@ export type OlimanagerAddressBookSheet = {
   /** Tipo di foglio (es. «Archimede Biennio») o, se sconosciuto, nome del contest. */
   label: Scalars['String']['output'];
   locked: Scalars['Boolean']['output'];
+  /** Righe non vuote del foglio. */
   nRows: Scalars['Int']['output'];
   nValidRows: Scalars['Int']['output'];
   name: Scalars['String']['output'];
@@ -1270,10 +1271,14 @@ export type Sheet = {
   locked?: Maybe<Scalars['Boolean']['output']>;
   lockedBy?: Maybe<Scalars['String']['output']>;
   lockedOn?: Maybe<Scalars['Timestamp']['output']>;
+  /** Righe con tutti i campi vuoti (mai valide). */
+  nEmptyRows: Scalars['Int']['output'];
+  /** Tutte le righe, comprese quelle vuote. */
   nRows: Scalars['Int']['output'];
   nScanJobs: Scalars['Int']['output'];
   nScanSheetJobs: Scalars['Int']['output'];
   nSyncedRows: Scalars['Int']['output'];
+  /** Righe valide e non vuote. */
   nValidRows: Scalars['Int']['output'];
   name: Scalars['String']['output'];
   permissions: Array<Permission>;
@@ -1772,7 +1777,7 @@ export type GetSheetQueryVariables = Exact<{
 }>;
 
 
-export type GetSheetQuery = { __typename?: 'Query', sheet?: { __typename?: 'Sheet', _id: ObjectId, name: string, schema: string, commonData: any, nRows: number, nValidRows: number, anomalies: number, nSyncedRows: number, nScanJobs: number, nScanSheetJobs: number, closed?: boolean | null, closedBy?: string | null, closedOn?: Date | null, locked?: boolean | null, lockedBy?: string | null, lockedOn?: Date | null, permissions: Array<{ __typename?: 'Permission', email: string, role: string }>, workbook: { __typename?: 'Workbook', _id?: ObjectId | null, name?: string | null, commonData?: any | null } } | null };
+export type GetSheetQuery = { __typename?: 'Query', sheet?: { __typename?: 'Sheet', _id: ObjectId, name: string, schema: string, commonData: any, nRows: number, nValidRows: number, nEmptyRows: number, anomalies: number, nSyncedRows: number, nScanJobs: number, nScanSheetJobs: number, closed?: boolean | null, closedBy?: string | null, closedOn?: Date | null, locked?: boolean | null, lockedBy?: string | null, lockedOn?: Date | null, permissions: Array<{ __typename?: 'Permission', email: string, role: string }>, workbook: { __typename?: 'Workbook', _id?: ObjectId | null, name?: string | null, commonData?: any | null } } | null };
 
 export type GetRowsQueryVariables = Exact<{
   sheetId: Scalars['ObjectId']['input'];
@@ -2121,7 +2126,7 @@ export type GetSheetsQueryVariables = Exact<{
 }>;
 
 
-export type GetSheetsQuery = { __typename?: 'Query', sheets: Array<{ __typename?: 'Sheet', _id: ObjectId, name: string, schema: string, commonData: any, updatedAt?: Date | null, nRows: number, nValidRows: number, nSyncedRows: number, anomalies: number, nScanJobs: number, nScanSheetJobs: number, closed?: boolean | null, locked?: boolean | null, permissions: Array<{ __typename?: 'Permission', email: string, role: string }> }> };
+export type GetSheetsQuery = { __typename?: 'Query', sheets: Array<{ __typename?: 'Sheet', _id: ObjectId, name: string, schema: string, commonData: any, updatedAt?: Date | null, nRows: number, nValidRows: number, nEmptyRows: number, nSyncedRows: number, anomalies: number, nScanJobs: number, nScanSheetJobs: number, closed?: boolean | null, locked?: boolean | null, permissions: Array<{ __typename?: 'Permission', email: string, role: string }> }> };
 
 export type GetWorkbookTimeDistributionReportQueryVariables = Exact<{
   workbookId: Scalars['ObjectId']['input'];
@@ -4017,6 +4022,7 @@ export const GetSheetDocument = gql`
     commonData
     nRows
     nValidRows
+    nEmptyRows
     anomalies
     nSyncedRows
     nScanJobs
@@ -5691,6 +5697,7 @@ export const GetSheetsDocument = gql`
     updatedAt
     nRows
     nValidRows
+    nEmptyRows
     nSyncedRows
     anomalies
     nScanJobs
@@ -7269,6 +7276,7 @@ export type SheetResolvers<ContextType = any, ParentType extends ResolversParent
   locked?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   lockedBy?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   lockedOn?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
+  nEmptyRows?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   nRows?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   nScanJobs?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   nScanSheetJobs?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;

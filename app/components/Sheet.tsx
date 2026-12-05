@@ -38,6 +38,7 @@ const _ = gql`
             commonData
             nRows
             nValidRows
+            nEmptyRows
             anomalies
             nSyncedRows
             nScanJobs

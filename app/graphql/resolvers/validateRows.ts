@@ -7,7 +7,7 @@ import { schemas } from '@/app/lib/schema'
 import { MutationValidateRowsArgs } from '../generated'
 
 import { get_authenticated_user, check_admin } from './utils'
-import { rowCounters } from './rowTrash'
+import { addCounters, rowCounters, zeroCounters } from '../../lib/rowCounters'
 
 // Recompute validation and derived data of every row of a sheet (admin only).
 export default async function validateRows(_: unknown, {sheetId}: MutationValidateRowsArgs, context: Context) {
@@ -29,7 +29,7 @@ export default async function validateRows(_: unknown, {sheetId}: MutationValida
     // rows actually written; one bulkWrite keeps the transaction short.
     const updateCount = await withTransaction(async (session) => {
         const objectRows = await rowsCollection.find({ sheetId }, { session }).toArray()
-        const totals = { nRows: 0, nValidRows: 0, nSyncedRows: 0, anomalies: 0 }
+        const totals = zeroCounters()
         const updates = []
         const snapshots: RowHistoryEntry[] = []
         const validatedOn = new Date()
@@ -37,11 +37,7 @@ export default async function validateRows(_: unknown, {sheetId}: MutationValida
             const derivedData = await schema.computeDerivedData(schema.clean(row.data), validationContext)
             // Cleaning can rewrite entered values (e.g. a different capitalization).
             if (overwritesData(schema.fields, row.data, derivedData.data)) snapshots.push(rowHistoryEntry(row, 'modified', validatedOn, user.email))
-            const counters = rowCounters({ ...row, ...derivedData })
-            totals.nRows += counters.nRows
-            totals.nValidRows += counters.nValidRows
-            totals.nSyncedRows += counters.nSyncedRows
-            totals.anomalies += counters.anomalies
+            addCounters(totals, rowCounters({ ...row, ...derivedData }))
             updates.push({ updateOne: { filter: { _id: row._id }, update: { $set: { ...derivedData } } } })
         }
         if (updates.length > 0) await rowsCollection.bulkWrite(updates, { session })

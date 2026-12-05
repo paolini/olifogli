@@ -5,6 +5,7 @@ import { errorKind, errorStatus, serverLog } from './logging'
 import { venueSheetChoices } from './olimanagerVenueSheets'
 import { districtName } from './olimanagerVenueNames'
 import { SHEET_CONTEST_KEY, VENUE_SHEET_SCHEMAS, isVenueSheetSchema } from './olimanagerVenueSheetConfig'
+import { nonEmptyRows } from './rowCounters'
 
 // Address book of the people who run an edition: for every district (zone of
 // the olympiad) its coordinator (CD, the primary zone admin), the other
@@ -19,6 +20,7 @@ import { SHEET_CONTEST_KEY, VENUE_SHEET_SCHEMAS, isVenueSheetSchema } from './ol
 // district only in their name, and Olimanager-created sheets are named the same.
 
 export type AddressBookContact = { name: string, surname: string, email: string | null }
+// nRows counts the non-empty rows only.
 export type AddressBookSheet = { _id: ObjectId, name: string, label: string, nRows: number, nValidRows: number, closed: boolean, locked: boolean }
 export type AddressBookSchool = { code: string, name: string, city: string, province: string, contact: AddressBookContact | null, sheets: AddressBookSheet[] }
 export type AddressBookDistrict = { id: number | null, name: string, coordinators: AddressBookContact[], admins: AddressBookContact[], schools: AddressBookSchool[], sheets: AddressBookSheet[], warnings: string[] }
@@ -38,7 +40,7 @@ export type AddressBookSubscription = {
 export type AddressBookContest = { id: number, name: string, scope: string }
 export type AddressBookSheetDocument = {
     _id: ObjectId, name: string, schema: string, commonData: Record<string, string>,
-    nRows?: number, nValidRows?: number, closed?: boolean, locked?: boolean,
+    nRows?: number, nValidRows?: number, nEmptyRows?: number, closed?: boolean, locked?: boolean,
 }
 export type FindSheets = (contestIds: string[]) => Promise<AddressBookSheetDocument[]>
 type Page = { edges: { node: AddressBookSubscription }[], pageInfo: { hasNextPage: boolean, endCursor: string | null } }
@@ -187,7 +189,7 @@ export function attachSheets(book: AddressBook, contests: AddressBookContest[], 
         const entry: AddressBookSheet = {
             _id: sheet._id, name: sheet.name,
             label: isVenueSheetSchema(sheet.schema) ? VENUE_SHEET_SCHEMAS[sheet.schema].label : contest.name,
-            nRows: sheet.nRows || 0, nValidRows: sheet.nValidRows || 0, closed: !!sheet.closed, locked: !!sheet.locked,
+            nRows: nonEmptyRows({ nRows: sheet.nRows || 0, nEmptyRows: sheet.nEmptyRows }), nValidRows: sheet.nValidRows || 0, closed: !!sheet.closed, locked: !!sheet.locked,
         }
         const key = (field: string) => sheet.commonData?.[field]?.trim() || sheet.name.trim()
         const owner = contest.scope === 'SCHOOL' ? schools.get(key('Codice_meccanografico'))

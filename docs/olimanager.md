@@ -399,7 +399,7 @@ dell'edizione (`commonData.Codice_meccanografico`), e accanto al distretto
 quelli dei contest distrettuali (`commonData.Distretto`); in mancanza di queste
 chiavi vale il nome del foglio, come per i fogli `distrettuale` del vecchio
 flusso che hanno il distretto solo nel nome. Per ogni foglio sono indicate
-righe valide/righe e stato (aperto, chiuso, finalizzato, con le stesse icone
+righe valide/righe (righe vuote escluse) e stato (aperto, chiuso, finalizzato, con le stesse icone
 dell'elenco fogli). Contano solo i fogli il cui `olimanager_contest_id` è un
 contest dell'edizione: i fogli di altre edizioni o senza contest non
 compaiono. Le scuole senza fogli sono segnalate con «nessun foglio»; se

@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 const { MongoClient, ObjectId } = require('mongodb');
 const ts = require('typescript');
+const rowCounters = require('./helpers/row-counters.cjs');
 
 function load(file, dependencies = {}) {
   const exports = {};
@@ -15,6 +16,7 @@ function load(file, dependencies = {}) {
     fetch() { assert.fail('No remote calls'); }, require(id) {
       if (Object.hasOwn(dependencies, id)) return dependencies[id];
       if (id === 'mongodb') return require(id);
+      if (id === './rowCounters') return rowCounters;
       throw new Error('Unexpected dependency: ' + id);
     } });
   return exports;

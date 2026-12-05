@@ -62,7 +62,7 @@ function collection(name, store, log) {
       for (const doc of docs().filter(d => matches(d, filter))) Object.assign(doc, update.$set ?? {});
     },
     async deleteMany(filter, options) { check('deleteMany', options); store[name] = docs().filter(d => !matches(d, filter)); },
-    async insertOne(doc, options) { check('insertOne', options); docs().push({ ...doc }); },
+    async insertOne(doc, options) { check('insertOne', options); const inserted = { _id: new ObjectId(), ...doc }; docs().push(inserted); return { insertedId: inserted._id }; },
     async insertMany(list, options) { check('insertMany', options); docs().push(...list.map(doc => ({ ...doc }))); },
   };
 }
@@ -75,7 +75,7 @@ function fixture() {
     updatedOn: new Date('2026-01-01'), ...(synced ? { olimanager: { resultsUpdatedOn: new Date(), error: '' } } : {}) });
   const store = {
     users: [{ _id: userId, email: 'admin@example.org', isAdmin: true }],
-    sheets: [{ _id: sheetId, workbookId, schema: 'test', permissions: [], commonData: {}, nRows: 3, nValidRows: 2, nSyncedRows: 1, anomalies: 3 }],
+    sheets: [{ _id: sheetId, workbookId, schema: 'test', permissions: [], commonData: {}, nRows: 3, nValidRows: 2, nEmptyRows: 0, nSyncedRows: 1, anomalies: 3 }],
     workbooks: [{ _id: workbookId, commonData: {} }],
     rows: [row('', 1, true), row('', 2, false), row('errore', 0, false)],
     row_history: [], deleted_sheets: [], scan_sheet_jobs: [], spool: [],
@@ -214,6 +214,21 @@ test('patchRow updates the row and the counter deltas when nobody else changed i
   const target = f.store.rows[0];
   await f.call('patchRow', { _id: target._id, updatedOn: target.updatedOn, data: { name: 'bad' } });
   assert.deepEqual(counters(f.sheet()), [3, 1, 1, 2]);
+});
+
+test('empty rows: counted in nEmptyRows, never in nValidRows, through patchRow, addRow and deleteRows', async () => {
+  const f = fixture();
+  const target = f.store.rows[0];
+  // Emptying a valid row: the schema reports no error, the counters say empty.
+  await f.call('patchRow', { _id: target._id, updatedOn: target.updatedOn, data: { name: '  ' } });
+  assert.deepEqual([...counters(f.sheet()), f.sheet().nEmptyRows], [3, 1, 1, 2, 1]); // its anomaly is recomputed as 0
+  const emptied = f.store.rows[0];
+  await f.call('patchRow', { _id: emptied._id, updatedOn: emptied.updatedOn, data: { name: 'x' } });
+  assert.deepEqual([...counters(f.sheet()), f.sheet().nEmptyRows], [3, 2, 1, 2, 0]);
+  await f.call('addRow', { sheetId: f.sheetId, data: { name: '' } });
+  assert.deepEqual([...counters(f.sheet()), f.sheet().nEmptyRows], [4, 2, 1, 2, 1]);
+  await f.call('deleteRows', { ids: [f.store.rows[3]._id] });
+  assert.deepEqual([...counters(f.sheet()), f.sheet().nEmptyRows], [3, 2, 1, 2, 0]);
 });
 
 test('validateRows is admin only and sets the counters from the rows read in the transaction', async () => {
