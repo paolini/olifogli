@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState } from 'react'
+import { memo, startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { gql, useQuery, useSubscription } from '@apollo/client'
 
 import Button from './Button'
@@ -27,9 +27,16 @@ type Entry = {
   timestamp: string, level: string, source: string, event: string,
   userId: string | null, userEmail: string | null, data: Record<string, unknown>,
 }
+// Rows carry a stable key, so that adding events on top does not re-create the
+// whole table, and the formatted time, computed once.
+type Row = Entry & { key: string, time: string }
 
 const PAGE = 500
 const MAX_LIVE = 2000
+// Live events are shown in small batches: with many events per second,
+// rendering the table on every event keeps the browser busy and navigation
+// stalls. 100 ms still looks live.
+const FLUSH_MS = 100
 const LEVEL_CLASSES: Record<string, string> = { error: 'bg-red-200', warn: 'bg-yellow-100' }
 
 function formatValue(value: unknown): string {
@@ -43,16 +50,33 @@ function formatTime(timestamp: string): string {
   return Number.isNaN(date.getTime()) ? timestamp : date.toLocaleString('it-IT')
 }
 
+const LogRow = memo(function LogRow({ entry }: { entry: Row }) {
+  return <tr className={LEVEL_CLASSES[entry.level] ?? ''} title={`${entry.level} · ${entry.source}`}>
+    <td className="whitespace-nowrap">{entry.time}</td>
+    <td className="long">{entry.userEmail ?? (entry.userId ? <code title="utente non più presente">{entry.userId}</code> : '')}</td>
+    <td className="long"><code>{entry.event}</code></td>
+    <td className="text-sm long">
+      {Object.entries(entry.data ?? {}).map(([key, value]) => <span key={key} className="mr-3">
+        <span className="text-gray-500">{key}</span>={formatValue(value)}
+      </span>)}
+    </td>
+  </tr>
+})
+
 export default function AppLogs() {
   const profile = useProfile()
   const [day, setDay] = useState<string | null>(null)
   const [limit, setLimit] = useState(PAGE)
-  const [live, setLive] = useState<Entry[]>([])
+  const [live, setLive] = useState<Row[]>([])
   const [paused, setPausedState] = useState(false)
   // Read by the subscription callback, which may belong to an older render.
   const pausedRef = useRef(false)
   const setPaused = (value: boolean) => { pausedRef.current = value; setPausedState(value) }
-  const pending = useRef<Entry[]>([])
+  const pending = useRef<Row[]>([])
+  // Received and not yet shown, newest first.
+  const incoming = useRef<Row[]>([])
+  const sequence = useRef(0)
+  const [subscriptionError, setSubscriptionError] = useState(false)
   const [pendingCount, setPendingCount] = useState(0)
   const [level, setLevel] = useState('')
   const [source, setSource] = useState('')
@@ -65,23 +89,45 @@ export default function AppLogs() {
     variables: { day, limit }, fetchPolicy: 'network-only', skip: !profile?.isAdmin,
   })
   const logs = data?.appLogs
+  const history = useMemo<Row[]>(() => (logs?.entries ?? []).map((entry, index) => ({
+    ...entry, key: `h${index}`, time: formatTime(entry.timestamp),
+  })), [logs])
   // New events belong to the most recent day only.
   // Without LOG_DIR there is no history, but live events still arrive.
   const following = !!logs && (!logs.available || !logs.day || logs.day === logs.days[0])
-  const subscription = useSubscription<{ appLogAdded: Entry }>(APP_LOG_ADDED, {
+  useSubscription<{ appLogAdded: Entry }>(APP_LOG_ADDED, {
     skip: !profile?.isAdmin || !following,
+    // Events are handled in onData: no re-render and no cache write per event.
+    ignoreResults: true,
+    fetchPolicy: 'no-cache',
     onData: ({ data: result }) => {
       const entry = result.data?.appLogAdded
       if (!entry) return
+      sequence.current += 1
+      incoming.current.unshift({ ...entry, key: `l${sequence.current}`, time: formatTime(entry.timestamp) })
+      if (incoming.current.length > MAX_LIVE) incoming.current.length = MAX_LIVE
+    },
+    onError: error => {
+      setSubscriptionError(true)
+      logDiagnostic('app_logs.subscription_failed', error)
+    },
+  })
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!incoming.current.length) return
+      const batch = incoming.current
+      incoming.current = []
       if (pausedRef.current) {
-        pending.current.unshift(entry)
+        pending.current = [...batch, ...pending.current].slice(0, MAX_LIVE)
         setPendingCount(pending.current.length)
       } else {
-        setLive(list => [entry, ...list].slice(0, MAX_LIVE))
+        // A transition can be interrupted by a click or a navigation.
+        startTransition(() => setLive(list => [...batch, ...list].slice(0, MAX_LIVE)))
       }
-    },
-    onError: error => logDiagnostic('app_logs.subscription_failed', error),
-  })
+    }, FLUSH_MS)
+    return () => clearInterval(timer)
+  }, [])
 
   if (profile === undefined) return <Loading />
   if (!profile?.isAdmin) return <p>Pagina riservata agli amministratori.</p>
@@ -91,6 +137,7 @@ export default function AppLogs() {
 
   function reset() {
     setLive([])
+    incoming.current = []
     pending.current = []
     setPendingCount(0)
   }
@@ -102,7 +149,7 @@ export default function AppLogs() {
     setPaused(false)
   }
 
-  const entries = [...live, ...logs.entries]
+  const entries = [...live, ...history]
   const sources = [...new Set(entries.map(entry => entry.source))].sort()
   const needle = text.trim().toLowerCase()
   const visible = entries.filter(entry => (!level || entry.level === level)
@@ -149,7 +196,7 @@ export default function AppLogs() {
 
     <p className="my-2" role="status">
       {following
-        ? subscription.error
+        ? subscriptionError
           ? <span className="text-red-700">Aggiornamento in tempo reale non disponibile.</span>
           : paused
             ? <>In pausa{pendingCount > 0 ? `: ${pendingCount} nuovi eventi` : ''}. {}
@@ -165,17 +212,7 @@ export default function AppLogs() {
         <tr><th>ora</th><th>utente</th><th>evento</th><th>dettagli</th></tr>
       </thead>
       <tbody>
-        {visible.map((entry, index) => <tr key={`${entry.timestamp}-${entry.event}-${index}`}
-          className={LEVEL_CLASSES[entry.level] ?? ''} title={`${entry.level} · ${entry.source}`}>
-          <td className="whitespace-nowrap">{formatTime(entry.timestamp)}</td>
-          <td className="long">{entry.userEmail ?? (entry.userId ? <code title="utente non più presente">{entry.userId}</code> : '')}</td>
-          <td className="long"><code>{entry.event}</code></td>
-          <td className="text-sm long">
-            {Object.entries(entry.data ?? {}).map(([key, value]) => <span key={key} className="mr-3">
-              <span className="text-gray-500">{key}</span>={formatValue(value)}
-            </span>)}
-          </td>
-        </tr>)}
+        {visible.map(entry => <LogRow key={entry.key} entry={entry} />)}
       </tbody>
     </table>}
 

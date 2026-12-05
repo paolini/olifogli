@@ -253,8 +253,10 @@ i log applicativi, non quelli del server:
   scegliere un giorno precedente;
 - i nuovi eventi di tutti i processi compaiono in cima in tempo reale (query
   `appLogs` e subscription `appLogAdded`, entrambe riservate agli
-  amministratori). Con **pausa** i nuovi eventi vengono contati e mostrati alla
-  ripresa;
+  amministratori). Vengono aggiunti alla tabella a piccoli gruppi, ogni 100 ms
+  (`FLUSH_MS`): con molti eventi al secondo ridisegnare la tabella a ogni
+  evento bloccava il browser e la navigazione. Con **pausa** i nuovi
+  eventi vengono contati e mostrati alla ripresa;
 - per gli eventi con `userId` mostra l'email dell'utente, se esiste ancora;
 - il livello non ha una colonna: le righe `warn` hanno lo sfondo giallo, quelle
   `error` rosso; livello e processo compaiono al passaggio del mouse sulla riga;
