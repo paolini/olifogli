@@ -1,6 +1,8 @@
 import { ObjectId } from "bson"
 import { CreateSheetsMutation, DeleteRowsMutation, PatchRowMutation, RequestScanSheetGenerationMutation, Row, Sheet, useDeleteRowsMutation, useRequestOlimanagerResultsMutation, useRequestOlimanagerCheckMutation, useRequestOlimanagerMatchMutation, useCreateSheetsMutation, usePatchRowMutation, useRequestScanSheetGenerationMutation, useOlimanagerUpdateExtraFieldsMutation, useRestoreRowHistoryMutation, useGenerateStudentIdsMutation, useDeleteStudentIdsMutation, GenerateStudentIdsMutation, DeleteStudentIdsMutation, MutationGenerateStudentIdsArgs, MutationDeleteStudentIdsArgs, MutationRequestOlimanagerCheckArgs, MutationRequestOlimanagerMatchArgs, MutationCreateSheetsArgs, MutationRequestOlimanagerResultsArgs, MutationRequestScanSheetGenerationArgs, MutationPatchRowArgs, MutationDeleteRowsArgs, MutationOlimanagerUpdateExtraFieldsArgs } from "../graphql/generated"
 import Schema from "../lib/schema/Schema"
+import { ChoiceAnswerField } from "../lib/schema/fields"
+import { Data } from "../lib/models"
 import Checkboxes, { CheckboxesState } from "./TableCheckboxes"
 import { TableState } from "./Table"
 import { Dispatch, SetStateAction, useState } from "react"
@@ -212,6 +214,12 @@ const actions: Record<string, Action> = {
     hidden: ctx => !ctx.edit || !ctx.schema.fields.some(field => field.name === 'id'),
     disabled: ctx => false, //ctx => !ctx.checkboxesState.showHiddenColumns,
     handler: handleDeleteStudentIds,
+  },
+  'x_to_dash': {
+    label: 'Converti risposte «X» in «-»',
+    hidden: ctx => !ctx.edit || !ctx.schema.fields.some(field => field instanceof ChoiceAnswerField),
+    disabled: ctx => ctx.tableState.selectedLineKeys.size === 0 || ctx.mutations.loading,
+    handler: handleConvertXToDash,
   },
   // Obsolete: see the createSheets mutation.
   'create_sheets': {
@@ -493,6 +501,42 @@ async function handleDeleteStudentIds(ctx: TableActionContext) {
     alert(`Eliminati ID studenti da ${pluralize(count, 'una riga', '% righe')}`)
   } catch (error) {
     alert(`Errore durante l'eliminazione degli ID, nessun ID è stato eliminato: ${error instanceof Error ? error.message : error}`)
+  }
+}
+
+// In the multiple-choice answers of the selected rows, replaces the null answer
+// «X» with the blank answer «-»: many enter X for a question left blank. A value
+// in the form "X [ABCD]" keeps its bracketed part.
+async function handleConvertXToDash(ctx: TableActionContext) {
+  const lines = ctx.tableState.lines.filter(line => ctx.tableState.selectedLineKeys.has(line.key))
+  if (lines.some(line => !line.row || line.saving || Object.keys(line.data).length > 0)) {
+    alert('Salva le righe selezionate prima di convertire le risposte.')
+    return
+  }
+  const fields = ctx.schema.fields.filter(field => field instanceof ChoiceAnswerField)
+  const patches = lines.flatMap(line => {
+    const row = line.row!
+    const data: Data = {}
+    for (const field of fields) {
+      const value = row.data[field.name] ?? ''
+      const m = value.match(/^X(\s\[.*\])?$/)
+      if (m) data[field.name] = `-${m[1] ?? ''}`
+    }
+    return Object.keys(data).length > 0 ? [{ row, data }] : []
+  })
+  const nAnswers = patches.reduce((n, patch) => n + Object.keys(patch.data).length, 0)
+  if (nAnswers === 0) {
+    alert('Non ci sono risposte «X» nelle righe selezionate.')
+    return
+  }
+  if (!confirm(`Convertire ${pluralize(nAnswers, 'una risposta «X»', '% risposte «X»')} in «-» in ${pluralize(patches.length, 'una riga', '% righe')}?`)) return
+
+  const results = await Promise.allSettled(patches.map(({ row, data }) =>
+    ctx.mutations.patchRow({ variables: { _id: row._id, updatedOn: row.updatedOn, data } })))
+  const failures = results.filter(result => result.status === 'rejected')
+  if (failures.length > 0) {
+    const reason = (failures[0] as PromiseRejectedResult).reason
+    alert(`Non è stato possibile aggiornare ${pluralize(failures.length, 'una riga', '% righe')} su ${patches.length}: ${reason instanceof Error ? reason.message : reason}`)
   }
 }
 

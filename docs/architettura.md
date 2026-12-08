@@ -484,6 +484,10 @@ il conteggio i criteri che le determinano, ricavati dai campi dello schema
 (`AnswerField` e i limiti di età dei `DateField`). Poiché molti inseriscono
 `X` invece di `-` per una domanda lasciata in bianco, sia la spiegazione sia
 l'avviso sulla cella ricordano che la risposta in bianco si indica con `-`.
+Per correggere in blocco, l'azione «Converti risposte «X» in «-»» del menu
+delle righe selezionate (`handleConvertXToDash` in `TableActions.tsx`)
+sostituisce `X` con `-` nelle risposte a scelta multipla (`ChoiceAnswerField`)
+delle righe selezionate, con un `patchRow` per riga.
 
 Negli schemi di gara, `affectsScore` identifica risposte, codice compito e
 assenza. Una modifica confermata a questi campi avvia subito il salvataggio; le
