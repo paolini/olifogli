@@ -479,6 +479,11 @@ punteggio. Ogni risposta `X` contribuisce al contatore delle anomalie quando
 la riga supera la validazione dei campi, come le date di nascita inconsuete;
 le celle sono evidenziate anche nelle righe non valide. Per aggiornare i
 contatori delle righe già presenti occorre eseguire `validateRows`.
+Quando il foglio ha anomalie, il pannello del foglio (`SheetInfo`) spiega sotto
+il conteggio i criteri che le determinano, ricavati dai campi dello schema
+(`AnswerField` e i limiti di età dei `DateField`). Poiché molti inseriscono
+`X` invece di `-` per una domanda lasciata in bianco, sia la spiegazione sia
+l'avviso sulla cella ricordano che la risposta in bianco si indica con `-`.
 
 Negli schemi di gara, `affectsScore` identifica risposte, codice compito e
 assenza. Una modifica confermata a questi campi avvia subito il salvataggio; le

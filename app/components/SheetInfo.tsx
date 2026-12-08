@@ -9,6 +9,7 @@ import {Row, Sheet, User, useDeleteSheetMutation, useRenameSheetMutation } from 
 import { Data } from '../lib/models'
 import { myTimestamp, pluralize } from '../lib/util'
 import { schemas } from '../lib/schema'
+import { AnswerField, DateField } from '../lib/schema/fields'
 import { SHEET_CONTEST_KEY } from '../lib/olimanagerVenueSheetConfig'
 import { rowCounters } from '../lib/rowCounters'
 import GlobalMessage from './GlobalMessage'
@@ -68,6 +69,32 @@ const UNLOCK_SHEET = gql`
   }
 `
 
+// Explains the criteria of Field.anomalous for the fields of the sheet's schema.
+function AnomaliesExplanation({schemaName}: {schemaName: string}) {
+    const fields = schemas[schemaName]?.fields ?? []
+    const criteria: string[] = []
+    if (fields.some(field => field instanceof AnswerField)) {
+        criteria.push('risposte «X» (nulle, per esempio con più caselle annerite): verificare la scansione o la trascrizione. Per una domanda lasciata in bianco va inserito «-», non «X»')
+    }
+    for (const field of fields) {
+        if (!(field instanceof DateField)) continue
+        const min = Number.isFinite(field.expectedMinAge) ? field.expectedMinAge : undefined
+        const max = Number.isFinite(field.expectedMaxAge) ? field.expectedMaxAge : undefined
+        if (min === undefined && max === undefined) continue
+        const range = min !== undefined && max !== undefined ? `tra ${min} e ${max} anni`
+            : min !== undefined ? `almeno ${min} anni` : `al più ${max} anni`
+        criteria.push(`${field.header.toLowerCase()} con età inconsueta: è attesa un'età ${range}, calcolata rispetto all'anno della gara`)
+    }
+    if (criteria.length === 0) return null
+    return <div className="text-sm my-1">
+        Le anomalie non impediscono di chiudere il foglio, ma vanno controllate.
+        Sono contate solo nelle righe valide e le celle sono evidenziate in giallo:
+        <ul className="list-disc ml-6">
+            {criteria.map(criterion => <li key={criterion}>{criterion}</li>)}
+        </ul>
+    </div>
+}
+
 export default function SheetInfo({sheet,data,profile}:{
     sheet: Sheet
     data?: {rows: Row[]}
@@ -105,6 +132,7 @@ export default function SheetInfo({sheet,data,profile}:{
                 <Button disabled={recounting} onClick={() => syncNormalizedData()}>⚙ Sincronizza</Button>
                 <br /></>}
               <Error error={recountError} dismiss={recountReset} />
+              {sheet.anomalies > 0 && <AnomaliesExplanation schemaName={sheet.schema} />}
         </div>
         
         <SheetConfigure sheet={sheet} profile={profile} sheetContainsErrors={sheetContainsErrors} />

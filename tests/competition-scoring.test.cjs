@@ -109,7 +109,7 @@ test('answer anomalies recognize X in raw and corrected values only', () => {
   for (const field of [new ChoiceAnswerField('r01', {}), new NumericAnswerField('r02', {})]) {
     for (const value of ['X', 'X [A]', 'X [AXA]', 'X [42]']) {
       assert.equal(field.anomalous(value, context), true);
-      assert.match(field.editingWarning(value, context), /acquisita correttamente/);
+      assert.match(field.editingWarning(value, context), /risposta in bianco inserire «-»/);
     }
     for (const value of ['', '-', 'A', '42', 'A [X]', '42 [42]']) {
       assert.equal(field.anomalous(value, context), false);

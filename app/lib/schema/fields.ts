@@ -230,7 +230,7 @@ export class AnswerField extends Field {
 
     editingWarning(value: string, context: RowValidationContext): string {
         return this.anomalous(value, context)
-            ? 'Risposta non valutabile (X): verificare che sia stata acquisita correttamente'
+            ? 'Risposta nulla (X): verificare che sia corretta; per una risposta in bianco inserire «-»'
             : ''
     }
 

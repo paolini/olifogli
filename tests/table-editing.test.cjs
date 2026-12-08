@@ -8,7 +8,7 @@ test('X answers are highlighted after saving and lose the anomaly when corrected
   await f.key('x');
   assert.equal(f.cell('r01').textContent, 'X');
   assert.match(f.cell('r01').className, /\banomalous\b/);
-  assert.match(f.cell('r01').title, /acquisita correttamente/);
+  assert.match(f.cell('r01').title, /risposta in bianco inserire «-»/);
   await f.click(f.cell('r01'));
   await f.key('a');
   assert.doesNotMatch(f.cell('r01').className, /\banomalous\b/);
