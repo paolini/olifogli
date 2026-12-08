@@ -23,7 +23,7 @@ import { DistributionReport, useGetSheetsQuery, useGetWorkbookDistributionReport
 import { schemas } from '../lib/schema'
 import SheetsFilter, { filterSheets, reportFilterVariables, reportRowFilterVariables } from './SheetsFilter'
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery'
-import { useWorkbookUpdated } from './useWorkbookUpdated'
+import { useWorkbookReportUpdated } from './useWorkbookUpdated'
 import { zhCN } from 'date-fns/locale'
 
 // Register Chart.js components
@@ -71,7 +71,7 @@ export default function WorkbookDistribution({ workbookId }: { workbookId: Objec
         variables: { workbookId, ...reportFilterVariables(filterState), ...reportRowFilterVariables(filterState) },
     })
 
-    useWorkbookUpdated(workbookId, () => { refetchSheets(); refetchReport() })
+    useWorkbookReportUpdated(workbookId, () => { refetchSheets(); refetchReport() })
 
     if (loading || loadingSheets) return <Loading />
     if (error) return <Error error={error} />

@@ -223,7 +223,7 @@ test('the statistics page renders both charts with separate labels and counts', 
     if (name === './SheetsFilterQuery') return { useSheetsFilterWithQuerystring: () => ({ filterState: {
       schemaFilter: 'archimede_biennio', distrettoFilter: 'Pisa', statoFilter: 'closed_not_locked',
     } }) };
-    if (name === './useWorkbookUpdated') return { useWorkbookUpdated() {} };
+    if (name === './useWorkbookUpdated') return { useWorkbookReportUpdated() {} };
     if (name === '../lib/schema') return { schemas: { archimede_biennio: { header: 'Biennio' } } };
     if (name === '../lib/schoolCode') return schoolCode;
     if (name === '../lib/schoolsByIndirizzo') return loadTs('app/lib/schoolsByIndirizzo.ts', { './schoolCode': schoolCode });

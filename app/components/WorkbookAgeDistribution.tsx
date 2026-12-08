@@ -18,7 +18,7 @@ import Loading from './Loading'
 import { AgeDistributionReport, SheetState, useGetSheetsQuery, useGetWorkbookAgeDistributionReportQuery } from '../graphql/generated'
 import SheetsFilter, { filterSheets, reportFilterVariables } from './SheetsFilter'
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery'
-import { useWorkbookUpdated } from './useWorkbookUpdated'
+import { useWorkbookReportUpdated } from './useWorkbookUpdated'
 import { schemas } from '../lib/schema'
 import { INDIRIZZI } from '../lib/schoolCode'
 import { schoolsByIndirizzo } from '../lib/schoolsByIndirizzo'
@@ -67,7 +67,7 @@ export default function WorkbookAgeDistribution({ workbookId }: { workbookId: Ob
         variables: { workbookId, ...reportFilterVariables(filterState) },
     })
 
-    useWorkbookUpdated(workbookId, () => { refetchSheets(); refetchReport() })
+    useWorkbookReportUpdated(workbookId, () => { refetchSheets(); refetchReport() })
 
     if (loading || loadingSheets) return <Loading />
     if (error) return <Error error={error} />

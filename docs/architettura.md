@@ -442,9 +442,16 @@ righe direttamente dalla cache Apollo; oltre, ricarica il foglio.
 
 Le mutation che modificano i dati di un raccoglitore (`addRow`, `patchRow`,
 `deleteRow`, `deleteRows`, `updateSheet`, …) pubblicano
-`WORKBOOK_UPDATED.<workbookId>`. I componenti del raccoglitore usano l'hook
-`useWorkbookUpdated(workbookId, callback, delay=500ms)`, che ricarica i dati con
-un debounce per assorbire le raffiche di eventi (per esempio un'importazione).
+`WORKBOOK_UPDATED.<workbookId>`. L'elenco dei fogli usa
+`useWorkbookUpdated(workbookId, callback, delay=500ms)`, che ricarica i dati
+500 ms dopo l'ultimo evento di una raffica (per esempio un'importazione).
+
+Le linguette dei report usano `useWorkbookReportUpdated`: il primo evento
+programma una ricarica dopo 10 secondi e gli altri eventi nel frattempo non la
+rimandano. Se gli eventi continuano, c'è al massimo una ricarica ogni 10 secondi
+per linguetta, con un'ultima ricarica che include gli eventi rimasti. Il limite
+vale solo per gli eventi della sottoscrizione, non per il caricamento iniziale
+o i cambi di filtro.
 
 ## Modifica delle celle
 

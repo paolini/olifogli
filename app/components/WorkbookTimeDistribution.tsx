@@ -21,7 +21,7 @@ import { useGetSheetsQuery, TimeDistributionReport, TimeDistributionItem, SheetS
 import { schemas } from '../lib/schema'
 import SheetsFilter, { filterSheets, reportFilterVariables } from './SheetsFilter'
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery'
-import { useWorkbookUpdated } from './useWorkbookUpdated'
+import { useWorkbookReportUpdated } from './useWorkbookUpdated'
 
 // Register Chart.js components
 ChartJS.register(
@@ -65,7 +65,7 @@ export default function WorkbookTimeDistribution({ workbookId }: { workbookId: O
         variables: { workbookId, ...reportFilterVariables(filterState) },
     })
 
-    useWorkbookUpdated(workbookId, () => { refetchSheets(); refetchReport() })
+    useWorkbookReportUpdated(workbookId, () => { refetchSheets(); refetchReport() })
 
     if (loading || loadingSheets) return <Loading />
     if (error) return <Error error={error} />

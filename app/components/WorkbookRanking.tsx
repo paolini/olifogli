@@ -10,7 +10,7 @@ import type { RankingReport } from '../graphql/generated'
 import { schemas } from '../lib/schema'
 import SheetsFilter, { filterSheets, reportFilterVariables } from './SheetsFilter'
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery'
-import { useWorkbookUpdated } from './useWorkbookUpdated'
+import { useWorkbookReportUpdated } from './useWorkbookUpdated'
 import { csvBlob, unparseCsv } from '../lib/csv'
 import SheetsSortIcon from './SheetsSortIcon'
 import Button from './Button'
@@ -59,7 +59,7 @@ export default function WorkbookRanking({ workbookId }: { workbookId: ObjectId }
         skip: !filterState?.schemaFilter,
     });
     
-    useWorkbookUpdated(workbookId, () => { refetchSheets(); refetchRanking() });
+    useWorkbookReportUpdated(workbookId, () => { refetchSheets(); refetchRanking() });
     
     const [getFullRanking] = useGetWorkbookRankingReportLazyQuery();
     
