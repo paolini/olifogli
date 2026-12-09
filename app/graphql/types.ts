@@ -78,7 +78,6 @@ export const ObjectIdType = new GraphQLScalarType({
   parseValue(value: unknown): ObjectId {
     switch(typeof value) {
       case "string":
-      case "number":
         return new ObjectId(value); // Converte in ObjectId
       case "object":
         if (value instanceof ObjectId) return value; // Se è già un ObjectId, lo ritorna
