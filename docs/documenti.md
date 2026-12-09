@@ -140,6 +140,14 @@ pagina dei suoi download (`/documents?folder=<id>&downloads=<codice>`, `*` per
 gli amministratori), con file, plico, utente e versione; nome ed email sono
 letti dalla collezione `users`.
 
+Nella tabella delle scuole e in cima alla pagina dei download di una scuola
+compaiono anche il nome della scuola, il distretto, con il link alla sua pagina
+della rubrica (`/olimanager/<olimpiade>/<edizione>/<distretto>`), e i link ai
+fogli Olifogli della scuola. Questi dati vengono dalla rubrica dell'edizione
+del fascicolo (`useEditionSchools`, stessa query `olimanagerAddressBook` della
+pagina della rubrica, quindi una chiamata a olimpiadi-scientifiche). Se la
+rubrica non si carica, le colonne restano vuote.
+
 Queste tabelle hanno lo stile di quella dei fogli di un raccoglitore
 (`DataTable` in `app/components/DataTable.tsx`, che condivide con `Sheets.tsx`
 intestazioni e pulsanti): si ordinano e si filtrano per colonna e mostrano le

@@ -10,6 +10,7 @@ import {
     useMyDocumentFoldersQuery, useOpenDocumentFolderMutation, useDocumentFoldersQuery, useDocumentFolderQuery,
     useDocumentSchoolsQuery, useDocumentDownloadsQuery, useAddDocumentFolderMutation, useUpdateDocumentFolderMutation,
     useDeleteDocumentFolderMutation, useUpdateDocumentFileMutation, useSetDocumentFilesVariantMutation, useDeleteDocumentFileMutation,
+    useOlimanagerAddressBookQuery,
     type DocumentFolderQuery, type MyDocumentFoldersQuery,
 } from '../graphql/generated'
 import Button, { LinkButton } from './Button'
@@ -17,7 +18,9 @@ import ErrorElement from './Error'
 import Loading from './Loading'
 import { HeaderBreadcrumbs, type Breadcrumb } from './BreadcrumbsProvider'
 import DataTable, { type Column } from './DataTable'
-import { useOlympiads, editionLabel } from './OlimanagerOlympiads'
+import { useOlympiads, editionLabel, editionHref } from './OlimanagerOlympiads'
+import { SheetLinks } from './AddressBookParts'
+import { districtKey, type Sheet } from '../lib/addressBookEntries'
 import { myTimestamp, pluralize } from '../lib/util'
 import { DOCUMENT_SCHOOL_MODES } from '../lib/documents'
 import useProfile from '../lib/useProfile'
@@ -125,6 +128,24 @@ function toLocalInput(date: string | Date | null | undefined) {
 const fromLocalInput = (value: string) => value ? new Date(value) : null
 // Inputs changed and not saved yet.
 const unsaved = (changed: boolean) => changed ? 'bg-yellow-100' : ''
+
+// Schools of the folder's edition, by code, from the address book
+// (OlimanagerAddressBook.tsx, same query and cache): name, district with the
+// link to its address book page, and the Olifogli sheets.
+type SchoolInfo = { name: string, city: string, district: string, districtHref: string, sheets: Sheet[] }
+function useEditionSchools(folder: { olympiadId: string, editionId: string } | null | undefined) {
+    const { data, error } = useOlimanagerAddressBookQuery({
+        variables: { olympiadId: folder?.olympiadId ?? '', editionId: folder?.editionId ?? '' },
+        skip: !folder, fetchPolicy: 'cache-first',
+    })
+    const schools = new Map<string, SchoolInfo>()
+    if (folder) for (const district of data?.olimanagerAddressBook.districts ?? []) {
+        const districtHref = `${editionHref(folder.olympiadId, folder.editionId)}/${encodeURIComponent(districtKey(district))}`
+        for (const school of district.schools) schools.set(school.code.toUpperCase(),
+            { name: school.name, city: school.city, district: district.name, districtHref, sheets: school.sheets })
+    }
+    return { schools: data ? schools : undefined, error }
+}
 
 function folderState(folder: Pick<Folder, 'open' | 'opensAt' | 'rules'>) {
     if (!folder.opensAt) return 'bozza'
@@ -312,7 +333,7 @@ function FolderAdmin({ folderId, editable }: { folderId: string, editable: boole
             </> : <FolderInfo folder={folder} />}
             <Variants folder={folder} />
             <Files folder={folder} refetch={refetch} editable={editable} />
-            <Schools folderId={folderId} />
+            <Schools folder={folder} />
         </>}
     </div>
 }
@@ -545,14 +566,23 @@ function FileRow({ file, selected, onSelect, refetch, editable }: {
     </>
 }
 
-// Schools that opened the folder or downloaded from it; a click shows their downloads.
-function Schools({ folderId }: { folderId: string }) {
-    const { data, error } = useDocumentSchoolsQuery({ variables: { folderId: new ObjectId(folderId) }, fetchPolicy: 'cache-and-network' })
+// Schools that opened the folder or downloaded from it; a click shows their
+// downloads. Name, district and sheets come from the address book.
+function Schools({ folder }: { folder: Folder }) {
+    const folderId = String(folder._id)
+    const { data, error } = useDocumentSchoolsQuery({ variables: { folderId: folder._id }, fetchPolicy: 'cache-and-network' })
+    const editionSchools = useEditionSchools(folder)
     type School = NonNullable<typeof data>['documentSchools'][number]
+    const info = (s: School) => s.schoolCode ? editionSchools.schools?.get(s.schoolCode.toUpperCase()) : undefined
     const time = (date: unknown) => date ? new Date(date as string).getTime() : null
     const columns: Column<School>[] = [
         { key: 'school', header: 'Scuola', value: s => s.schoolCode ?? 'amministratori',
             render: s => <Link prefetch={false} className={linkClass} href={downloadsHref(folderId, s.schoolCode ?? null)}>{s.schoolCode ?? 'amministratori'}</Link> },
+        { key: 'name', header: 'Nome', long: true, value: s => info(s) ? `${info(s)!.name} (${info(s)!.city})` : '' },
+        { key: 'district', header: 'Distretto', long: true, value: s => info(s)?.district ?? '',
+            render: s => { const i = info(s); return i && <Link prefetch={false} className={linkClass} href={i.districtHref} title="Rubrica del distretto">{i.district}</Link> } },
+        { key: 'sheets', header: 'Fogli', long: true, value: s => info(s)?.sheets.map(sheet => sheet.label).join(', ') ?? '',
+            render: s => { const i = info(s); return i?.sheets.length ? <SheetLinks sheets={i.sheets} /> : null } },
         { key: 'variant', header: 'Plico', value: s => s.variant ?? '' },
         { key: 'assignedOn', header: 'Prima apertura', value: s => time(s.assignedOn), render: s => s.assignedOn ? formatDate(s.assignedOn) : '' },
         { key: 'user', header: 'Aperto da', value: s => s.assignedToEmail ?? '', className: 'text-gray-600', long: true },
@@ -563,14 +593,26 @@ function Schools({ folderId }: { folderId: string }) {
     return <section className="space-y-2">
         <h3 className="font-bold">Scuole{data && ` (${schools})`}</h3>
         <ErrorElement error={error} />
+        {editionSchools.error && <p className="text-gray-600">Rubrica non disponibile: nomi, distretti e fogli delle scuole non sono mostrati.</p>}
         {data && <DataTable rows={data.documentSchools} columns={columns} rowKey={s => s.schoolCode ?? ADMINS} unit="scuole" storageKey="documents.schools"
             empty={<p>Nessuna scuola ha ancora aperto il fascicolo.</p>} />}
     </section>
 }
 
+// Name, city, district (link to the address book) and sheets of a school.
+function SchoolHeader({ school }: { school: SchoolInfo }) {
+    return <div className="space-y-1">
+        <h2 className="text-lg font-bold">{school.name} <span className="font-normal text-gray-600">({school.city})</span></h2>
+        <p><b>Distretto:</b> <Link prefetch={false} className={linkClass} href={school.districtHref} title="Rubrica del distretto">{school.district}</Link></p>
+        {school.sheets.length > 0 && <p><b>Fogli:</b> <SheetLinks sheets={school.sheets} /></p>}
+    </div>
+}
+
 function SchoolDownloads({ folderId, schoolCode }: { folderId: string, schoolCode: string | null }) {
     const folder = useDocumentFolderQuery({ variables: { _id: new ObjectId(folderId) }, fetchPolicy: 'cache-first' })
     const { data, error, loading } = useDocumentDownloadsQuery({ variables: { folderId: new ObjectId(folderId), schoolCode }, fetchPolicy: 'cache-and-network' })
+    const editionSchools = useEditionSchools(folder.data?.documentFolder)
+    const school = schoolCode ? editionSchools.schools?.get(schoolCode.toUpperCase()) : undefined
     type Download = NonNullable<typeof data>['documentDownloads'][number]
     const columns: Column<Download>[] = [
         { key: 'at', header: 'Quando', value: d => new Date(d.at).getTime(), render: d => formatDate(d.at) },
@@ -585,6 +627,7 @@ function SchoolDownloads({ folderId, schoolCode }: { folderId: string, schoolCod
             { label: schoolCode ?? 'amministratori', title: 'download' },
         ]} />
         {/* Folder and school (or «amministratori») are in the breadcrumbs. */}
+        {school && <SchoolHeader school={school} />}
         <h2 className="text-lg font-bold">Download</h2>
         {loading && !data && <Loading />}
         <ErrorElement error={error} />
