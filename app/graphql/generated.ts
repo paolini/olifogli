@@ -951,6 +951,7 @@ export type Query = {
   scanResults: Array<ScanResults>;
   scanSheetJobs: Array<ScanSheetJob>;
   sheet?: Maybe<Sheet>;
+  /** Con email: i fogli su cui quell'utente ha un permesso (amministratori e supervisori, o l'utente stesso). */
   sheets: Array<Sheet>;
   users?: Maybe<Array<Maybe<User>>>;
   workbook?: Maybe<Workbook>;
@@ -1059,6 +1060,7 @@ export type QuerySheetArgs = {
 
 
 export type QuerySheetsArgs = {
+  email?: InputMaybe<Scalars['String']['input']>;
   workbookId?: InputMaybe<Scalars['ObjectId']['input']>;
 };
 
@@ -2023,6 +2025,13 @@ export type RequestOlimanagerResultsMutationVariables = Exact<{
 
 
 export type RequestOlimanagerResultsMutation = { __typename?: 'Mutation', requestOlimanagerResults: { __typename?: 'OlimanagerJob', _id: ObjectId, operation: string, status: string } };
+
+export type UserSheetsQueryVariables = Exact<{
+  email: Scalars['String']['input'];
+}>;
+
+
+export type UserSheetsQuery = { __typename?: 'Query', sheets: Array<{ __typename?: 'Sheet', _id: ObjectId, name: string, permissions: Array<{ __typename?: 'Permission', email: string, role: string }>, workbook: { __typename?: 'Workbook', _id?: ObjectId | null, name?: string | null } }> };
 
 export type GetUsersQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -5170,6 +5179,55 @@ export function useRequestOlimanagerResultsMutation(baseOptions?: Apollo.Mutatio
 export type RequestOlimanagerResultsMutationHookResult = ReturnType<typeof useRequestOlimanagerResultsMutation>;
 export type RequestOlimanagerResultsMutationResult = Apollo.MutationResult<RequestOlimanagerResultsMutation>;
 export type RequestOlimanagerResultsMutationOptions = Apollo.BaseMutationOptions<RequestOlimanagerResultsMutation, RequestOlimanagerResultsMutationVariables>;
+export const UserSheetsDocument = gql`
+    query UserSheets($email: String!) {
+  sheets(email: $email) {
+    _id
+    name
+    permissions {
+      email
+      role
+    }
+    workbook {
+      _id
+      name
+    }
+  }
+}
+    `;
+
+/**
+ * __useUserSheetsQuery__
+ *
+ * To run a query within a React component, call `useUserSheetsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useUserSheetsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useUserSheetsQuery({
+ *   variables: {
+ *      email: // value for 'email'
+ *   },
+ * });
+ */
+export function useUserSheetsQuery(baseOptions: Apollo.QueryHookOptions<UserSheetsQuery, UserSheetsQueryVariables> & ({ variables: UserSheetsQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<UserSheetsQuery, UserSheetsQueryVariables>(UserSheetsDocument, options);
+      }
+export function useUserSheetsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<UserSheetsQuery, UserSheetsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<UserSheetsQuery, UserSheetsQueryVariables>(UserSheetsDocument, options);
+        }
+export function useUserSheetsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<UserSheetsQuery, UserSheetsQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<UserSheetsQuery, UserSheetsQueryVariables>(UserSheetsDocument, options);
+        }
+export type UserSheetsQueryHookResult = ReturnType<typeof useUserSheetsQuery>;
+export type UserSheetsLazyQueryHookResult = ReturnType<typeof useUserSheetsLazyQuery>;
+export type UserSheetsSuspenseQueryHookResult = ReturnType<typeof useUserSheetsSuspenseQuery>;
+export type UserSheetsQueryResult = Apollo.QueryResult<UserSheetsQuery, UserSheetsQueryVariables>;
 export const GetUsersDocument = gql`
     query GetUsers {
   users {

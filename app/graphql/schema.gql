@@ -732,7 +732,8 @@ type Query {
   config: Config
   workbooks: [Workbook!]!
   workbook(workbookId: ObjectId!): Workbook
-  sheets(workbookId: ObjectId): [Sheet!]!
+  """Con email: i fogli su cui quell'utente ha un permesso (amministratori e supervisori, o l'utente stesso)."""
+  sheets(workbookId: ObjectId, email: String): [Sheet!]!
   sheet(sheetId: ObjectId!): Sheet
   rows(sheetId: ObjectId!): [Row!]!
   """Responsabili, aiutanti e amministratori: righe cancellate non ancora ripristinate e versioni precedenti delle righe modificate del foglio, dalla più recente."""

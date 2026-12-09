@@ -258,6 +258,10 @@ i log applicativi, non quelli del server:
   evento bloccava il browser e la navigazione. Con **pausa** i nuovi
   eventi vengono contati e mostrati alla ripresa;
 - per gli eventi con `userId` mostra l'email dell'utente, se esiste ancora;
+  l'icona accanto all'email (`UserSheetsButton`, la stessa della pagina
+  **utenti**) apre l'elenco dei fogli su cui l'utente ha un permesso, con i
+  link. La query (`sheets(email:)`, riservata ad amministratori e supervisori)
+  parte solo al clic, non per ogni riga;
 - il livello non ha una colonna: le righe `warn` hanno lo sfondo giallo, quelle
   `error` rosso; livello e processo compaiono al passaggio del mouse sulla riga;
 - si può filtrare per livello, processo, nome dell'evento o email, e nascondere

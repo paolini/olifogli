@@ -4,6 +4,7 @@ import { gql, useQuery, useSubscription } from '@apollo/client'
 
 import Button from './Button'
 import ErrorElement from './Error'
+import UserSheetsButton from './UserSheets'
 import Loading from './Loading'
 import { logDiagnostic } from '../lib/logging'
 import useProfile from '../lib/useProfile'
@@ -53,7 +54,7 @@ function formatTime(timestamp: string): string {
 const LogRow = memo(function LogRow({ entry }: { entry: Row }) {
   return <tr className={LEVEL_CLASSES[entry.level] ?? ''} title={`${entry.level} · ${entry.source}`}>
     <td className="whitespace-nowrap">{entry.time}</td>
-    <td className="long">{entry.userEmail ?? (entry.userId ? <code title="utente non più presente">{entry.userId}</code> : '')}</td>
+    <td className="long">{entry.userEmail ? <>{entry.userEmail} <UserSheetsButton email={entry.userEmail} /></> : (entry.userId ? <code title="utente non più presente">{entry.userId}</code> : '')}</td>
     <td className="long"><code>{entry.event}</code></td>
     <td className="text-sm long">
       {Object.entries(entry.data ?? {}).map(([key, value]) => <span key={key} className="mr-3">

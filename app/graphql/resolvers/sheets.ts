@@ -1,5 +1,5 @@
 import { Context } from '../types'
-import { get_authenticated_user } from './utils'
+import { check_admin_or_supervisor, get_authenticated_user } from './utils'
 import { getSheetsCollection } from '@/app/lib/mongodb'
 import { QuerySheetsArgs, Sheet } from '../generated'
 import type { GraphQLResolveInfo, SelectionSetNode } from 'graphql'
@@ -19,7 +19,7 @@ function selectionHasField(selectionSet: SelectionSetNode | undefined, name: str
   return false
 }
 
-export default async function sheets(_: unknown, { workbookId }: QuerySheetsArgs, context: Context, info: GraphQLResolveInfo): Promise<Sheet[]> {
+export default async function sheets(_: unknown, { workbookId, email }: QuerySheetsArgs, context: Context, info: GraphQLResolveInfo): Promise<Sheet[]> {
     const user = await get_authenticated_user(context)
 
     if (!user) throw new Error("Not authenticated")
@@ -36,6 +36,12 @@ export default async function sheets(_: unknown, { workbookId }: QuerySheetsArgs
 
     if (!(user.isAdmin || user.isSupervisor)) {
         pipeline.push({ $match: { 'permissions.email': user.email } })
+    }
+
+    // The sheets of another user (the «fogli» button of the users and logs tables).
+    if (email) {
+        if (email !== user.email) check_admin_or_supervisor(user)
+        pipeline.push({ $match: { 'permissions.email': email } })
     }
 
     if (needWorkbook) {

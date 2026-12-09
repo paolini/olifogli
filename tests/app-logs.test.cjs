@@ -168,6 +168,7 @@ function renderPage(appLogs) {
     './Button': { __esModule: true, default: ({ children }) => React.createElement('button', {}, children) },
     './Error': { __esModule: true, default: () => null },
     './Loading': { __esModule: true, default: () => 'loading' },
+    './UserSheets': { __esModule: true, default: () => null },
     '../lib/logging': { logDiagnostic() {} },
     '../lib/useProfile': { __esModule: true, default: () => ({ isAdmin: true }) },
   };
