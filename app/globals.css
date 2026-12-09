@@ -269,6 +269,11 @@ tr.recently-added {
   animation-fill-mode: both;
 }
 
+/* DataTable highlightChanges: a cell whose value changed (Cell in DataTable.tsx). */
+td.cell-changed {
+  animation: fadeHighlight 4s ease-out;
+}
+
 @keyframes fadeHighlight {
   0% {
     background-color: var(--recent-highlight);

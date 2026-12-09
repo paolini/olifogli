@@ -237,7 +237,7 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
                     <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets}/>
                     <Button onClick={downloadCSV}>download CSV</Button>
                 </div>}
-            <DataTableView table={table} rowKey={sheet => sheet._id.toString()} unit="fogli" className="sheets-table"
+            <DataTableView table={table} rowKey={sheet => sheet._id.toString()} unit="fogli" className="sheets-table" highlightChanges
                 lead={{
                     header: <input type="checkbox" checked={allSelected} onChange={toggleAll} />,
                     cell: sheet => <input type="checkbox" checked={selectedIdSet.has(sheet._id.toString())} onChange={e => handleCheckboxClick(sheet._id, e)} />,

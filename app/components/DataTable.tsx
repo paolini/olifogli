@@ -238,7 +238,28 @@ function cellClass<T>(column: Column<T>, row: T) {
     return [className, column.long && 'long'].filter(Boolean).join(' ') || undefined
 }
 
-export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtra, lead, hiddenColumnsAbove = true, className }: {
+// A cell that, with `highlight`, flashes when its value changes (a live
+// update), then fades back (td.cell-changed in globals.css). Not on the first
+// render: rows that appear, or come back after a filter, do not flash.
+function Cell({ value, className, highlight, children }: {
+    value: unknown, className?: string, highlight?: boolean, children: ReactNode
+}) {
+    const ref = useRef<HTMLTableCellElement>(null)
+    const previous = useRef(value)
+    useEffect(() => {
+        if (Object.is(previous.current, value)) return
+        previous.current = value
+        const td = ref.current
+        if (!highlight || !td) return
+        // Restarts the animation if the cell was already fading.
+        td.classList.remove('cell-changed')
+        void td.offsetWidth
+        td.classList.add('cell-changed')
+    }, [value, highlight])
+    return <td ref={ref} className={className}>{children}</td>
+}
+
+export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtra, lead, hiddenColumnsAbove = true, className, highlightChanges }: {
     table: DataTableState<T>
     rowKey: (row: T) => string
     // Plural noun of the rows, masculine: «12 / 340 download mostrati».
@@ -252,6 +273,8 @@ export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtr
     hiddenColumnsAbove?: boolean
     // Class of the <table>, for styles of a single table (globals.css).
     className?: string
+    // Cells whose value changes (live updates) flash for a few seconds.
+    highlightChanges?: boolean
 }) {
     if (!table.rows.length) return <>{empty ?? null}</>
     return <>
@@ -262,9 +285,10 @@ export function DataTableView<T>({ table, rowKey, unit = 'righe', empty, rowExtr
                 : <ColumnHeader key={column.key} {...table.headerProps(column)} />)}</tr></thead>
             <tbody>{table.shown.map(row => <tr key={rowKey(row)}>
                 {lead && <td>{lead.cell(row)}</td>}
-                {table.visibleColumns.map(column => <td key={column.key} className={cellClass(column, row)}>
+                {table.visibleColumns.map(column => <Cell key={column.key} className={cellClass(column, row)}
+                    value={column.value(row)} highlight={highlightChanges}>
                     {column.render ? column.render(row) : column.value(row) ?? ''}
-                </td>)}
+                </Cell>)}
                 {rowExtra?.(row)}
             </tr>)}</tbody>
         </table>
