@@ -127,7 +127,7 @@ export default function ApiTokens() {
             <label className="flex flex-col">
                 nome
                 <input className="border px-2 py-1" value={name} maxLength={100} required
-                    placeholder="es. agente Claude" onChange={e => setName(e.target.value)} />
+                    onChange={e => setName(e.target.value)} />
             </label>
             <label className="flex flex-col">
                 durata
