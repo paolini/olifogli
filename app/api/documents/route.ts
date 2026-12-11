@@ -16,11 +16,13 @@ import { logDiagnostic } from '@/app/lib/logging'
 // fields. The downloaded name starts equal to the uploaded one.
 export async function POST(req: NextRequest) {
     let user
+    const context = await get_context({ req })
     try {
-        user = await get_authenticated_user(await get_context({ req }))
+        user = await get_authenticated_user(context)
     } catch {
         return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
     }
+    if (context.apiToken?.readOnly) return NextResponse.json({ error: 'Read-only token' }, { status: 403 })
     if (!user.isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
 
     const formData = await req.formData()

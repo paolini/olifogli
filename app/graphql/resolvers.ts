@@ -8,6 +8,7 @@ import olimanagerJobsSubscription from './resolvers/olimanagerJobsSubscription'
 import { documentFolders, documentFolder, documentSchools, documentDownloads, myDocumentFolders, addDocumentFolder, updateDocumentFolder, deleteDocumentFolder, updateDocumentFile, setDocumentFilesVariant, deleteDocumentFile, openDocumentFolder } from './resolvers/documents'
 import { olimanagerImport, requestOlimanagerImport, confirmOlimanagerImport, cancelOlimanagerImport } from './resolvers/olimanagerImport'
 import { requestOlimanagerCheck, requestOlimanagerMatch, requestOlimanagerResults, resumeOlimanagerCheck, olimanagerJobs, olimanagerActiveJobs, olimanagerJobItems } from './resolvers/olimanagerJobs'
+import { apiTokens, createApiToken, deleteApiToken } from './resolvers/apiTokens'
 import { Context } from './types'
 import { ObjectId } from 'bson'
 import { ObjectIdType, Timestamp, DataType } from './types'
@@ -78,6 +79,7 @@ import decryptSheets from './resolvers/decryptSheets'
 // Definizione dei resolver
 export const resolvers: Resolvers = {
   Query: {
+    apiTokens,
     olimanagerVenueSheetChoices,
     olimanagerAddressBook,
     olimanagerOlympiads,
@@ -147,6 +149,8 @@ export const resolvers: Resolvers = {
   },
 
   Mutation: {
+    createApiToken,
+    deleteApiToken,
     deleteWorkerFiles,
     deleteWorkerFileGroup,
     addDocumentFolder,

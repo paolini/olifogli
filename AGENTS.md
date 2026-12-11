@@ -92,6 +92,11 @@ npm run codegen   # regenerate app/graphql/generated.ts
   from the `import_participants` worker job
   (`app/lib/olimanagerParticipantImport.ts`); background in
   `docs/piano-gara-distrettuale.md`.
+- **API tokens** (`docs/api-token.md`): `Authorization: Bearer olf_…`
+  replaces the session cookie in `get_context` and sets `context.apiToken`.
+  A REST route that writes must reject `context.apiToken?.readOnly`; GraphQL
+  mutations are blocked by `apiTokenPlugin`. Olimanager calls never run on
+  behalf of a token.
 - **Documentation**: keep it in Italian and update the relevant file in `docs/`
   when behavior changes. Refer to code names in backticks so they can be
   grepped.

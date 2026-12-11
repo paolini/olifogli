@@ -692,7 +692,27 @@ type OpenedDocumentFolder {
   files: [MyDocumentFile!]!
 }
 
+"""Token API personale (docs/api-token.md). Il token in chiaro è restituito solo da createApiToken."""
+type ApiToken {
+  _id: ObjectId!
+  name: String!
+  """Inizio del token, per riconoscerlo (olf_xxxx)."""
+  hint: String!
+  readOnly: Boolean!
+  createdAt: Timestamp!
+  expiresAt: Timestamp!
+  lastUsedAt: Timestamp
+}
+
+type CreatedApiToken {
+  """Il token in chiaro: non sarà più mostrato."""
+  token: String!
+  apiToken: ApiToken!
+}
+
 type Query {
+  """I token API dell'utente; non disponibile con un token."""
+  apiTokens: [ApiToken!]!
   olimanagerVenueSheetChoices: [OlimanagerSheetOlympiad!]!
   """Olimpiadi ed edizioni di Olimanager, per ogni utente autenticato con lo scope api."""
   olimanagerOlympiads: [OlimanagerSheetOlympiad!]!
@@ -766,6 +786,10 @@ type OlimanagerUpdateExtraFieldsResult {
 }
 
 type Mutation {
+  """Crea un token API dell'utente, valido expiresInDays giorni (1–365); non disponibile con un token."""
+  createApiToken(name: String!, readOnly: Boolean!, expiresInDays: Int!): CreatedApiToken!
+  """Revoca un token API dell'utente; non disponibile con un token."""
+  deleteApiToken(_id: ObjectId!): Boolean!
   prepareOlimanagerVenueSheets(workbookId: ObjectId!, olympiadId: String!, editionId: String!, schema: String!, contestId: Int!): OlimanagerVenueSheetsPreview!
   resumeOlimanagerCheck(jobId: ObjectId!): OlimanagerJob!
   requestOlimanagerResults(rowIds: [ObjectId!], sheetIds: [ObjectId!]): OlimanagerJob!

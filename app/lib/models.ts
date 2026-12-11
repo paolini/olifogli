@@ -25,6 +25,24 @@ export type User = {
 }
 
 /**
+ * Personal API token: lets a program (for example an AI agent) call /graphql
+ * and the REST routes on behalf of the user, with the user's permissions.
+ * Only the SHA-256 hash is stored; `hint` is the start shown in the list.
+ * MongoDB deletes the token when it expires (TTL index on expiresAt).
+ */
+export type ApiToken = {
+    _id: ObjectId
+    userId: ObjectId
+    name: string
+    hash: string
+    hint: string
+    readOnly: boolean
+    createdAt: Date
+    expiresAt: Date
+    lastUsedAt?: Date
+}
+
+/**
  * manager (responsabile): può fare tutto sui fogli dove ha questo permesso
  *        in particolare può dare permessi manager/editor/viewer a chi vuole
  *        (gli amministratori globali hanno questo ruolo su tutti i fogli)

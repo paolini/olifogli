@@ -3,6 +3,7 @@ import { getToken } from "next-auth/jwt"
 import { ObjectId } from "mongodb"
 import { getAccountsCollection } from "./mongodb"
 import { getOlimanagerAccessToken, OlimanagerLoginRequired, OlimanagerTokenUnavailable } from "./olimanagerToken"
+import { bearerToken } from "./apiToken"
 import type { NextRequest } from "next/server"
 const OLIMANAGER_GRAPHQL_URL = `${process.env.OLIMANAGER_GRAPHQL_ENDPOINT}`
 
@@ -24,6 +25,11 @@ export class OlimanagerGraphQLError extends Error {
 }
 
 async function sessionUserId(req: NextRequest): Promise<ObjectId> {
+  // Olimanager is called with the OAuth token of a browser login only, never
+  // on behalf of an API token (docs/api-token.md).
+  if (bearerToken(req.headers.get('authorization')) !== null) {
+    throw new OlimanagerGraphQLError(403, 'Le operazioni su olimpiadi-scientifiche non sono disponibili con un token API.')
+  }
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
   if (typeof token?.user_id !== 'string' || !ObjectId.isValid(token.user_id)) {
     throw new OlimanagerGraphQLError(401, 'Sessione di olimpiadi-scientifiche assente: esci e accedi nuovamente.')

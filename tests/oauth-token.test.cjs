@@ -36,6 +36,8 @@ function load(relative, stubs = {}, globals = {}) {
       if (Object.hasOwn(stubs, id)) return stubs[id];
       if (id === 'next-auth/jwt' || id === 'mongodb') return require(id);
       if (id === './olimanagerToken') return load('app/lib/olimanagerToken.ts', stubs, globals);
+      if (id === './apiToken') return load('app/lib/apiToken.ts', stubs, globals);
+      if (id === 'node:crypto') return require(id);
       throw new Error(`Unexpected dependency: ${id}`);
     },
   }, { filename });

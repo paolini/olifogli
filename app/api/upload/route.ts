@@ -20,11 +20,13 @@ export async function POST(req: NextRequest) {
     if (!SCANS_SPOOL_DIR) return NextResponse.json({ error: 'upload disabled' }, { status: 503 });
 
     let user
+    const context = await get_context({ req })
     try {
-        user = await get_authenticated_user(await get_context({ req }))
+        user = await get_authenticated_user(context)
     } catch {
         return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
     }
+    if (context.apiToken?.readOnly) return NextResponse.json({ error: 'Read-only token' }, { status: 403 })
 
     try {
         const formData = await req.formData()

@@ -610,6 +610,9 @@ riserva.
   richiesta e il logout si propaga tra le schede.
 - Scope: `openid email profile api`, a ogni login; lo scope `api` serve a
   leggere Olimanager e a trasferirvi dati.
+- Token API: in alternativa alla sessione, un programma può autenticarsi con
+  `Authorization: Bearer olf_…`, con i permessi dell'utente che ha creato il
+  token; vedi [api-token.md](api-token.md).
 
 ## Log
 

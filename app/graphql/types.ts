@@ -4,6 +4,8 @@ import { GraphQLScalarType, Kind, ValueNode } from "graphql";
 import type { OLIMANAGER_TOKEN } from '@/app/lib/auth'
 import { getToken } from "next-auth/jwt"
 import { RedisPubSub } from 'graphql-redis-subscriptions';
+import { bearerToken, findApiToken, type ApiTokenContext } from '@/app/lib/apiToken'
+import { getApiTokensCollection, getUsersCollection } from '@/app/lib/mongodb'
 
 export type Context = {
   req?: NextRequest // Optional for WebSocket connections
@@ -12,6 +14,8 @@ export type Context = {
   pubsub?: RedisPubSub
   isAdmin?: boolean
   isSupervisor?: boolean
+  /** Set when the request authenticated with a personal API token instead of the session cookie. */
+  apiToken?: ApiTokenContext
 }
 
 export async function get_context({ req, user_id, email, pubsub, isAdmin, isSupervisor }: {
@@ -25,11 +29,25 @@ export async function get_context({ req, user_id, email, pubsub, isAdmin, isSupe
   let authenticated_user_id = user_id;
   let authenticated_email = email;
 
+  let apiToken: ApiTokenContext | undefined
   if (req) {
-    const token = await getToken({ req }) as OLIMANAGER_TOKEN | undefined;
-    if (token?.user_id) {
-      authenticated_user_id = new ObjectId(token.user_id);
-      authenticated_email = token.email ?? undefined;
+    // An Authorization header replaces the session cookie: an invalid or
+    // expired token leaves the request anonymous (docs/api-token.md).
+    const bearer = bearerToken(req.headers.get('authorization'))
+    if (bearer !== null) {
+      const found = bearer ? await findApiToken(await getApiTokensCollection(), bearer) : null
+      const user = found ? await (await getUsersCollection()).findOne({ _id: found.userId }, { projection: { email: 1 } }) : null
+      if (found && user) {
+        authenticated_user_id = found.userId
+        authenticated_email = user.email
+        apiToken = { _id: found._id, readOnly: found.readOnly }
+      }
+    } else {
+      const token = await getToken({ req }) as OLIMANAGER_TOKEN | undefined;
+      if (token?.user_id) {
+        authenticated_user_id = new ObjectId(token.user_id);
+        authenticated_email = token.email ?? undefined;
+      }
     }
   }
 
@@ -40,6 +58,7 @@ export async function get_context({ req, user_id, email, pubsub, isAdmin, isSupe
     pubsub,
     isAdmin,
     isSupervisor,
+    apiToken,
   };
 }
 

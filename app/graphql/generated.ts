@@ -43,6 +43,19 @@ export type AgeDistributionReport = {
   variance?: Maybe<Scalars['Float']['output']>;
 };
 
+/** Token API personale (docs/api-token.md). Il token in chiaro è restituito solo da createApiToken. */
+export type ApiToken = {
+  __typename?: 'ApiToken';
+  _id: Scalars['ObjectId']['output'];
+  createdAt: Scalars['Timestamp']['output'];
+  expiresAt: Scalars['Timestamp']['output'];
+  /** Inizio del token, per riconoscerlo (olf_xxxx). */
+  hint: Scalars['String']['output'];
+  lastUsedAt?: Maybe<Scalars['Timestamp']['output']>;
+  name: Scalars['String']['output'];
+  readOnly: Scalars['Boolean']['output'];
+};
+
 /** Evento del log applicativo (docs/deploy.md). */
 export type AppLogEntry = {
   __typename?: 'AppLogEntry';
@@ -80,6 +93,13 @@ export type ClassYearDistributionItem = {
 export type Config = {
   __typename?: 'Config';
   OLIMANAGER_URL?: Maybe<Scalars['String']['output']>;
+};
+
+export type CreatedApiToken = {
+  __typename?: 'CreatedApiToken';
+  apiToken: ApiToken;
+  /** Il token in chiaro: non sarà più mostrato. */
+  token: Scalars['String']['output'];
 };
 
 export type DistributionReport = {
@@ -221,10 +241,14 @@ export type Mutation = {
   closeSheet?: Maybe<Scalars['Boolean']['output']>;
   /** Solo amministratori: conferma l'anteprima e accoda la creazione delle righe. */
   confirmOlimanagerImport: OlimanagerJob;
+  /** Crea un token API dell'utente, valido expiresInDays giorni (1–365); non disponibile con un token. */
+  createApiToken: CreatedApiToken;
   createSheets: Scalars['String']['output'];
   cryptSheets?: Maybe<Scalars['Boolean']['output']>;
   decryptSheets?: Maybe<Scalars['Boolean']['output']>;
   deleteAllRows?: Maybe<Scalars['Int']['output']>;
+  /** Revoca un token API dell'utente; non disponibile con un token. */
+  deleteApiToken: Scalars['Boolean']['output'];
   /** Solo amministratori; un file in uso (inUse) si elimina solo con force: restano i download delle scuole. */
   deleteDocumentFile: Scalars['Boolean']['output'];
   /** Solo amministratori: solo se nessuna scuola ha ancora aperto il fascicolo. */
@@ -338,6 +362,13 @@ export type MutationConfirmOlimanagerImportArgs = {
 };
 
 
+export type MutationCreateApiTokenArgs = {
+  expiresInDays: Scalars['Int']['input'];
+  name: Scalars['String']['input'];
+  readOnly: Scalars['Boolean']['input'];
+};
+
+
 export type MutationCreateSheetsArgs = {
   dry?: InputMaybe<Scalars['Boolean']['input']>;
   rowIds?: InputMaybe<Array<Scalars['ObjectId']['input']>>;
@@ -359,6 +390,11 @@ export type MutationDecryptSheetsArgs = {
 
 export type MutationDeleteAllRowsArgs = {
   sheetId: Scalars['ObjectId']['input'];
+};
+
+
+export type MutationDeleteApiTokenArgs = {
+  _id: Scalars['ObjectId']['input'];
 };
 
 
@@ -911,6 +947,8 @@ export type PermissionInput = {
 
 export type Query = {
   __typename?: 'Query';
+  /** I token API dell'utente; non disponibile con un token. */
+  apiTokens: Array<ApiToken>;
   /** Solo amministratori: eventi del log applicativo di un giorno (default: il più recente). */
   appLogs: AppLogs;
   config?: Maybe<Config>;
@@ -6503,11 +6541,13 @@ export type DirectiveResolverFn<TResult = {}, TParent = {}, TContext = {}, TArgs
 export type ResolversTypes = {
   AgeDistributionItem: ResolverTypeWrapper<AgeDistributionItem>;
   AgeDistributionReport: ResolverTypeWrapper<AgeDistributionReport>;
+  ApiToken: ResolverTypeWrapper<Omit<ApiToken, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
   AppLogEntry: ResolverTypeWrapper<AppLogEntry>;
   AppLogs: ResolverTypeWrapper<AppLogs>;
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
   ClassYearDistributionItem: ResolverTypeWrapper<ClassYearDistributionItem>;
   Config: ResolverTypeWrapper<Config>;
+  CreatedApiToken: ResolverTypeWrapper<CreatedApiToken>;
   Data: ResolverTypeWrapper<Scalars['Data']['output']>;
   DistributionReport: ResolverTypeWrapper<DistributionReport>;
   DocumentDownload: ResolverTypeWrapper<Omit<DocumentDownload, '_id' | 'fileId'> & { _id: ResolversTypes['ObjectId'], fileId: ResolversTypes['ObjectId'] }>;
@@ -6594,11 +6634,13 @@ export type ResolversTypes = {
 export type ResolversParentTypes = {
   AgeDistributionItem: AgeDistributionItem;
   AgeDistributionReport: AgeDistributionReport;
+  ApiToken: Omit<ApiToken, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
   AppLogEntry: AppLogEntry;
   AppLogs: AppLogs;
   Boolean: Scalars['Boolean']['output'];
   ClassYearDistributionItem: ClassYearDistributionItem;
   Config: Config;
+  CreatedApiToken: CreatedApiToken;
   Data: Scalars['Data']['output'];
   DistributionReport: DistributionReport;
   DocumentDownload: Omit<DocumentDownload, '_id' | 'fileId'> & { _id: ResolversParentTypes['ObjectId'], fileId: ResolversParentTypes['ObjectId'] };
@@ -6698,6 +6740,17 @@ export type AgeDistributionReportResolvers<ContextType = any, ParentType extends
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
+export type ApiTokenResolvers<ContextType = any, ParentType extends ResolversParentTypes['ApiToken'] = ResolversParentTypes['ApiToken']> = {
+  _id?: Resolver<ResolversTypes['ObjectId'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
+  expiresAt?: Resolver<ResolversTypes['Timestamp'], ParentType, ContextType>;
+  hint?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  lastUsedAt?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  readOnly?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
 export type AppLogEntryResolvers<ContextType = any, ParentType extends ResolversParentTypes['AppLogEntry'] = ResolversParentTypes['AppLogEntry']> = {
   data?: Resolver<ResolversTypes['JSON'], ParentType, ContextType>;
   event?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -6726,6 +6779,12 @@ export type ClassYearDistributionItemResolvers<ContextType = any, ParentType ext
 
 export type ConfigResolvers<ContextType = any, ParentType extends ResolversParentTypes['Config'] = ResolversParentTypes['Config']> = {
   OLIMANAGER_URL?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type CreatedApiTokenResolvers<ContextType = any, ParentType extends ResolversParentTypes['CreatedApiToken'] = ResolversParentTypes['CreatedApiToken']> = {
+  apiToken?: Resolver<ResolversTypes['ApiToken'], ParentType, ContextType>;
+  token?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -6850,10 +6909,12 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   cancelOlimanagerImport?: Resolver<ResolversTypes['OlimanagerJob'], ParentType, ContextType, RequireFields<MutationCancelOlimanagerImportArgs, 'jobId'>>;
   closeSheet?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationCloseSheetArgs, '_id'>>;
   confirmOlimanagerImport?: Resolver<ResolversTypes['OlimanagerJob'], ParentType, ContextType, RequireFields<MutationConfirmOlimanagerImportArgs, 'jobId'>>;
+  createApiToken?: Resolver<ResolversTypes['CreatedApiToken'], ParentType, ContextType, RequireFields<MutationCreateApiTokenArgs, 'expiresInDays' | 'name' | 'readOnly'>>;
   createSheets?: Resolver<ResolversTypes['String'], ParentType, ContextType, RequireFields<MutationCreateSheetsArgs, 'sheetId'>>;
   cryptSheets?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationCryptSheetsArgs, 'password' | 'sheetIds'>>;
   decryptSheets?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationDecryptSheetsArgs, 'password' | 'sheetIds'>>;
   deleteAllRows?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType, RequireFields<MutationDeleteAllRowsArgs, 'sheetId'>>;
+  deleteApiToken?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteApiTokenArgs, '_id'>>;
   deleteDocumentFile?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteDocumentFileArgs, '_id'>>;
   deleteDocumentFolder?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteDocumentFolderArgs, '_id'>>;
   deleteRow?: Resolver<Maybe<ResolversTypes['ObjectId']>, ParentType, ContextType, RequireFields<MutationDeleteRowArgs, '_id'>>;
@@ -7171,6 +7232,7 @@ export type PermissionResolvers<ContextType = any, ParentType extends ResolversP
 };
 
 export type QueryResolvers<ContextType = any, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
+  apiTokens?: Resolver<Array<ResolversTypes['ApiToken']>, ParentType, ContextType>;
   appLogs?: Resolver<ResolversTypes['AppLogs'], ParentType, ContextType, Partial<QueryAppLogsArgs>>;
   config?: Resolver<Maybe<ResolversTypes['Config']>, ParentType, ContextType>;
   cursors?: Resolver<Array<ResolversTypes['UserCursor']>, ParentType, ContextType, RequireFields<QueryCursorsArgs, 'sheetId'>>;
@@ -7466,10 +7528,12 @@ export type WorkerFilesResolvers<ContextType = any, ParentType extends Resolvers
 export type Resolvers<ContextType = any> = {
   AgeDistributionItem?: AgeDistributionItemResolvers<ContextType>;
   AgeDistributionReport?: AgeDistributionReportResolvers<ContextType>;
+  ApiToken?: ApiTokenResolvers<ContextType>;
   AppLogEntry?: AppLogEntryResolvers<ContextType>;
   AppLogs?: AppLogsResolvers<ContextType>;
   ClassYearDistributionItem?: ClassYearDistributionItemResolvers<ContextType>;
   Config?: ConfigResolvers<ContextType>;
+  CreatedApiToken?: CreatedApiTokenResolvers<ContextType>;
   Data?: GraphQLScalarType;
   DistributionReport?: DistributionReportResolvers<ContextType>;
   DocumentDownload?: DocumentDownloadResolvers<ContextType>;

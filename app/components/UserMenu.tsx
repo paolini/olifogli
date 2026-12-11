@@ -48,6 +48,7 @@ export default function UserMenu({ email, isAdmin, isSupervisor }: {
     {open && <ul id="user-menu"
       className="absolute right-0 z-50 mt-1 min-w-[10rem] rounded border bg-white py-1 shadow-lg">
       <li><Link href="/documents" className={itemClass} onClick={close}>testi</Link></li>
+      <li><Link href="/tokens" className={itemClass} onClick={close}>token API</Link></li>
       {(isAdmin || isSupervisor) && <li><Link href="/users" className={itemClass} onClick={close}>utenti</Link></li>}
       {isAdmin && <li><Link href="/files" className={itemClass} onClick={close}>file</Link></li>}
       {isAdmin && <li><Link href="/logs" className={itemClass} onClick={close}>logs</Link></li>}

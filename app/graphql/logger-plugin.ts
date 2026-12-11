@@ -58,6 +58,7 @@ export const graphqlLoggerPlugin: ApolloServerPlugin<Context> = {
                     status: errors.length ? 'error' : 'success',
                     errorCount: errors.length,
                     errorCodes,
+                    ...(context.contextValue?.apiToken ? { apiTokenId: context.contextValue.apiToken._id.toString() } : {}),
                 }, { level: errors.length ? 'warn' : 'info', userId: context.contextValue?.user_id })
                 // Unexpected failures also concern whoever runs the server.
                 if (errorCodes.includes('INTERNAL_SERVER_ERROR')) {

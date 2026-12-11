@@ -6,13 +6,14 @@ import { typeDefs } from './typedefs'
 import { resolvers } from './resolvers'
 import { Context, get_context } from './types'
 import { graphqlLoggerPlugin } from './logger-plugin'
+import { apiTokenPlugin } from './api-token-plugin'
 import { pubsub } from '../lib/pubsub'
 
 // Creazione del server Apollo
 const server = new ApolloServer<Context>({
   typeDefs,
   resolvers,
-  plugins: [graphqlLoggerPlugin],
+  plugins: [graphqlLoggerPlugin, apiTokenPlugin],
 });
 
 let handler;
