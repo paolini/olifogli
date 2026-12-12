@@ -63,8 +63,13 @@ function setup(t, view, query) {
       useGetWorkbookRankingReportLazyQuery: () => [() => {}],
       ...(query ? { [query]: ({ variables }) => result('report', variables.workbookId) } : {}),
     },
-    './SheetsFilterQuery': { useSheetsFilterWithQuerystring: () => ({ filterState: { schemaFilter: 'archimede_biennio' } }) },
+    './useSeriesReports': { useSeriesReports: (_document, variablesList) => result('report', variablesList[0].workbookId) },
+    './SheetsFilterQuery': { useSheetsFilterWithQuerystring: () => ({
+      filterState: { schemaFilter: 'archimede_biennio' },
+      seriesControls: { series: [{ schemaFilter: 'archimede_biennio' }] },
+    }) },
     './SheetsFilter': { filterSheets: (_state, sheets) => sheets, reportFilterVariables: () => ({}), reportRowFilterVariables: () => ({}) },
+    '../lib/reportSeries': { groupBySchema: () => [], seriesLabels: () => [], seriesColor: () => '' },
     './Loading': { default: () => null },
   });
   return {

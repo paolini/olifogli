@@ -13,15 +13,18 @@ import {
 } from 'chart.js'
 import { Chart } from 'react-chartjs-2'
 import type { TooltipItem } from 'chart.js'
+import { Fragment } from 'react'
 import Error from './Error'
 import Loading from './Loading'
-import { AgeDistributionReport, SheetState, useGetSheetsQuery, useGetWorkbookAgeDistributionReportQuery } from '../graphql/generated'
-import SheetsFilter, { filterSheets, reportFilterVariables } from './SheetsFilter'
+import { AgeDistributionReport, useGetSheetsQuery, GetWorkbookAgeDistributionReportDocument, GetWorkbookAgeDistributionReportQuery, GetWorkbookAgeDistributionReportQueryVariables } from '../graphql/generated'
+import SheetsFilter, { filterSheets, reportFilterVariables, SheetsFilterState } from './SheetsFilter'
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery'
 import { useWorkbookReportUpdated } from './useWorkbookUpdated'
 import { schemas } from '../lib/schema'
 import { INDIRIZZI } from '../lib/schoolCode'
 import { schoolsByIndirizzo } from '../lib/schoolsByIndirizzo'
+import { useSeriesReports } from './useSeriesReports'
+import { groupBySchema, seriesColor, seriesLabels } from '../lib/reportSeries'
 
 // Register Chart.js components
 ChartJS.register(
@@ -58,14 +61,17 @@ export default function WorkbookAgeDistribution({ workbookId }: { workbookId: Ob
     const { loading: loadingSheets, error: sheetsError, data: sheetsData, refetch: refetchSheets } = useGetSheetsQuery({
         variables: { workbookId },
     })
-    const { filterState } = useSheetsFilterWithQuerystring()
+    const { filterState, seriesControls } = useSheetsFilterWithQuerystring()
     const sheets = (sheetsData?.sheets || [])
         .filter(s => ["archimede_biennio","archimede_triennio"].includes(s.schema))
     const filteredSheets = filterSheets(filterState, sheets)
 
-    const { loading, error, data, refetch: refetchReport } = useGetWorkbookAgeDistributionReportQuery({
-        variables: { workbookId, ...reportFilterVariables(filterState) },
-    })
+    // Il report non filtra per anno di corso: le serie si distinguono per gli altri filtri.
+    const series = seriesControls.series
+    const { loading, error, data, refetch: refetchReport } = useSeriesReports<GetWorkbookAgeDistributionReportQuery, GetWorkbookAgeDistributionReportQueryVariables>(
+        GetWorkbookAgeDistributionReportDocument,
+        series.map(f => ({ workbookId, ...reportFilterVariables(f) })),
+    )
 
     useWorkbookReportUpdated(workbookId, () => { refetchSheets(); refetchReport() })
 
@@ -73,16 +79,19 @@ export default function WorkbookAgeDistribution({ workbookId }: { workbookId: Ob
     if (error) return <Error error={error} />
     if (sheetsError) return <Error error={sheetsError} />
 
-    const reports = data?.workbookAgeDistributionReport
-
-    if (reports?.length === 0) return <div>Nessun dato disponibile</div>
+    const groups = groupBySchema((data || []).map(d => d.workbookAgeDistributionReport))
+    const labels = seriesLabels(series, { classYear: false })
 
     return <div className="p-4 space-y-6" style={{ width: 'fit-content', maxWidth: '100%' }}>
-        <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets} />
-        <SchoolsByIndirizzoSection sheets={filteredSheets} />
-        {reports?.map(report => (
-            <AgeDistributionSection key={report.schema} report={report} />
-        ))}
+        <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets} seriesControls={seriesControls} />
+        {series.length === 1
+            ? <SchoolsByIndirizzoSection sheets={filteredSheets} />
+            : <SchoolsByIndirizzoComparison series={series} sheets={sheets} labels={labels} />}
+        {groups.length === 0 && <div>Nessun dato disponibile</div>}
+        {groups.map(({ schema, reports }) => series.length === 1
+            ? <AgeDistributionSection key={schema} report={reports[0]!} />
+            : <AgeComparisonSection key={schema} schema={schema} reports={reports} labels={labels} />
+        )}
     </div>
 }
 
@@ -213,5 +222,127 @@ function StudentDistributionChart({ labels, counts, dimension }: { labels: strin
         },
     }
 
+    return <Chart type="bar" data={chartData} options={options} />
+}
+
+const SeriesSwatch = ({ index }: { index: number }) =>
+    <span className="inline-block w-3 h-3 rounded mr-2 align-middle" style={{ backgroundColor: seriesColor(index) }} />
+
+function SchoolsByIndirizzoComparison({ series, sheets, labels }: {
+    series: SheetsFilterState[],
+    sheets: Parameters<typeof schoolsByIndirizzo>[0],
+    labels: string[],
+}) {
+    const tables = series.map(f => schoolsByIndirizzo(filterSheets(f, sheets)))
+    return <div className="border rounded-lg p-4 space-y-4">
+        <h3 className="text-xl font-semibold">Scuole e alunni per indirizzo</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th rowSpan={2}>indirizzo</th>
+                    {labels.map((label, index) => <th key={index} colSpan={2}><SeriesSwatch index={index} />{label}</th>)}
+                </tr>
+                <tr>
+                    {labels.map((_, index) => <Fragment key={index}><th>scuole</th><th>alunni</th></Fragment>)}
+                </tr>
+            </thead>
+            <tbody>
+                {tables[0].map((row, rowIndex) => {
+                    const isTotal = row.indirizzo === 'totale'
+                    return <tr key={row.indirizzo} className={isTotal ? 'font-bold' : ''}>
+                        <td className="long">{isTotal ? 'Totale' : `${row.indirizzo}: ${INDIRIZZI[row.indirizzo as keyof typeof INDIRIZZI]}`}</td>
+                        {tables.map((table, index) => <Fragment key={index}>
+                            <td className="text-right">{table[rowIndex].schools}</td>
+                            <td className="text-right">{table[rowIndex].total}</td>
+                        </Fragment>)}
+                    </tr>
+                })}
+            </tbody>
+        </table>
+        <p className="text-sm text-gray-600">
+            Indirizzo ricavato dal codice meccanografico; si contano le righe valide dei fogli.
+        </p>
+    </div>
+}
+
+// Più serie per lo stesso schema: distribuzioni per età e per anno di corso in
+// percentuale sul totale di ciascuna serie.
+function AgeComparisonSection({ schema, reports, labels }: { schema: string, reports: (AgeDistributionReport | undefined)[], labels: string[] }) {
+    const header = schemas[schema]?.header || schema
+    const ages = Array.from(new Set(reports.flatMap(r => r?.items.map(item => item.age) || []))).sort((a, b) => a - b)
+    const ageCounts = reports.map(r => [
+        ...ages.map(age => r?.items.find(item => item.age === age)?.rows || 0),
+        ...(reports.some(r => r && r.unknownAgeRows > 0) ? [r?.unknownAgeRows || 0] : []),
+    ])
+    const ageLabels = [...ages.map(String), ...(reports.some(r => r && r.unknownAgeRows > 0) ? ['Età non indicata'] : [])]
+    const years = Array.from(new Set(reports.flatMap(r => r?.classYearItems.map(item => item.classYear) || []))).sort((a, b) => a - b)
+    const hasUnknownYear = reports.some(r => r && r.unknownClassYearRows > 0)
+    const yearCounts = reports.map(r => [
+        ...years.map(year => r?.classYearItems.find(item => item.classYear === year)?.rows || 0),
+        ...(hasUnknownYear ? [r?.unknownClassYearRows || 0] : []),
+    ])
+    const yearLabels = [...years.map(year => `${year}°`), ...(hasUnknownYear ? ['Non indicato'] : [])]
+
+    return <div className="space-y-4">
+        <div className="border rounded-lg p-4 space-y-4">
+            <h3 className="text-xl font-semibold">Distribuzione per età - {header}</h3>
+            <table>
+                <thead><tr><th>serie</th><th>studenti</th><th>μ</th><th>σ</th></tr></thead>
+                <tbody>
+                    {reports.map((report, index) => <tr key={index}>
+                        <td className="long"><SeriesSwatch index={index} />{labels[index]}</td>
+                        {report ? <>
+                            <td className="text-right">{report.totalRows}</td>
+                            <td className="text-right">{report.mean !== null && report.mean !== undefined ? `${report.mean.toFixed(1)} anni` : ''}</td>
+                            <td className="text-right">{report.variance !== null && report.variance !== undefined ? `${Math.sqrt(report.variance).toFixed(1)} anni` : ''}</td>
+                        </> : <td colSpan={3} className="text-gray-600">nessun dato</td>}
+                    </tr>)}
+                </tbody>
+            </table>
+            <StudentComparisonChart labels={ageLabels} counts={ageCounts} seriesLabels={labels} dimension="Età" />
+        </div>
+        <div className="border rounded-lg p-4 space-y-4">
+            <h3 className="text-xl font-semibold">Distribuzione per anno di corso - {header}</h3>
+            <StudentComparisonChart labels={yearLabels} counts={yearCounts} seriesLabels={labels} dimension="Anno di corso" />
+        </div>
+    </div>
+}
+
+function StudentComparisonChart({ labels, counts, seriesLabels, dimension }: { labels: string[], counts: number[][], seriesLabels: string[], dimension: string }) {
+    if (!counts.some(row => row.some(count => count > 0))) return <p className="text-gray-600">Nessun dato disponibile</p>
+    const totals = counts.map(row => row.reduce((sum, count) => sum + count, 0))
+    const chartData = {
+        labels,
+        datasets: counts.map((row, index) => ({
+            label: seriesLabels[index],
+            data: row.map(count => totals[index] ? count / totals[index] * 100 : 0),
+            backgroundColor: seriesColor(index),
+            borderColor: seriesColor(index),
+            borderWidth: 1,
+            borderRadius: 4,
+        })),
+    }
+    const options = {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: { display: true },
+            tooltip: {
+                callbacks: {
+                    label: (context: TooltipItem<'bar'>) =>
+                        `${seriesLabels[context.datasetIndex]}: ${(context.parsed.y ?? 0).toFixed(1)}% (${counts[context.datasetIndex][context.dataIndex]} studenti)`,
+                    title: (context: TooltipItem<'bar'>[]) => `${dimension}: ${context[0].label}`,
+                },
+            },
+        },
+        scales: {
+            x: { title: { display: true, text: dimension } },
+            y: {
+                title: { display: true, text: 'Studenti (% della serie)' },
+                beginAtZero: true,
+                ticks: { callback: (value: string | number) => `${value}%` },
+            },
+        },
+    }
     return <Chart type="bar" data={chartData} options={options} />
 }

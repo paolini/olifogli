@@ -133,3 +133,37 @@ test('filters, column filters and sorting preserve the selected tab and reset co
   await f.reload();
   assert.equal(f.active(), 'Fogli');
 });
+
+test('report series: a new series copies the first, removing one renumbers the next and a reload keeps them', async t => {
+  const f = await fixture(t, 'tab=distribuzione&schemaFilter=archimede_biennio&distrettoFilter=Pisa&classYearFilter=2');
+  assert.equal(f.controls().seriesControls.series.length, 1);
+  await f.change(({ seriesControls }) => seriesControls.addSeries());
+  assert.equal(f.params().get('series'), '2');
+  assert.equal(f.params().get('s2_distrettoFilter'), 'Pisa');
+  assert.equal(f.params().get('s2_classYearFilter'), '2');
+  // Schema e prova sono comuni: niente parametri per serie.
+  assert.equal(f.params().has('s2_schemaFilter'), false);
+  await f.change(({ seriesControls }) => seriesControls.series[1].setDistrettoFilter('Lucca'));
+  await f.change(({ seriesControls }) => seriesControls.addSeries());
+  await f.change(({ seriesControls }) => seriesControls.series[2].setClassYearFilter(''));
+  await f.change(({ seriesControls }) => seriesControls.series[2].setSchemaFilter('archimede_triennio'));
+  assert.equal(f.params().get('schemaFilter'), 'archimede_triennio');
+  let series = f.controls().seriesControls.series;
+  assert.deepEqual(Array.from(series, s => [s.distrettoFilter, s.classYearFilter, s.schemaFilter]), [
+    ['Pisa', '2', 'archimede_triennio'], ['Lucca', '2', 'archimede_triennio'], ['Pisa', '', 'archimede_triennio'],
+  ]);
+  await f.change(({ seriesControls }) => seriesControls.removeSeries(1));
+  series = f.controls().seriesControls.series;
+  assert.deepEqual(Array.from(series, s => [s.distrettoFilter, s.classYearFilter]), [['Pisa', '2'], ['Pisa', '']]);
+  assert.equal(f.params().has('s3_distrettoFilter'), false);
+  assert.equal(f.params().get('s2_classYearFilter'), null);
+  await f.reload();
+  assert.equal(f.controls().seriesControls.series.length, 2);
+  await f.change(({ seriesControls }) => seriesControls.removeSeries(1));
+  assert.equal(f.params().has('series'), false);
+  assert.equal(f.params().has('s2_distrettoFilter'), false);
+  assert.equal(f.controls().filterState.distrettoFilter, 'Pisa');
+  // La prima serie non si toglie.
+  await f.change(({ seriesControls }) => seriesControls.removeSeries(0));
+  assert.equal(f.controls().filterState.distrettoFilter, 'Pisa');
+});

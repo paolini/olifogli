@@ -19,12 +19,13 @@ import { Chart } from 'react-chartjs-2'
 import { useState } from 'react'
 import Error from './Error'
 import Loading from './Loading'
-import { DistributionReport, useGetSheetsQuery, useGetWorkbookDistributionReportQuery, SheetState, Sheet } from '../graphql/generated'
+import { DistributionReport, useGetSheetsQuery, GetWorkbookDistributionReportDocument, GetWorkbookDistributionReportQuery, GetWorkbookDistributionReportQueryVariables } from '../graphql/generated'
 import { schemas } from '../lib/schema'
 import SheetsFilter, { filterSheets, reportFilterVariables, reportRowFilterVariables } from './SheetsFilter'
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery'
 import { useWorkbookReportUpdated } from './useWorkbookUpdated'
-import { zhCN } from 'date-fns/locale'
+import { useSeriesReports } from './useSeriesReports'
+import { groupBySchema, seriesColor, seriesLabels } from '../lib/reportSeries'
 
 // Register Chart.js components
 ChartJS.register(
@@ -59,7 +60,7 @@ export default function WorkbookDistribution({ workbookId }: { workbookId: Objec
     const { loading: loadingSheets, error: sheetsError, data: sheetsData, refetch: refetchSheets } = useGetSheetsQuery({
         variables: { workbookId },
     })
-    const { filterState } = useSheetsFilterWithQuerystring();
+    const { filterState, seriesControls } = useSheetsFilterWithQuerystring();
     const sheets = (sheetsData?.sheets || [])
         .filter(s => schemas[s.schema].extract_ranking)
     const filteredSheets = filterSheets(filterState, sheets) as typeof sheets
@@ -67,9 +68,11 @@ export default function WorkbookDistribution({ workbookId }: { workbookId: Objec
     const [useBinning, setUseBinning] = useState(false)
     const [showPercentiles, setShowPercentiles] = useState(false)
 
-    const { loading, error, data, refetch: refetchReport } = useGetWorkbookDistributionReportQuery({
-        variables: { workbookId, ...reportFilterVariables(filterState), ...reportRowFilterVariables(filterState) },
-    })
+    const series = seriesControls.series
+    const { loading, error, data, refetch: refetchReport } = useSeriesReports<GetWorkbookDistributionReportQuery, GetWorkbookDistributionReportQueryVariables>(
+        GetWorkbookDistributionReportDocument,
+        series.map(f => ({ workbookId, ...reportFilterVariables(f), ...reportRowFilterVariables(f) })),
+    )
 
     useWorkbookReportUpdated(workbookId, () => { refetchSheets(); refetchReport() })
 
@@ -77,11 +80,12 @@ export default function WorkbookDistribution({ workbookId }: { workbookId: Objec
     if (error) return <Error error={error} />
     if (sheetsError) return <Error error={sheetsError} />
 
-    const reports = data?.workbookDistributionReport
+    const groups = groupBySchema((data || []).map(d => d.workbookDistributionReport))
+    const labels = seriesLabels(series)
 
     return (
         <div className="p-4 space-y-6" style={{ width: 'fit-content', maxWidth: '100%' }}>
-            <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets} showClassYear showProva />
+            <SheetsFilter filterState={filterState} sheets={sheets} filteredSheets={filteredSheets} showClassYear showProva seriesControls={seriesControls} />
             <div className="flex items-center space-x-4">
                 <label className="flex items-center space-x-2">
                     <input
@@ -100,25 +104,29 @@ export default function WorkbookDistribution({ workbookId }: { workbookId: Objec
                     <span>Mostra percentili</span>
                 </label>
             </div>
-            {reports?.map((report: DistributionReport) =>
-                <DistributionSection key={report.schema} report={report} useBinning={useBinning} showPercentiles={showPercentiles} />
+            {groups.map(({ schema, reports }) => series.length === 1
+                ? <DistributionSection key={schema} report={reports[0]!} useBinning={useBinning} showPercentiles={showPercentiles} />
+                : <DistributionComparisonSection key={schema} schema={schema} reports={reports} labels={labels} useBinning={useBinning} showPercentiles={showPercentiles} />
             )}
         </div>
     )
 }
 
+// Punteggi raggruppati a intervalli di 5, se richiesto.
+function binDistribution(distribution: DistributionReport['scoreDistribution'], useBinning: boolean) {
+    if (!useBinning) return distribution
+    const binMap = new Map<number, number>()
+    for (const item of distribution) {
+        const bin = Math.floor(item.score / 5) * 5
+        binMap.set(bin, (binMap.get(bin) || 0) + item.count)
+    }
+    return Array.from(binMap.entries()).map(([score, count]) => ({ score, count })).sort((a, b) => a.score - b.score)
+}
+
 function DistributionSection({ report, useBinning, showPercentiles }: { report: DistributionReport, useBinning: boolean, showPercentiles: boolean }) {
     const schemaName = schemas[report.schema].header
 
-    let processedDistribution = report.scoreDistribution
-    if (useBinning) {
-        const binMap = new Map<number, number>()
-        for (const item of report.scoreDistribution) {
-            const bin = Math.floor(item.score / 5) * 5
-            binMap.set(bin, (binMap.get(bin) || 0) + item.count)
-        }
-        processedDistribution = Array.from(binMap.entries()).map(([score, count]) => ({ score, count })).sort((a, b) => a.score - b.score)
-    }
+    const processedDistribution = binDistribution(report.scoreDistribution, useBinning)
 
     return (
         <div className="border rounded-lg p-4 space-y-4">
@@ -259,4 +267,127 @@ function ScoreDistributionChart({ distribution, showPercentiles }: { distributio
             </div>
         </div>
     )
+}
+
+// Più serie per lo stesso schema: percentuali sul totale di ciascuna serie,
+// perché le serie possono avere dimensioni molto diverse.
+function DistributionComparisonSection({ schema, reports, labels, useBinning, showPercentiles }: {
+    schema: string,
+    reports: (DistributionReport | undefined)[],
+    labels: string[],
+    useBinning: boolean,
+    showPercentiles: boolean,
+}) {
+    const distributions = reports.map(report => report ? binDistribution(report.scoreDistribution, useBinning) : [])
+    const scores = Array.from(new Set(distributions.flatMap(d => d.map(item => item.score)))).sort((a, b) => a - b)
+    const totals = distributions.map(d => d.reduce((sum, item) => sum + item.count, 0))
+    const counts = distributions.map(d => scores.map(score => d.find(item => item.score === score)?.count || 0))
+    const percentage = (count: number, index: number) => totals[index] ? count / totals[index] * 100 : 0
+
+    const datasets = [
+        ...(showPercentiles ? counts.map((row, index) => {
+            let cum = 0
+            return {
+                type: 'line' as const,
+                label: `${labels[index]} – percentile`,
+                data: row.map(count => { cum += count; return percentage(cum, index) }),
+                borderColor: seriesColor(index),
+                backgroundColor: seriesColor(index),
+                borderDash: [6, 4],
+                borderWidth: 2,
+                pointRadius: 2,
+                yAxisID: 'y2',
+                tension: 0.1,
+                seriesIndex: index,
+            }
+        }) : []),
+        ...counts.map((row, index) => ({
+            type: 'bar' as const,
+            label: labels[index],
+            data: row.map(count => percentage(count, index)),
+            backgroundColor: seriesColor(index),
+            borderColor: seriesColor(index),
+            borderWidth: 1,
+            borderRadius: 4,
+            yAxisID: 'y',
+            seriesIndex: index,
+        })),
+    ]
+
+    const options = {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: { display: true },
+            tooltip: {
+                callbacks: {
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    label: (context: any) => {
+                        const index = context.dataset.seriesIndex
+                        if (context.dataset.type === 'bar') {
+                            return `${labels[index]}: ${context.parsed.y.toFixed(1)}% (${counts[index][context.dataIndex]} studenti)`
+                        }
+                        return `${labels[index]}: ${context.parsed.y.toFixed(1)}% percentile`
+                    },
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    title: (context: any) => `Punteggio: ${context[0].label}`,
+                },
+            },
+        },
+        scales: {
+            x: { title: { display: true, text: 'Punteggio' } },
+            y: {
+                type: 'linear' as const,
+                position: 'left' as const,
+                title: { display: true, text: 'Studenti (% della serie)' },
+                beginAtZero: true,
+                ticks: { callback: (value: string | number) => `${value}%` },
+            },
+            y2: {
+                type: 'linear' as const,
+                display: showPercentiles,
+                position: 'right' as const,
+                title: { display: true, text: 'Percentile (%)' },
+                beginAtZero: true,
+                max: 100,
+                grid: { drawOnChartArea: false },
+            },
+        },
+    }
+
+    return (
+        <div className="border rounded-lg p-4 space-y-4">
+            <h3 className="text-xl font-semibold">{schemas[schema]?.header || schema}</h3>
+            <SeriesStatsTable reports={reports} labels={labels} />
+            {scores.length === 0
+                ? <p className="text-gray-600">Nessun dato disponibile</p>
+                : <Chart type="bar" data={{ labels: scores.map(String), datasets }} options={options} />}
+        </div>
+    )
+}
+
+function SeriesStatsTable({ reports, labels }: { reports: (DistributionReport | undefined)[], labels: string[] }) {
+    return <table>
+        <thead>
+            <tr>
+                <th>serie</th>
+                <th>studenti</th>
+                <th>μ</th>
+                <th>σ</th>
+            </tr>
+        </thead>
+        <tbody>
+            {reports.map((report, index) => <tr key={index}>
+                <td className="long">
+                    <span className="inline-block w-3 h-3 rounded mr-2" style={{ backgroundColor: seriesColor(index) }} />
+                    {labels[index]}
+                </td>
+                {report ? <>
+                    <td className="text-right">{report.totalStudents}</td>
+                    <td className="text-right">{report.mean?.toFixed(2) ?? ''}</td>
+                    <td className="text-right">{report.variance !== null && report.variance !== undefined ? Math.sqrt(report.variance).toFixed(2) : ''}</td>
+                </> : <td colSpan={3} className="text-gray-600">nessun dato</td>}
+            </tr>)}
+        </tbody>
+    </table>
 }

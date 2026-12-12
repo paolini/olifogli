@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SetStateAction } from 'react';
 import { useSearchParams, usePathname, useRouter } from 'next/navigation';
+import type { SheetsFilterState } from './SheetsFilter';
 
 type Sort = { field: string, direction: number } | null;
 type ColumnFilters = Record<string, string>;
@@ -7,6 +8,50 @@ type ColumnFilters = Record<string, string>;
 const COLUMN_FILTER_PREFIX = 'columnFilter_';
 // Attesa prima di scrivere i filtri per colonna nell'URL mentre si digita.
 const COLUMN_FILTERS_DEBOUNCE_MS = 300;
+
+// Filtri che ogni serie sceglie per conto suo; schema e prova sono comuni.
+export const SERIES_FILTER_KEYS = ['distrettoFilter', 'statoFilter', 'macroareaFilter', 'indirizzoFilter', 'classYearFilter'] as const;
+type SeriesFilterKey = typeof SERIES_FILTER_KEYS[number];
+// Numero di serie; assente vuol dire una sola. Serve perché una serie con
+// tutti i filtri vuoti non lascia altri parametri nell'URL.
+const SERIES_PARAM = 'series';
+
+// La prima serie usa i parametri di sempre, le altre `s2_…`, `s3_…`.
+export function seriesParam(index: number, key: SeriesFilterKey): string {
+    return index === 0 ? key : `s${index + 1}_${key}`;
+}
+
+export function readSeriesCount(params: URLSearchParams): number {
+    const count = Number.parseInt(params.get(SERIES_PARAM) || '', 10);
+    return Number.isFinite(count) && count > 1 ? count : 1;
+}
+
+function setSeriesCount(params: URLSearchParams, count: number) {
+    if (count > 1) params.set(SERIES_PARAM, String(count)); else params.delete(SERIES_PARAM);
+}
+
+function setOrDelete(params: URLSearchParams, key: string, value: string | null) {
+    if (value) params.set(key, value); else params.delete(key);
+}
+
+// Aggiunge in fondo una serie con gli stessi filtri della prima.
+export function addSeriesParams(params: URLSearchParams) {
+    const count = readSeriesCount(params);
+    for (const key of SERIES_FILTER_KEYS) setOrDelete(params, seriesParam(count, key), params.get(seriesParam(0, key)));
+    setSeriesCount(params, count + 1);
+}
+
+// Toglie la serie `index` (non la prima) e rinumera le successive.
+export function removeSeriesParams(params: URLSearchParams, index: number) {
+    const count = readSeriesCount(params);
+    if (index < 1 || index >= count) return;
+    for (let i = index; i < count; i++) {
+        for (const key of SERIES_FILTER_KEYS) {
+            setOrDelete(params, seriesParam(i, key), i + 1 < count ? params.get(seriesParam(i + 1, key)) : null);
+        }
+    }
+    setSeriesCount(params, count - 1);
+}
 
 function readColumnFilters(params: URLSearchParams): ColumnFilters {
     return Object.fromEntries(Array.from(params.entries())
@@ -25,11 +70,6 @@ export function useSheetsFilterWithQuerystring() {
 
     // Read directly from the URL; mounting a tab must never rewrite its URL.
     const schemaFilter = searchParams.get('schemaFilter') || '';
-    const distrettoFilter = searchParams.get('distrettoFilter') || '';
-    const statoFilter = searchParams.get('statoFilter') || '';
-    const macroareaFilter = searchParams.get('macroareaFilter') || '';
-    const indirizzoFilter = searchParams.get('indirizzoFilter') || '';
-    const classYearFilter = searchParams.get('classYearFilter') || '';
     const provaFilter = searchParams.get('provaFilter') || '';
     const sortField = searchParams.get('sortField');
     const sort: Sort = sortField ? { field: sortField, direction: Number(searchParams.get('sortDirection') || 1) } : null;
@@ -99,23 +139,36 @@ export function useSheetsFilterWithQuerystring() {
         });
     }
 
-    // Oggetto compatibile con SheetsFilter
-    const filterState = {
-        schemaFilter,
-        setSchemaFilter: (next: SetStateAction<string>) => setFilter('schemaFilter', schemaFilter, next),
-        distrettoFilter,
-        setDistrettoFilter: (next: SetStateAction<string>) => setFilter('distrettoFilter', distrettoFilter, next),
-        statoFilter,
-        setStatoFilter: (next: SetStateAction<string>) => setFilter('statoFilter', statoFilter, next),
-        macroareaFilter,
-        setMacroareaFilter: (next: SetStateAction<string>) => setFilter('macroareaFilter', macroareaFilter, next),
-        indirizzoFilter,
-        setIndirizzoFilter: (next: SetStateAction<string>) => setFilter('indirizzoFilter', indirizzoFilter, next),
-        classYearFilter,
-        setClassYearFilter: (next: SetStateAction<string>) => setFilter('classYearFilter', classYearFilter, next),
-        provaFilter,
-        setProvaFilter: (next: SetStateAction<string>) => setFilter('provaFilter', provaFilter, next),
+    function seriesFilterState(index: number): SheetsFilterState {
+        const value = (key: SeriesFilterKey) => searchParams.get(seriesParam(index, key)) || '';
+        const setter = (key: SeriesFilterKey) => (next: SetStateAction<string>) => setFilter(seriesParam(index, key), value(key), next);
+        return {
+            schemaFilter,
+            setSchemaFilter: (next: SetStateAction<string>) => setFilter('schemaFilter', schemaFilter, next),
+            provaFilter,
+            setProvaFilter: (next: SetStateAction<string>) => setFilter('provaFilter', provaFilter, next),
+            distrettoFilter: value('distrettoFilter'),
+            setDistrettoFilter: setter('distrettoFilter'),
+            statoFilter: value('statoFilter'),
+            setStatoFilter: setter('statoFilter'),
+            macroareaFilter: value('macroareaFilter'),
+            setMacroareaFilter: setter('macroareaFilter'),
+            indirizzoFilter: value('indirizzoFilter'),
+            setIndirizzoFilter: setter('indirizzoFilter'),
+            classYearFilter: value('classYearFilter'),
+            setClassYearFilter: setter('classYearFilter'),
+        };
+    }
+
+    // Le serie da confrontare; la prima, con i filtri comuni, è `filterState`
+    // e la usano da sola i componenti che non confrontano serie.
+    const series = Array.from({ length: readSeriesCount(searchParams) }, (_, index) => seriesFilterState(index));
+    const filterState = series[0];
+    const seriesControls = {
+        series,
+        addSeries: () => updateQuery(addSeriesParams),
+        removeSeries: (index: number) => updateQuery(params => removeSeriesParams(params, index)),
     };
 
-    return { filterState, columnFilters, setColumnFilters, sort, setSort };
+    return { filterState, seriesControls, columnFilters, setColumnFilters, sort, setSort };
 }

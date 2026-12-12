@@ -187,50 +187,67 @@ test('age and class year distributions use the same authorized sheet filters and
   assert.equal(reports[1].classYearItems[3].rows, 1);
 });
 
-test('the statistics page renders both charts with separate labels and counts', async () => {
+const reportSeries = loadTs('app/lib/reportSeries.ts');
+
+// Monta la pagina dei partecipanti con un report per serie.
+function renderParticipants(seriesFilters, seriesReports, sheets = []) {
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
+  const charts = [];
+  const queried = [];
+  const exports = {};
+  const code = ts.transpileModule(readFileSync(path.join(__dirname, '../app/components/WorkbookAgeDistribution.tsx'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const sheetsFilter = loadTs('app/components/SheetsFilter.tsx', {
+    '../graphql/generated': {}, '../lib/schema': { schemas: {} }, '../lib/util': {}, '../lib/schoolCode': schoolCode,
+    '../lib/rowCounters': rowCounters, '../lib/reportSeries': reportSeries,
+  });
+  vm.runInNewContext(code, { exports, require(name) {
+    if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    if (name === '@apollo/client') return { gql: () => ({}) };
+    if (name === 'chart.js') return { Chart: { register() {} } };
+    if (name === 'react-chartjs-2') return { Chart: props => { charts.push(props); return null; } };
+    if (name === '../graphql/generated') return {
+      useGetSheetsQuery: () => ({ data: { sheets }, refetch() {} }),
+      GetWorkbookAgeDistributionReportDocument: {},
+    };
+    if (name === './useSeriesReports') return { useSeriesReports(_document, variablesList) {
+      queried.push(...variablesList);
+      return { data: seriesReports.map(reports => ({ workbookAgeDistributionReport: reports })), refetch() {} };
+    } };
+    if (name === './SheetsFilter') return {
+      default: () => null,
+      filterSheets: sheetsFilter.filterSheets,
+      reportFilterVariables: sheetsFilter.reportFilterVariables,
+    };
+    if (name === './SheetsFilterQuery') return { useSheetsFilterWithQuerystring: () => ({
+      filterState: seriesFilters[0],
+      seriesControls: { series: seriesFilters, addSeries() {}, removeSeries() {} },
+    }) };
+    if (name === './useWorkbookUpdated') return { useWorkbookReportUpdated() {} };
+    if (name === '../lib/schema') return { schemas: { archimede_biennio: { header: 'Biennio' } } };
+    if (name === '../lib/schoolCode') return schoolCode;
+    if (name === '../lib/schoolsByIndirizzo') return loadTs('app/lib/schoolsByIndirizzo.ts', { './schoolCode': schoolCode });
+    if (name === '../lib/reportSeries') return reportSeries;
+    if (name === './Error' || name === './Loading') return { default: () => null };
+    throw new Error(`Unexpected import: ${name}`);
+  } });
+  const markup = renderToStaticMarkup(React.createElement(exports.default, { workbookId: new ObjectId() }));
+  return { markup, charts, queried };
+}
+
+const emptyFilter = { schemaFilter: '', distrettoFilter: '', statoFilter: '', macroareaFilter: '', indirizzoFilter: '', classYearFilter: '', provaFilter: '' };
+
+test('the statistics page renders both charts with separate labels and counts', async () => {
   const reports = await fixture([
     { data: { birthDate: '2012-05-12', classYear: '1' } },
     { data: { classYear: '2' } },
     { data: {} },
   ]).run();
-  const charts = [];
-  let reportVariables;
-  const exports = {};
-  const code = ts.transpileModule(readFileSync(path.join(__dirname, '../app/components/WorkbookAgeDistribution.tsx'), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
-  vm.runInNewContext(code, { exports, require(name) {
-    if (name === 'react/jsx-runtime') return require(name);
-    if (name === '@apollo/client') return { gql: () => ({}) };
-    if (name === 'chart.js') return { Chart: { register() {} } };
-    if (name === 'react-chartjs-2') return { Chart: props => { charts.push(props); return null; } };
-    if (name === '../graphql/generated') return {
-      useGetSheetsQuery: () => ({ data: { sheets: [] }, refetch() {} }),
-      useGetWorkbookAgeDistributionReportQuery: ({ variables }) => {
-        reportVariables = variables;
-        return { data: { workbookAgeDistributionReport: reports }, refetch() {} };
-      },
-    };
-    if (name === './SheetsFilter') return {
-      default: () => null,
-      filterSheets: (_, sheets) => sheets,
-      reportFilterVariables: loadTs('app/components/SheetsFilter.tsx', {
-        '../graphql/generated': {}, '../lib/schema': { schemas: {} }, '../lib/util': {}, '../lib/schoolCode': schoolCode, '../lib/rowCounters': rowCounters,
-      }).reportFilterVariables,
-    };
-    if (name === './SheetsFilterQuery') return { useSheetsFilterWithQuerystring: () => ({ filterState: {
-      schemaFilter: 'archimede_biennio', distrettoFilter: 'Pisa', statoFilter: 'closed_not_locked',
-    } }) };
-    if (name === './useWorkbookUpdated') return { useWorkbookReportUpdated() {} };
-    if (name === '../lib/schema') return { schemas: { archimede_biennio: { header: 'Biennio' } } };
-    if (name === '../lib/schoolCode') return schoolCode;
-    if (name === '../lib/schoolsByIndirizzo') return loadTs('app/lib/schoolsByIndirizzo.ts', { './schoolCode': schoolCode });
-    if (name === './Error' || name === './Loading') return { default: () => null };
-    throw new Error(`Unexpected import: ${name}`);
-  } });
-  const markup = renderToStaticMarkup(React.createElement(exports.default, { workbookId: new ObjectId() }));
+  const { markup, charts, queried } = renderParticipants([
+    { ...emptyFilter, schemaFilter: 'archimede_biennio', distrettoFilter: 'Pisa', statoFilter: 'closed_not_locked' },
+  ], [reports]);
   assert.match(markup, /Scuole e alunni per indirizzo/);
   assert.match(markup, /Distribuzione per età/);
   assert.match(markup, /Distribuzione per anno di corso/);
@@ -243,7 +260,34 @@ test('the statistics page renders both charts with separate labels and counts', 
   assert.equal((markup.match(/Totale studenti: 3/g) ?? []).length, 2);
   assert.equal(charts[0].data.datasets[0].data.reduce((sum, count) => sum + count, 0), 3);
   assert.equal(charts[1].data.datasets[0].data.reduce((sum, count) => sum + count, 0), 3);
-  assert.equal(reportVariables.schema, 'archimede_biennio');
-  assert.equal(reportVariables.commonData.Distretto, 'Pisa');
-  assert.equal(reportVariables.state, 'closed_not_locked');
+  assert.equal(queried.length, 1);
+  assert.equal(queried[0].schema, 'archimede_biennio');
+  assert.equal(queried[0].commonData.Distretto, 'Pisa');
+  assert.equal(queried[0].state, 'closed_not_locked');
+});
+
+test('with two series the statistics page compares percentages and schools per series', () => {
+  const report = (items, extra = {}) => ({
+    schema: 'archimede_biennio', items, totalRows: items.reduce((sum, i) => sum + i.rows, 0), mean: 15, variance: 1,
+    classYearItems: [], unknownClassYearRows: 0, unknownAgeRows: 0, ...extra,
+  });
+  const sheets = [
+    { name: 'a', schema: 'archimede_biennio', nValidRows: 3, commonData: { Distretto: 'Pisa', Codice_meccanografico: 'PIPS01000X' } },
+    { name: 'b', schema: 'archimede_biennio', nValidRows: 5, commonData: { Distretto: 'Lucca', Codice_meccanografico: 'LUTF01000X' } },
+  ];
+  const { markup, charts, queried } = renderParticipants([
+    { ...emptyFilter, distrettoFilter: 'Pisa', classYearFilter: '2' },
+    { ...emptyFilter },
+  ], [[report([{ age: 14, rows: 1 }, { age: 15, rows: 3 }])], [report([{ age: 15, rows: 2 }, { age: 16, rows: 2 }])]], sheets);
+  assert.equal(queried.length, 2);
+  assert.equal(queried[0].commonData.Distretto, 'Pisa');
+  assert.equal(queried[1].commonData, null);
+  // L'anno di corso non vale in questo report: non entra nell'etichetta.
+  assert.deepEqual(Array.from(charts[0].data.datasets, d => d.label), ['Pisa', 'Tutti']);
+  assert.deepEqual(Array.from(charts[0].data.labels), ['14', '15', '16']);
+  assert.deepEqual(Array.from(charts[0].data.datasets[0].data), [25, 75, 0]);
+  assert.deepEqual(Array.from(charts[0].data.datasets[1].data), [0, 50, 50]);
+  assert.match(markup, /Pisa<\/th>/);
+  // Totale scuole/alunni: Pisa 1 scuola e 3 alunni, tutti 2 scuole e 8 alunni.
+  assert.match(markup, /Totale<\/td><td class="text-right">1<\/td><td class="text-right">3<\/td><td class="text-right">2<\/td><td class="text-right">8<\/td>/);
 });

@@ -602,6 +602,38 @@ resolver dei report raggruppano comunque i fogli trovati per schema e
 restituiscono un report per ciascuno, perché schemi diversi hanno punteggi e
 quesiti diversi; le pagine mostrano una sezione per schema.
 
+### Confronto tra serie
+
+In Distribuzione, Distribuzione Quesiti e Partecipanti, «+ Aggiungi serie»
+aggiunge una **serie**, cioè un'altra scelta di filtri, che nasce come copia
+della prima. Ogni serie ha distretto, stato, macroarea, indirizzo e anno di
+corso; schema e prova sono comuni a tutte le serie. Con più serie i filtri
+diventano una riga comune e una riga per serie, con il colore della serie, il
+suo conteggio di fogli e righe e il pulsante × (dalla seconda serie in poi).
+
+Nell'URL la prima serie usa i parametri di sempre; le altre hanno il prefisso
+`s2_`, `s3_`, … (`seriesParam` in `SheetsFilterQuery.ts`) e `series=N` dice
+quante sono, perché una serie con tutti i filtri vuoti non lascia altri
+parametri. Togliendo una serie le successive vengono rinumerate. Le pagine che
+non confrontano serie (Fogli, Risultati, Distribuzione Temporale) usano solo la
+prima.
+
+Il backend non cambia: `useSeriesReports` esegue la query del report una volta
+per serie e `groupBySchema` (`app/lib/reportSeries.ts`) allinea i risultati
+schema per schema. Con una sola serie i grafici sono quelli di sempre; con più
+serie i valori sono in percentuale sul totale di ciascuna serie, ogni serie ha
+un colore fisso (la prima resta blu) e un'etichetta ricavata dai filtri attivi
+(`seriesLabel`, ad esempio «Pisa · LS · 2° anno», oppure «Tutti»):
+
+- Distribuzione: barre affiancate per punteggio, una linea dei percentili per
+  serie e una tabella con studenti, μ e σ di ogni serie;
+- Distribuzione Quesiti: per ogni quesito la percentuale di risposte giuste di
+  ogni serie (conteggi completi nel tooltip e nel dettaglio); nel dettaglio le
+  risposte date, con la giusta segnata da ✓ e «X» per vuote e nulle;
+- Partecipanti: scuole e alunni per indirizzo con una coppia di colonne per
+  serie, distribuzioni per età e anno di corso in percentuale. Il report non
+  filtra per anno di corso, che quindi non entra nell'etichetta.
+
 ## Autenticazione
 
 - Provider: Olimanager, OAuth2/OIDC con authorization code e PKCE, tramite

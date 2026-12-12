@@ -19,6 +19,7 @@ raccoglitori (workbook), fogli e righe, con permessi assegnati per foglio.
 | [docs/documenti.md](docs/documenti.md) | Documenti di gara: caricamento, assegnazione alle scuole, download degli RI |
 | [docs/piano-gara-distrettuale.md](docs/piano-gara-distrettuale.md) | Analisi e scelte per fogli e partecipanti della gara distrettuale da Olimanager |
 | [docs/api-token.md](docs/api-token.md) | Token API personali per programmi e agenti AI |
+| [docs/piano-confronto-serie.md](docs/piano-confronto-serie.md) | Scelte per confrontare più serie di filtri nei report del raccoglitore |
 | [docs/deploy.md](docs/deploy.md) | Produzione: Compose, variabili d'ambiente, aggiornamenti, log |
 | [tests/README.md](tests/README.md) | Test automatici |
 | [AGENTS.md](AGENTS.md) | Indicazioni sintetiche per gli agenti AI (in inglese) |

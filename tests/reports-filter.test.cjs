@@ -106,6 +106,7 @@ test('#88: filterSheets applies macroarea and indirizzo on the client too', () =
     if (name === '../graphql/generated' || name === '../lib/util') return {};
     if (name === '../lib/schema') return { schemas: {} };
     if (name === '../lib/rowCounters') return rowCounters;
+    if (name === '../lib/reportSeries') return {};
     throw new Error(`Unexpected import: ${name}`);
   } });
   const state = { schemaFilter: '', distrettoFilter: '', statoFilter: '', macroareaFilter: 'NO', indirizzoFilter: 'LS', classYearFilter: '2' };
