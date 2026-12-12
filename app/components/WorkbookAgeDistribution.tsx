@@ -13,7 +13,6 @@ import {
 } from 'chart.js'
 import { Chart } from 'react-chartjs-2'
 import type { TooltipItem } from 'chart.js'
-import { Fragment } from 'react'
 import Error from './Error'
 import Loading from './Loading'
 import { AgeDistributionReport, useGetSheetsQuery, GetWorkbookAgeDistributionReportDocument, GetWorkbookAgeDistributionReportQuery, GetWorkbookAgeDistributionReportQueryVariables } from '../graphql/generated'
@@ -228,37 +227,43 @@ function StudentDistributionChart({ labels, counts, dimension }: { labels: strin
 const SeriesSwatch = ({ index }: { index: number }) =>
     <span className="inline-block w-3 h-3 rounded mr-2 align-middle" style={{ backgroundColor: seriesColor(index) }} />
 
+// Più serie: una riga per serie con i totali di scuole e alunni, e la
+// ripartizione degli alunni per indirizzo in percentuale sul totale di ciascuna.
 function SchoolsByIndirizzoComparison({ series, sheets, labels }: {
     series: SheetsFilterState[],
     sheets: Parameters<typeof schoolsByIndirizzo>[0],
     labels: string[],
 }) {
     const tables = series.map(f => schoolsByIndirizzo(filterSheets(f, sheets)))
+    const totals = tables.map(table => table.find(row => row.indirizzo === 'totale')!)
+    // Gli indirizzi senza alunni in nessuna serie non compaiono nel grafico.
+    const indirizzi = tables[0].map(row => row.indirizzo)
+        .filter(indirizzo => indirizzo !== 'totale' && tables.some(table => table.find(row => row.indirizzo === indirizzo)!.total > 0))
+    const counts = tables.map(table => indirizzi.map(indirizzo => table.find(row => row.indirizzo === indirizzo)!.total))
     return <div className="border rounded-lg p-4 space-y-4">
         <h3 className="text-xl font-semibold">Scuole e alunni per indirizzo</h3>
         <table>
             <thead>
                 <tr>
-                    <th rowSpan={2}>indirizzo</th>
-                    {labels.map((label, index) => <th key={index} colSpan={2}><SeriesSwatch index={index} />{label}</th>)}
-                </tr>
-                <tr>
-                    {labels.map((_, index) => <Fragment key={index}><th>scuole</th><th>alunni</th></Fragment>)}
+                    <th>serie</th>
+                    <th>scuole</th>
+                    <th>alunni biennio</th>
+                    <th>alunni triennio</th>
+                    <th>alunni totali</th>
                 </tr>
             </thead>
             <tbody>
-                {tables[0].map((row, rowIndex) => {
-                    const isTotal = row.indirizzo === 'totale'
-                    return <tr key={row.indirizzo} className={isTotal ? 'font-bold' : ''}>
-                        <td className="long">{isTotal ? 'Totale' : `${row.indirizzo}: ${INDIRIZZI[row.indirizzo as keyof typeof INDIRIZZI]}`}</td>
-                        {tables.map((table, index) => <Fragment key={index}>
-                            <td className="text-right">{table[rowIndex].schools}</td>
-                            <td className="text-right">{table[rowIndex].total}</td>
-                        </Fragment>)}
-                    </tr>
-                })}
+                {totals.map((row, index) => <tr key={index}>
+                    <td className="long"><SeriesSwatch index={index} />{labels[index]}</td>
+                    <td className="text-right">{row.schools}</td>
+                    <td className="text-right">{row.biennio}</td>
+                    <td className="text-right">{row.triennio}</td>
+                    <td className="text-right">{row.total}</td>
+                </tr>)}
             </tbody>
         </table>
+        <StudentComparisonChart labels={indirizzi} counts={counts} seriesLabels={labels} dimension="Indirizzo"
+            categoryTitle={label => `${label}: ${INDIRIZZI[label as keyof typeof INDIRIZZI]}`} />
         <p className="text-sm text-gray-600">
             Indirizzo ricavato dal codice meccanografico; si contano le righe valide dei fogli.
         </p>
@@ -308,7 +313,14 @@ function AgeComparisonSection({ schema, reports, labels }: { schema: string, rep
     </div>
 }
 
-function StudentComparisonChart({ labels, counts, seriesLabels, dimension }: { labels: string[], counts: number[][], seriesLabels: string[], dimension: string }) {
+function StudentComparisonChart({ labels, counts, seriesLabels, dimension, categoryTitle = label => label }: {
+    labels: string[],
+    counts: number[][],
+    seriesLabels: string[],
+    dimension: string,
+    // Titolo del tooltip per una categoria, ad esempio il nome esteso dell'indirizzo.
+    categoryTitle?: (label: string) => string,
+}) {
     if (!counts.some(row => row.some(count => count > 0))) return <p className="text-gray-600">Nessun dato disponibile</p>
     const totals = counts.map(row => row.reduce((sum, count) => sum + count, 0))
     const chartData = {
@@ -331,7 +343,7 @@ function StudentComparisonChart({ labels, counts, seriesLabels, dimension }: { l
                 callbacks: {
                     label: (context: TooltipItem<'bar'>) =>
                         `${seriesLabels[context.datasetIndex]}: ${(context.parsed.y ?? 0).toFixed(1)}% (${counts[context.datasetIndex][context.dataIndex]} studenti)`,
-                    title: (context: TooltipItem<'bar'>[]) => `${dimension}: ${context[0].label}`,
+                    title: (context: TooltipItem<'bar'>[]) => `${dimension}: ${categoryTitle(context[0].label)}`,
                 },
             },
         },

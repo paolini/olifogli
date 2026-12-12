@@ -631,8 +631,9 @@ un colore fisso (la prima resta blu) e un'etichetta ricavata dai filtri attivi
 - Distribuzione Quesiti: per ogni quesito la percentuale di risposte giuste di
   ogni serie (conteggi completi nel tooltip e nel dettaglio); nel dettaglio le
   risposte date, con la giusta segnata da ✓ e «X» per vuote e nulle;
-- Partecipanti: scuole e alunni per indirizzo con una coppia di colonne per
-  serie, distribuzioni per età e anno di corso in percentuale. Il report non
+- Partecipanti: una riga per serie con scuole e alunni (biennio, triennio,
+  totali), la ripartizione degli alunni per indirizzo in percentuale e le
+  distribuzioni per età e anno di corso in percentuale. Il report non
   filtra per anno di corso, che quindi non entra nell'etichetta.
 
 ## Autenticazione

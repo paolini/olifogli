@@ -283,11 +283,17 @@ test('with two series the statistics page compares percentages and schools per s
   assert.equal(queried[0].commonData.Distretto, 'Pisa');
   assert.equal(queried[1].commonData, null);
   // L'anno di corso non vale in questo report: non entra nell'etichetta.
+  // Il primo grafico è la ripartizione per indirizzo, poi l'età; senza anni di
+  // corso nei dati il loro grafico lascia il posto a «Nessun dato disponibile».
+  assert.equal(charts.length, 2);
+  assert.deepEqual(Array.from(charts[0].data.labels), ['LS', 'TP']);
   assert.deepEqual(Array.from(charts[0].data.datasets, d => d.label), ['Pisa', 'Tutti']);
-  assert.deepEqual(Array.from(charts[0].data.labels), ['14', '15', '16']);
-  assert.deepEqual(Array.from(charts[0].data.datasets[0].data), [25, 75, 0]);
-  assert.deepEqual(Array.from(charts[0].data.datasets[1].data), [0, 50, 50]);
-  assert.match(markup, /Pisa<\/th>/);
-  // Totale scuole/alunni: Pisa 1 scuola e 3 alunni, tutti 2 scuole e 8 alunni.
-  assert.match(markup, /Totale<\/td><td class="text-right">1<\/td><td class="text-right">3<\/td><td class="text-right">2<\/td><td class="text-right">8<\/td>/);
+  assert.deepEqual(Array.from(charts[0].data.datasets[0].data), [100, 0]);
+  assert.deepEqual(Array.from(charts[0].data.datasets[1].data), [37.5, 62.5]);
+  assert.deepEqual(Array.from(charts[1].data.labels), ['14', '15', '16']);
+  assert.deepEqual(Array.from(charts[1].data.datasets[0].data), [25, 75, 0]);
+  assert.deepEqual(Array.from(charts[1].data.datasets[1].data), [0, 50, 50]);
+  // Una riga per serie: Pisa 1 scuola e 3 alunni, tutti 2 scuole e 8 alunni.
+  assert.match(markup, /Pisa<\/td><td class="text-right">1<\/td><td class="text-right">3<\/td><td class="text-right">0<\/td><td class="text-right">3<\/td>/);
+  assert.match(markup, /Tutti<\/td><td class="text-right">2<\/td><td class="text-right">8<\/td><td class="text-right">0<\/td><td class="text-right">8<\/td>/);
 });
