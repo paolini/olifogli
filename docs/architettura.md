@@ -558,8 +558,8 @@ della risposta, `acknowledgeSave` tiene una sola riga.
 Le pagine del raccoglitore mostrano, nel rispetto dei permessi dell'utente, solo
 i dati dei fogli accessibili:
 
-- **Risultati**: classifica per punteggio, separata per Archimede Biennio e
-  Triennio. Comprende prove ordinarie e di riserva; queste ultime hanno il
+- **Risultati**: classifica per punteggio, una tabella per schema (senza filtro
+  sullo schema il server restituisce una classifica per ciascuno). Comprende prove ordinarie e di riserva; queste ultime hanno il
   segno «R» accanto ai punti e «riserva» nella colonna «Prova» del CSV;
 - **Distribuzione**: grafico della distribuzione dei punteggi;
 - **Distribuzione Quesiti**: per ogni quesito risposte giuste, sbagliate, vuote
@@ -596,6 +596,11 @@ prima cifra del codice compito (`variantRowFilter` in `Competition.ts`): le due
 prove hanno domande diverse e non vanno mescolate. Gli schemi senza prove di
 riserva mostrano tutte le righe tra le ordinarie e nessun report tra quelle di
 riserva.
+
+Lo schema è un filtro come gli altri: vuoto vuol dire tutti gli schemi. I
+resolver dei report raggruppano comunque i fogli trovati per schema e
+restituiscono un report per ciascuno, perché schemi diversi hanno punteggi e
+quesiti diversi; le pagine mostrano una sezione per schema.
 
 ## Autenticazione
 

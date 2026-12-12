@@ -1,4 +1,4 @@
-import { Dispatch, SetStateAction, useState } from "react"
+import { Dispatch, SetStateAction } from "react"
 import { GetSheetsQuery, Maybe, SheetState } from "../graphql/generated"
 import { schemas } from "../lib/schema"
 import { pluralize } from "../lib/util"
@@ -6,7 +6,6 @@ import { nonEmptyRows } from "../lib/rowCounters"
 import { classifySchoolCode, sheetSchoolCode, MACROAREE, INDIRIZZI, Macroarea, Indirizzo } from "../lib/schoolCode"
 
 export type SheetsFilterState = {
-    schema: string, // initial value
     schemaFilter: string,
     setSchemaFilter: Dispatch<SetStateAction<string>>,
     distrettoFilter: string,
@@ -24,24 +23,6 @@ export type SheetsFilterState = {
     // Anche questo filtra le righe: '' prove ordinarie, 'riserva' prove di riserva.
     provaFilter: string,
     setProvaFilter: Dispatch<SetStateAction<string>>,
-}
-
-export function useSheetsFilterState({schema=''}: { schema?: string } = {}): SheetsFilterState {
-    // Stato per il filtro schema
-    const [schemaFilter, setSchemaFilter] = useState<string>(schema)
-    // Stato per il filtro distretto
-    const [distrettoFilter, setDistrettoFilter] = useState<string>('')
-    // Stato per il filtro stato (aperto/chiuso/bloccato)
-    const [statoFilter, setStatoFilter] = useState<string>('')
-    const [macroareaFilter, setMacroareaFilter] = useState<string>('')
-    const [indirizzoFilter, setIndirizzoFilter] = useState<string>('')
-    const [classYearFilter, setClassYearFilter] = useState<string>('')
-    const [provaFilter, setProvaFilter] = useState<string>('')
-    return {
-        schema, schemaFilter, setSchemaFilter, distrettoFilter, setDistrettoFilter, statoFilter, setStatoFilter,
-        macroareaFilter, setMacroareaFilter, indirizzoFilter, setIndirizzoFilter, classYearFilter, setClassYearFilter,
-        provaFilter, setProvaFilter,
-    }
 }
 
 // Variabili comuni alle query dei report del raccoglitore.

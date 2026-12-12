@@ -1,11 +1,11 @@
 "use client"
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { gql } from '@apollo/client'
 import { ObjectId } from 'bson'
 import Error from './Error'
 import Loading from './Loading'
-import { SheetState, useGetSheetsQuery, useGetWorkbookRankingReportLazyQuery, useGetWorkbookRankingReportQuery } from '../graphql/generated'
+import { useGetSheetsQuery, useGetWorkbookRankingReportLazyQuery, useGetWorkbookRankingReportQuery } from '../graphql/generated'
 import type { RankingReport } from '../graphql/generated'
 import { schemas } from '../lib/schema'
 import SheetsFilter, { filterSheets, reportFilterVariables } from './SheetsFilter'
@@ -49,34 +49,25 @@ export default function WorkbookRanking({ workbookId }: { workbookId: ObjectId }
     const { loading: loadingSheets, error: sheetsError, data: sheetsData, refetch: refetchSheets } = useGetSheetsQuery({
         variables: { workbookId },
     });
-    const { filterState, columnFilters, setColumnFilters, sort, setSort } = useSheetsFilterWithQuerystring({ schema: 'archimede_biennio' });
+    const { filterState } = useSheetsFilterWithQuerystring();
     const sheets = (sheetsData?.sheets || [])
         .filter(s => schemas[s.schema].extract_ranking);
     const filteredSheets = filterSheets(filterState, sheets);
 
+    // Senza filtro sullo schema il server restituisce una classifica per schema.
     const { loading, error, data, refetch: refetchRanking } = useGetWorkbookRankingReportQuery({
         variables: { workbookId, ...reportFilterVariables(filterState), limit, orderBy: sortRanking?.field, orderDirection: sortRanking?.direction },
-        skip: !filterState?.schemaFilter,
     });
     
     useWorkbookReportUpdated(workbookId, () => { refetchSheets(); refetchRanking() });
     
     const [getFullRanking] = useGetWorkbookRankingReportLazyQuery();
-    
-    useEffect(() => {
-        const availableSchemas = Array.from(new Set(sheets.map(s => s.schema)));
-        if (availableSchemas.length === 1 && filterState?.schemaFilter !== availableSchemas[0]) {
-            filterState?.setSchemaFilter(availableSchemas[0]);
-        }
-    }, [sheets, filterState]);
 
     if (loading) return <Loading />
     if (error) return <Error error={error} />
     if (sheetsError) return <Error error={sheetsError} />
 
     const reports: RankingReport[] | undefined = data?.workbookRankingReport
-
-    const report = reports && reports[0];
 
     const handleShowMore = () => setLimit(limit => limit * 10);
 
@@ -86,26 +77,27 @@ export default function WorkbookRanking({ workbookId }: { workbookId: ObjectId }
                 <Button onClick={downloadCSV}>download CSV</Button>
             </div>
             { reports?.length === 0 && <p className="text-gray-600">Nessun dato disponibile</p> }
-            { !filterState?.schemaFilter && <p className="text-gray-600">Seleziona uno schema per visualizzare la classifica.</p> }
 
-            { report && 
+            { reports?.map(report =>
                 <RankingSection
                     key={report.schema}
                     report={report}
                     onShowMore={handleShowMore}
                     canShowMore={limit !== undefined && report.ranking.length === limit}
                 />
-            }
+            )}
     </>
 
     function downloadCSV() {
         getFullRanking({
-            variables: { workbookId, schema: filterState?.schemaFilter, commonData: {}, limit: undefined, orderBy: null, orderDirection: null }
+            variables: { workbookId, schema: filterState.schemaFilter || null, commonData: {}, limit: undefined, orderBy: null, orderDirection: null }
         }).then((result) => {
-            const data = result.data;
-            if (data?.workbookRankingReport && data.workbookRankingReport.length > 0) {
-                const report = data.workbookRankingReport[0];
-                const csvData = report.ranking.map((entry: RankingReport['ranking'][0]) => ({
+            const reports = result.data?.workbookRankingReport;
+            if (reports && reports.length > 0) {
+                // Con più schemi una colonna dice a quale gara appartiene la riga.
+                const multipleSchemas = reports.length > 1;
+                const csvData = reports.flatMap(report => report.ranking.map((entry: RankingReport['ranking'][0]) => ({
+                    ...(multipleSchemas ? { 'Gara': schemas[report.schema]?.header || report.schema } : {}),
                     'Posizione': entry.rank,
                     'Punti': Math.round(entry.score),
                     'Cognome': entry.studentSurname,
@@ -117,7 +109,7 @@ export default function WorkbookRanking({ workbookId }: { workbookId: ObjectId }
                     'Anno': entry.classYear,
                     'Sezione': entry.classSection,
                     'Prova': entry.reserve ? 'riserva' : 'ordinaria',
-                }));
+                })));
                 const csv = unparseCsv(csvData);
                 const blob = csvBlob(csv);
                 const link = document.createElement('a');
@@ -132,7 +124,7 @@ export default function WorkbookRanking({ workbookId }: { workbookId: ObjectId }
         const schema = report.schema;
         const schemaName = schemas[schema]?.header;
 
-        if (!schemaName) return <Error error={"Schema non selezionato"} />;
+        if (!schemaName) return <Error error={`Schema sconosciuto: ${schema}`} />;
 
         return (
             <div className="border rounded-lg p-4 space-y-4">

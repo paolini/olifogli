@@ -62,7 +62,7 @@ export default function WorkbookExerciseDistribution({ workbookId }: { workbookI
     const { loading: loadingSheets, error: sheetsError, data: sheetsData, refetch: refetchSheets } = useGetSheetsQuery({
         variables: { workbookId },
     })
-    const { filterState } = useSheetsFilterWithQuerystring({})
+    const { filterState } = useSheetsFilterWithQuerystring()
     const sheets = (sheetsData?.sheets || [])
         // .filter(s => ["archimede_biennio","archimede_triennio"].includes(s.schema))
     const filteredSheets = filterSheets(filterState, sheets)

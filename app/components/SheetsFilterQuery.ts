@@ -18,7 +18,7 @@ function columnFiltersKey(filters: ColumnFilters): string {
     return JSON.stringify(Object.entries(filters).filter(([, value]) => value).sort());
 }
 
-export function useSheetsFilterWithQuerystring(defaults: { schema?: string } = {}) {
+export function useSheetsFilterWithQuerystring() {
     const searchParams = useSearchParams();
     const pathname = usePathname();
     const router = useRouter();
@@ -101,7 +101,6 @@ export function useSheetsFilterWithQuerystring(defaults: { schema?: string } = {
 
     // Oggetto compatibile con SheetsFilter
     const filterState = {
-        schema: defaults.schema || '',
         schemaFilter,
         setSchemaFilter: (next: SetStateAction<string>) => setFilter('schemaFilter', schemaFilter, next),
         distrettoFilter,
