@@ -96,8 +96,9 @@ export default function SheetsFilter({ filterState, sheets, filteredSheets, show
     showClassYear?: boolean,
     // Il selettore compare solo se uno schema dei fogli ha prove di riserva.
     showProva?: boolean,
-    // Nei report che confrontano serie: una riga di filtri per serie e il
-    // pulsante per aggiungerne. `filterState` è la prima serie.
+    // Nei report che confrontano serie: una riga di filtri per serie, ciascuna
+    // con il pulsante per toglierla, e quello per aggiungerne. `filterState` è
+    // la prima serie.
     seriesControls?: SeriesControls,
 }) {
     const { schemaFilter, setSchemaFilter, provaFilter, setProvaFilter } = filterState
@@ -152,12 +153,10 @@ export default function SheetsFilter({ filterState, sheets, filteredSheets, show
                 <span className="font-semibold">Serie {index + 1}</span>
                 <SeriesFilters filterState={series} sheets={sheets}
                     filteredSheets={index === 0 ? filteredSheets : filterSheets(series, sheets)} showClassYear={showClassYear} />
-                {index > 0 &&
-                    <button type="button" onClick={() => seriesControls.removeSeries(index)} className="px-2 text-gray-600 hover:text-red-600"
-                        title="Togli questa serie" aria-label={`Togli la serie ${index + 1}`}>
-                        ×
-                    </button>
-                }
+                <button type="button" onClick={() => seriesControls.removeSeries(index)} className="px-2 text-gray-600 hover:text-red-600"
+                    title="Togli questa serie" aria-label={`Togli la serie ${index + 1}`}>
+                    ×
+                </button>
             </div>
         )}
         {addButton}

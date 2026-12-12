@@ -41,10 +41,11 @@ export function addSeriesParams(params: URLSearchParams) {
     setSeriesCount(params, count + 1);
 }
 
-// Toglie la serie `index` (non la prima) e rinumera le successive.
+// Toglie la serie `index` e rinumera le successive: togliendo la prima, la
+// seconda passa ai parametri senza prefisso. L'ultima serie rimasta non si toglie.
 export function removeSeriesParams(params: URLSearchParams, index: number) {
     const count = readSeriesCount(params);
-    if (index < 1 || index >= count) return;
+    if (count < 2 || index < 0 || index >= count) return;
     for (let i = index; i < count; i++) {
         for (const key of SERIES_FILTER_KEYS) {
             setOrDelete(params, seriesParam(i, key), i + 1 < count ? params.get(seriesParam(i + 1, key)) : null);

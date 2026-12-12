@@ -159,11 +159,14 @@ test('report series: a new series copies the first, removing one renumbers the n
   assert.equal(f.params().get('s2_classYearFilter'), null);
   await f.reload();
   assert.equal(f.controls().seriesControls.series.length, 2);
-  await f.change(({ seriesControls }) => seriesControls.removeSeries(1));
+  // Togliendo la prima serie, la seconda passa ai parametri senza prefisso.
+  await f.change(({ seriesControls }) => seriesControls.removeSeries(0));
   assert.equal(f.params().has('series'), false);
   assert.equal(f.params().has('s2_distrettoFilter'), false);
-  assert.equal(f.controls().filterState.distrettoFilter, 'Pisa');
-  // La prima serie non si toglie.
+  assert.equal(f.params().get('distrettoFilter'), 'Pisa');
+  assert.equal(f.params().has('classYearFilter'), false);
+  assert.equal(f.controls().filterState.classYearFilter, '');
+  // L'ultima serie rimasta non si toglie.
   await f.change(({ seriesControls }) => seriesControls.removeSeries(0));
   assert.equal(f.controls().filterState.distrettoFilter, 'Pisa');
 });

@@ -609,12 +609,13 @@ aggiunge una **serie**, cioè un'altra scelta di filtri, che nasce come copia
 della prima. Ogni serie ha distretto, stato, macroarea, indirizzo e anno di
 corso; schema e prova sono comuni a tutte le serie. Con più serie i filtri
 diventano una riga comune e una riga per serie, con il colore della serie, il
-suo conteggio di fogli e righe e il pulsante × (dalla seconda serie in poi).
+suo conteggio di fogli e righe e il pulsante × per toglierla.
 
 Nell'URL la prima serie usa i parametri di sempre; le altre hanno il prefisso
 `s2_`, `s3_`, … (`seriesParam` in `SheetsFilterQuery.ts`) e `series=N` dice
 quante sono, perché una serie con tutti i filtri vuoti non lascia altri
-parametri. Togliendo una serie le successive vengono rinumerate. Le pagine che
+parametri. Togliendo una serie le successive vengono rinumerate: togliendo la
+prima, la seconda passa ai parametri senza prefisso. Le pagine che
 non confrontano serie (Fogli, Risultati, Distribuzione Temporale) usano solo la
 prima.
 
