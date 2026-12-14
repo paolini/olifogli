@@ -2,7 +2,7 @@ import { ObjectId } from 'mongodb'
 import { ForbiddenError, UserInputError } from 'apollo-server-errors'
 
 import type { Context } from '../types'
-import { get_authenticated_user } from './utils'
+import { check_admin_or_supervisor, get_authenticated_user } from './utils'
 import { getApiTokensCollection } from '@/app/lib/mongodb'
 import {
     API_TOKEN_MAX_PER_USER, apiTokenInputError, ensureApiTokenIndexes, generateApiToken,
@@ -30,6 +30,10 @@ export async function createApiToken(_: unknown,
     { name, readOnly, expiresInDays }: { name: string, readOnly: boolean, expiresInDays: number },
     context: Context) {
     const user = await sessionUser(context)
+    // Admins create any token, supervisors only read-only ones; everyone can
+    // still list and revoke their own.
+    check_admin_or_supervisor(user)
+    if (!user.isAdmin && !readOnly) throw new ForbiddenError('puoi creare solo token in sola lettura')
     const error = apiTokenInputError(name, expiresInDays)
     if (error) throw new UserInputError(error)
     const tokens = await getApiTokensCollection()

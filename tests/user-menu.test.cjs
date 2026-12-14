@@ -73,7 +73,7 @@ test('supervisors see documents, users and logout', async t => {
 test('a user without global roles sees documents and logout, which signs out to the home page', async t => {
   const menu = await mount(t, {});
   await menu.toggle();
-  assert.deepEqual(menu.items(), ['testi', 'token API', 'logout']);
+  assert.deepEqual(menu.items(), ['testi', 'logout']);
   await act(async () => { menu.document.querySelector('#user-menu button').click(); });
   // Back to the home page: the current page may need a login.
   assert.deepEqual(JSON.parse(JSON.stringify(menu.signOuts)), [{ callbackUrl: '/' }]);

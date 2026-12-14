@@ -7,18 +7,26 @@ modifica, e un amministratore dà al token i poteri di amministratore.
 
 ## Gestione
 
-Ogni utente gestisce i propri token dalla pagina **token API** (`/tokens`,
-voce del menu utente):
+Solo amministratori e supervisori possono creare token, e i supervisori solo
+in sola lettura: negli altri casi `createApiToken` risponde `FORBIDDEN`. Ognuno
+gestisce i propri token dalla pagina **token API** (`/tokens`, voce del menu
+utente, visibile ad amministratori e supervisori):
 
 - **nome**: a cosa serve il token, per riconoscerlo nell'elenco;
 - **durata**: 7, 30, 90 giorni o un anno (l'API accetta da 1 a 365 giorni);
-- **sola lettura** (predefinito): il token può eseguire solo query.
+- **sola lettura** (predefinito, obbligatorio per i supervisori): il token può
+  eseguire solo query.
 
 Il token è mostrato una sola volta, subito dopo la creazione: va copiato e
 custodito come una password. Nell'elenco restano nome, inizio del token
 (`olf_xxxx…`), permessi, scadenza e ultimo uso (aggiornato al più una volta al
 minuto). **revoca** lo cancella subito. Ogni utente può avere al massimo 20
 token attivi.
+
+Elenco e revoca (`apiTokens`, `deleteApiToken`) restano disponibili a tutti:
+un utente che non può più creare token, per esempio perché li ha creati prima
+della restrizione o ha perso il ruolo, li vede su `/tokens` e può revocarli. I
+suoi token restano validi fino alla scadenza o alla revoca.
 
 I token si creano, si elencano e si revocano solo con la sessione del browser
 (`apiTokens`, `createApiToken`, `deleteApiToken`): con un token queste

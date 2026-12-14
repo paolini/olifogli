@@ -6,6 +6,7 @@ import Button from './Button'
 import Error from './Error'
 import Loading from './Loading'
 import { myTimestamp } from '../lib/util'
+import useProfile from '../lib/useProfile'
 
 type ApiTokenItem = {
     _id: string
@@ -50,6 +51,9 @@ const DURATIONS = [
  * list and revocation. The token itself is shown only right after creation.
  */
 export default function ApiTokens() {
+    const profile = useProfile()
+    const isAdmin = !!profile?.isAdmin
+    const canCreate = isAdmin || !!profile?.isSupervisor
     const { data, loading, error, refetch } = useQuery<{ apiTokens: ApiTokenItem[] }>(API_TOKENS, { fetchPolicy: 'network-only' })
     const [createApiToken] = useMutation<{ createApiToken: { token: string } }>(CREATE_API_TOKEN)
     const [deleteApiToken] = useMutation(DELETE_API_TOKEN)
@@ -68,7 +72,7 @@ export default function ApiTokens() {
     async function create() {
         setActionError(null)
         try {
-            const result = await createApiToken({ variables: { name, readOnly, expiresInDays } })
+            const result = await createApiToken({ variables: { name, readOnly: readOnly || !isAdmin, expiresInDays } })
             setCreated(result.data?.createApiToken.token ?? null)
             setCopied(false)
             setName('')
@@ -123,7 +127,9 @@ export default function ApiTokens() {
             <Button variant="secondary" className="px-3" onClick={() => setCreated(null)}>chiudi</Button>
         </div>}
 
-        <form className="flex flex-wrap gap-3 items-end" onSubmit={e => { e.preventDefault(); void create() }}>
+        {!canCreate && <p className="italic">Solo amministratori e supervisori possono creare nuovi token.</p>}
+
+        {canCreate && <form className="flex flex-wrap gap-3 items-end" onSubmit={e => { e.preventDefault(); void create() }}>
             <label className="flex flex-col">
                 nome
                 <input className="border px-2 py-1" value={name} maxLength={100} required
@@ -136,11 +142,12 @@ export default function ApiTokens() {
                 </select>
             </label>
             <label className="flex gap-1 items-center py-1">
-                <input type="checkbox" checked={readOnly} onChange={e => setReadOnly(e.target.checked)} />
+                <input type="checkbox" checked={readOnly || !isAdmin} disabled={!isAdmin}
+                    onChange={e => setReadOnly(e.target.checked)} />
                 sola lettura
             </label>
             <Button type="submit" className="px-3" disabled={!name.trim()}>crea token</Button>
-        </form>
+        </form>}
 
         {actionError && <Error error={actionError} dismiss={() => setActionError(null)} />}
 
