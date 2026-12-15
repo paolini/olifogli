@@ -21,6 +21,7 @@ import Error from './Error'
 import Loading from './Loading'
 import { DistributionReport, useGetSheetsQuery, GetWorkbookDistributionReportDocument, GetWorkbookDistributionReportQuery, GetWorkbookDistributionReportQueryVariables } from '../graphql/generated'
 import { schemas } from '../lib/schema'
+import { ScoreField } from '../lib/schema/fields'
 import SheetsFilter, { filterSheets, reportFilterVariables, reportRowFilterVariables } from './SheetsFilter'
 import { useSheetsFilterWithQuerystring } from './SheetsFilterQuery'
 import { useWorkbookReportUpdated } from './useWorkbookUpdated'
@@ -112,13 +113,31 @@ export default function WorkbookDistribution({ workbookId }: { workbookId: Objec
     )
 }
 
-// Punteggi raggruppati a intervalli di 5, se richiesto.
-function binDistribution(distribution: DistributionReport['scoreDistribution'], useBinning: boolean) {
-    if (!useBinning) return distribution
+// Punteggio massimo dello schema, se ha un campo `ScoreField`.
+function schemaMaxScore(schema: string): number | undefined {
+    const field = schemas[schema]?.fields.find(f => f instanceof ScoreField)
+    return field instanceof ScoreField ? field.max_score : undefined
+}
+
+// Punteggi raggruppati a intervalli di 5, se richiesto, su tutto l'intervallo
+// da 0 (o dal minimo, se negativo) al massimo dello schema (o al massimo
+// ottenuto, se maggiore): i punteggi che nessuno ha ottenuto restano a zero,
+// così le barre sono nella posizione del loro valore e si vedono i buchi.
+// Con punteggi non interi non si riempie nulla.
+function binDistribution(distribution: DistributionReport['scoreDistribution'], useBinning: boolean, maxScore?: number) {
+    const step = useBinning ? 5 : 1
     const binMap = new Map<number, number>()
     for (const item of distribution) {
-        const bin = Math.floor(item.score / 5) * 5
+        const bin = Math.floor(item.score / step) * step
         binMap.set(bin, (binMap.get(bin) || 0) + item.count)
+    }
+    if (binMap.size > 0 && [...binMap.keys()].every(Number.isInteger)) {
+        const keys = [...binMap.keys()]
+        const first = Math.min(0, ...keys)
+        const last = Math.max(...keys, maxScore !== undefined ? Math.floor(maxScore / step) * step : -Infinity)
+        for (let bin = first; bin <= last; bin += step) {
+            if (!binMap.has(bin)) binMap.set(bin, 0)
+        }
     }
     return Array.from(binMap.entries()).map(([score, count]) => ({ score, count })).sort((a, b) => a.score - b.score)
 }
@@ -126,7 +145,7 @@ function binDistribution(distribution: DistributionReport['scoreDistribution'], 
 function DistributionSection({ report, useBinning, showPercentiles }: { report: DistributionReport, useBinning: boolean, showPercentiles: boolean }) {
     const schemaName = schemas[report.schema].header
 
-    const processedDistribution = binDistribution(report.scoreDistribution, useBinning)
+    const processedDistribution = binDistribution(report.scoreDistribution, useBinning, schemaMaxScore(report.schema))
 
     return (
         <div className="border rounded-lg p-4 space-y-4">
@@ -278,7 +297,7 @@ function DistributionComparisonSection({ schema, reports, labels, useBinning, sh
     useBinning: boolean,
     showPercentiles: boolean,
 }) {
-    const distributions = reports.map(report => report ? binDistribution(report.scoreDistribution, useBinning) : [])
+    const distributions = reports.map(report => report ? binDistribution(report.scoreDistribution, useBinning, schemaMaxScore(schema)) : [])
     const scores = Array.from(new Set(distributions.flatMap(d => d.map(item => item.score)))).sort((a, b) => a - b)
     const totals = distributions.map(d => d.reduce((sum, item) => sum + item.count, 0))
     const counts = distributions.map(d => scores.map(score => d.find(item => item.score === score)?.count || 0))
