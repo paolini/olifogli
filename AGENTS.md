@@ -98,7 +98,7 @@ npm run codegen   # regenerate app/graphql/generated.ts
   mutations are blocked by `apiTokenPlugin`. Olimanager calls never run on
   behalf of a token.
 - **Versions**: before every push to `staging` (and so before anything reaches
-  production), create a new version on `develop` with `npm version patch` and
+  production), create a new version on `develop` with `npm version <part>` and
   push it with `git push origin develop --follow-tags`; then
   `git push origin develop:staging`. The maintainer tells what is deployed by
   its version number. See README, «Rami, CI e staging». Which part to bump:
