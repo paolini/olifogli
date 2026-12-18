@@ -97,6 +97,21 @@ npm run codegen   # regenerate app/graphql/generated.ts
   A REST route that writes must reject `context.apiToken?.readOnly`; GraphQL
   mutations are blocked by `apiTokenPlugin`. Olimanager calls never run on
   behalf of a token.
+- **Versions**: before every push to `staging` (and so before anything reaches
+  production), create a new version on `develop` with `npm version patch` and
+  push it with `git push origin develop --follow-tags`; then
+  `git push origin develop:staging`. The maintainer tells what is deployed by
+  its version number. See README, «Rami, CI e staging». Which part to bump:
+  - **major**: only when the user asks for it (incompatible changes outside
+    the app, such as the token API or the archiomr spool protocol, or a
+    milestone). Never choose it yourself.
+  - **minor**: a new feature a user or an admin notices (a page, a tab, a
+    report, a workflow), or something the deploy must act on (a new
+    environment variable, a database migration, a new Compose service).
+  - **patch**: everything else (bug fixes, small UI changes, refactoring,
+    documentation, dependency updates), and whenever in doubt.
+
+  Tell the user which part you bumped and why.
 - **Documentation**: keep it in Italian and update the relevant file in `docs/`
   when behavior changes. Refer to code names in backticks so they can be
   grepped.
