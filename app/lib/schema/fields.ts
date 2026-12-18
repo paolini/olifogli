@@ -249,6 +249,19 @@ export class AnswerField extends Field {
     }
 }
 
+/**
+ * Risposta data e risposta giusta di una cella già valutata, «DATA [GIUSTA]».
+ * Le scelte multiple con varianti hanno «A [BCD]»: si usano C e D, cioè data e
+ * giusta nella numerazione standard dei quesiti e delle risposte, così le
+ * varianti si possono confrontare. Senza parentesi la giusta è ''.
+ */
+export function parseAnswerValue(field: AnswerField, value: string): { given: string, correct: string } {
+    const m = value.match(/^(.*)\s\[(.*)\]$/)
+    if (!m) return { given: value, correct: '' }
+    if (field instanceof ChoiceAnswerField && m[2].length === 3) return { given: m[2][1], correct: m[2][2] }
+    return { given: m[1], correct: m[2] }
+}
+
 export class ChoiceAnswerField extends AnswerField {
     editKey(key: string): EditingKeyResult | undefined {
         if (key === 'Delete' || key === 'Backspace') {

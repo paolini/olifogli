@@ -14,6 +14,7 @@ import WorkbookConfigure from '@/app/components/WorkbookConfigure'
 import { useBreadcrumbs } from '@/app/components/BreadcrumbsProvider'
 import { useGetWorkbookQuery, User } from '../graphql/generated'
 import WorkbookAgeDistribution from './WorkbookAgeDistribution'
+import WorkbookAnomalies from './WorkbookAnomalies'
 
 const GET_WORKBOOK = gql`
     query GetWorkbook($workbookId: ObjectId!) {
@@ -46,7 +47,7 @@ export default function Workbook({ workbookId }: { workbookId: ObjectId }) {
     const { setBreadcrumbs } = useBreadcrumbs()
     
     const tabParam = searchParams.get('tab')
-    const validTabs = ['fogli', 'list', 'distribuzione', 'esercizi', 'età', 'temporale', 'configura'] as const
+    const validTabs = ['fogli', 'list', 'distribuzione', 'esercizi', 'età', 'temporale', 'anomalie', 'configura'] as const
     type TabType = typeof validTabs[number]
     
     function isTabType(tab: string | null): tab is TabType {
@@ -125,6 +126,14 @@ export default function Workbook({ workbookId }: { workbookId: ObjectId }) {
             }
             { profile?.isAdmin &&
             <button
+                onClick={() => setActiveTab('anomalie')}
+                className={`tab-button ${activeTab === 'anomalie' ? 'tab-button-active' : 'tab-button-inactive'}`}
+            >
+                ⚙ Anomalie
+            </button>
+            }
+            { profile?.isAdmin &&
+            <button
                 onClick={() => setActiveTab('configura')}
                 className={`tab-button ${activeTab === 'configura' ? 'tab-button-active' : 'tab-button-inactive'}`}
             >
@@ -140,6 +149,7 @@ export default function Workbook({ workbookId }: { workbookId: ObjectId }) {
         {activeTab === 'esercizi' && <WorkbookExerciseDistribution workbookId={workbookId} />}
         {activeTab === 'età' && <WorkbookAgeDistribution workbookId={workbookId} />}
         {activeTab === 'temporale' && <WorkbookTimeDistribution workbookId={workbookId} />}
+        {activeTab === 'anomalie' && profile?.isAdmin && <WorkbookAnomalies workbookId={workbookId} />}
         {activeTab === 'configura' && workbook && <WorkbookConfigure workbook={workbook} profile={profile || null} sheetsCount={sheetsCount} />}
         </div>
     </div>

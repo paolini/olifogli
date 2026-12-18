@@ -43,6 +43,46 @@ export type AgeDistributionReport = {
   variance?: Maybe<Scalars['Float']['output']>;
 };
 
+export type AnomalyIndices = {
+  __typename?: 'AnomalyIndices';
+  /** Risposte in bianco per studente. */
+  blanks: Scalars['Float']['output'];
+  /** Spearman tra le quote di risposte giuste per quesito e quelle del riferimento. */
+  coherence?: Maybe<Scalars['Float']['output']>;
+  coherenceProbability?: Maybe<Scalars['Float']['output']>;
+  district?: Maybe<Scalars['String']['output']>;
+  expectedHighScores: Scalars['Float']['output'];
+  highScores: Scalars['Int']['output'];
+  highScoresProbability?: Maybe<Scalars['Float']['output']>;
+  /** Id del foglio, o nome del distretto. */
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+  mean: Scalars['Float']['output'];
+  /** Probabilità di una media almeno così alta per caso. */
+  meanProbability?: Maybe<Scalars['Float']['output']>;
+  /** χ² dei punteggi in fasce da 5 punti. */
+  shape?: Maybe<Scalars['Float']['output']>;
+  shapeProbability?: Maybe<Scalars['Float']['output']>;
+  sheetId?: Maybe<Scalars['ObjectId']['output']>;
+  sheets: Scalars['Int']['output'];
+  students: Scalars['Int']['output'];
+  /** Solo distretti: fogli con probabilità della coda alta ≤ 1/100. */
+  suspectSheets?: Maybe<Scalars['Int']['output']>;
+};
+
+export type AnomalyReport = {
+  __typename?: 'AnomalyReport';
+  blanks: Scalars['Float']['output'];
+  districts: Array<AnomalyIndices>;
+  highScoreRate: Scalars['Float']['output'];
+  highScoreThreshold: Scalars['Float']['output'];
+  mean: Scalars['Float']['output'];
+  schema: Scalars['String']['output'];
+  sheets: Array<AnomalyIndices>;
+  simulations: Scalars['Int']['output'];
+  students: Scalars['Int']['output'];
+};
+
 /** Token API personale (docs/api-token.md). Il token in chiaro è restituito solo da createApiToken. */
 export type ApiToken = {
   __typename?: 'ApiToken';
@@ -994,6 +1034,8 @@ export type Query = {
   users?: Maybe<Array<Maybe<User>>>;
   workbook?: Maybe<Workbook>;
   workbookAgeDistributionReport: Array<AgeDistributionReport>;
+  /** Solo amministratori: indici di anomalia dei punteggi per distretto e per foglio (docs/architettura.md). */
+  workbookAnomalyReport: Array<AnomalyReport>;
   workbookDistributionReport: Array<DistributionReport>;
   workbookExerciseReport: Array<ExerciseReport>;
   workbookRankingReport: Array<RankingReport>;
@@ -1112,6 +1154,18 @@ export type QueryWorkbookAgeDistributionReportArgs = {
   commonData?: InputMaybe<Scalars['Data']['input']>;
   indirizzo?: InputMaybe<Scalars['String']['input']>;
   macroarea?: InputMaybe<Scalars['String']['input']>;
+  schema?: InputMaybe<Scalars['String']['input']>;
+  state?: InputMaybe<SheetState>;
+  workbookId: Scalars['ObjectId']['input'];
+};
+
+
+export type QueryWorkbookAnomalyReportArgs = {
+  classYear?: InputMaybe<Scalars['String']['input']>;
+  commonData?: InputMaybe<Scalars['Data']['input']>;
+  indirizzo?: InputMaybe<Scalars['String']['input']>;
+  macroarea?: InputMaybe<Scalars['String']['input']>;
+  reserve?: InputMaybe<Scalars['Boolean']['input']>;
   schema?: InputMaybe<Scalars['String']['input']>;
   state?: InputMaybe<SheetState>;
   workbookId: Scalars['ObjectId']['input'];
@@ -1511,6 +1565,27 @@ export type WorkerFiles = {
   areas: Array<WorkerFileArea>;
   groups: Array<WorkerFileGroup>;
 };
+
+export type ApiTokensQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ApiTokensQuery = { __typename?: 'Query', apiTokens: Array<{ __typename?: 'ApiToken', _id: ObjectId, name: string, hint: string, readOnly: boolean, createdAt: Date, expiresAt: Date, lastUsedAt?: Date | null }> };
+
+export type CreateApiTokenMutationVariables = Exact<{
+  name: Scalars['String']['input'];
+  readOnly: Scalars['Boolean']['input'];
+  expiresInDays: Scalars['Int']['input'];
+}>;
+
+
+export type CreateApiTokenMutation = { __typename?: 'Mutation', createApiToken: { __typename?: 'CreatedApiToken', token: string, apiToken: { __typename?: 'ApiToken', _id: ObjectId } } };
+
+export type DeleteApiTokenMutationVariables = Exact<{
+  _id: Scalars['ObjectId']['input'];
+}>;
+
+
+export type DeleteApiTokenMutation = { __typename?: 'Mutation', deleteApiToken: boolean };
 
 export type OlimanagerJobsUpdatedSubscriptionVariables = Exact<{ [key: string]: never; }>;
 
@@ -2109,6 +2184,22 @@ export type GetWorkbookAgeDistributionReportQueryVariables = Exact<{
 
 export type GetWorkbookAgeDistributionReportQuery = { __typename?: 'Query', workbookAgeDistributionReport: Array<{ __typename?: 'AgeDistributionReport', schema: string, totalRows: number, mean?: number | null, variance?: number | null, unknownClassYearRows: number, unknownAgeRows: number, items: Array<{ __typename?: 'AgeDistributionItem', age: number, rows: number }>, classYearItems: Array<{ __typename?: 'ClassYearDistributionItem', classYear: number, rows: number }> }> };
 
+export type AnomalyIndicesFieldsFragment = { __typename?: 'AnomalyIndices', key: string, label: string, sheetId?: ObjectId | null, district?: string | null, sheets: number, students: number, mean: number, meanProbability?: number | null, highScores: number, expectedHighScores: number, highScoresProbability?: number | null, shape?: number | null, shapeProbability?: number | null, coherence?: number | null, coherenceProbability?: number | null, blanks: number, suspectSheets?: number | null };
+
+export type GetWorkbookAnomalyReportQueryVariables = Exact<{
+  workbookId: Scalars['ObjectId']['input'];
+  schema?: InputMaybe<Scalars['String']['input']>;
+  commonData?: InputMaybe<Scalars['Data']['input']>;
+  state?: InputMaybe<SheetState>;
+  macroarea?: InputMaybe<Scalars['String']['input']>;
+  indirizzo?: InputMaybe<Scalars['String']['input']>;
+  classYear?: InputMaybe<Scalars['String']['input']>;
+  reserve?: InputMaybe<Scalars['Boolean']['input']>;
+}>;
+
+
+export type GetWorkbookAnomalyReportQuery = { __typename?: 'Query', workbookAnomalyReport: Array<{ __typename?: 'AnomalyReport', schema: string, students: number, mean: number, blanks: number, highScoreThreshold: number, highScoreRate: number, simulations: number, districts: Array<{ __typename?: 'AnomalyIndices', key: string, label: string, sheetId?: ObjectId | null, district?: string | null, sheets: number, students: number, mean: number, meanProbability?: number | null, highScores: number, expectedHighScores: number, highScoresProbability?: number | null, shape?: number | null, shapeProbability?: number | null, coherence?: number | null, coherenceProbability?: number | null, blanks: number, suspectSheets?: number | null }>, sheets: Array<{ __typename?: 'AnomalyIndices', key: string, label: string, sheetId?: ObjectId | null, district?: string | null, sheets: number, students: number, mean: number, meanProbability?: number | null, highScores: number, expectedHighScores: number, highScoresProbability?: number | null, shape?: number | null, shapeProbability?: number | null, coherence?: number | null, coherenceProbability?: number | null, blanks: number, suspectSheets?: number | null }> }> };
+
 export type UpdateWorkbookMutationVariables = Exact<{
   _id: Scalars['ObjectId']['input'];
   commonData?: InputMaybe<Scalars['Data']['input']>;
@@ -2333,6 +2424,141 @@ export const DocumentFolderFieldsFragmentDoc = gql`
   nDownloads
 }
     `;
+export const AnomalyIndicesFieldsFragmentDoc = gql`
+    fragment AnomalyIndicesFields on AnomalyIndices {
+  key
+  label
+  sheetId
+  district
+  sheets
+  students
+  mean
+  meanProbability
+  highScores
+  expectedHighScores
+  highScoresProbability
+  shape
+  shapeProbability
+  coherence
+  coherenceProbability
+  blanks
+  suspectSheets
+}
+    `;
+export const ApiTokensDocument = gql`
+    query ApiTokens {
+  apiTokens {
+    _id
+    name
+    hint
+    readOnly
+    createdAt
+    expiresAt
+    lastUsedAt
+  }
+}
+    `;
+
+/**
+ * __useApiTokensQuery__
+ *
+ * To run a query within a React component, call `useApiTokensQuery` and pass it any options that fit your needs.
+ * When your component renders, `useApiTokensQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useApiTokensQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useApiTokensQuery(baseOptions?: Apollo.QueryHookOptions<ApiTokensQuery, ApiTokensQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<ApiTokensQuery, ApiTokensQueryVariables>(ApiTokensDocument, options);
+      }
+export function useApiTokensLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<ApiTokensQuery, ApiTokensQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<ApiTokensQuery, ApiTokensQueryVariables>(ApiTokensDocument, options);
+        }
+export function useApiTokensSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<ApiTokensQuery, ApiTokensQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<ApiTokensQuery, ApiTokensQueryVariables>(ApiTokensDocument, options);
+        }
+export type ApiTokensQueryHookResult = ReturnType<typeof useApiTokensQuery>;
+export type ApiTokensLazyQueryHookResult = ReturnType<typeof useApiTokensLazyQuery>;
+export type ApiTokensSuspenseQueryHookResult = ReturnType<typeof useApiTokensSuspenseQuery>;
+export type ApiTokensQueryResult = Apollo.QueryResult<ApiTokensQuery, ApiTokensQueryVariables>;
+export const CreateApiTokenDocument = gql`
+    mutation CreateApiToken($name: String!, $readOnly: Boolean!, $expiresInDays: Int!) {
+  createApiToken(name: $name, readOnly: $readOnly, expiresInDays: $expiresInDays) {
+    token
+    apiToken {
+      _id
+    }
+  }
+}
+    `;
+export type CreateApiTokenMutationFn = Apollo.MutationFunction<CreateApiTokenMutation, CreateApiTokenMutationVariables>;
+
+/**
+ * __useCreateApiTokenMutation__
+ *
+ * To run a mutation, you first call `useCreateApiTokenMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateApiTokenMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createApiTokenMutation, { data, loading, error }] = useCreateApiTokenMutation({
+ *   variables: {
+ *      name: // value for 'name'
+ *      readOnly: // value for 'readOnly'
+ *      expiresInDays: // value for 'expiresInDays'
+ *   },
+ * });
+ */
+export function useCreateApiTokenMutation(baseOptions?: Apollo.MutationHookOptions<CreateApiTokenMutation, CreateApiTokenMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<CreateApiTokenMutation, CreateApiTokenMutationVariables>(CreateApiTokenDocument, options);
+      }
+export type CreateApiTokenMutationHookResult = ReturnType<typeof useCreateApiTokenMutation>;
+export type CreateApiTokenMutationResult = Apollo.MutationResult<CreateApiTokenMutation>;
+export type CreateApiTokenMutationOptions = Apollo.BaseMutationOptions<CreateApiTokenMutation, CreateApiTokenMutationVariables>;
+export const DeleteApiTokenDocument = gql`
+    mutation DeleteApiToken($_id: ObjectId!) {
+  deleteApiToken(_id: $_id)
+}
+    `;
+export type DeleteApiTokenMutationFn = Apollo.MutationFunction<DeleteApiTokenMutation, DeleteApiTokenMutationVariables>;
+
+/**
+ * __useDeleteApiTokenMutation__
+ *
+ * To run a mutation, you first call `useDeleteApiTokenMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteApiTokenMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteApiTokenMutation, { data, loading, error }] = useDeleteApiTokenMutation({
+ *   variables: {
+ *      _id: // value for '_id'
+ *   },
+ * });
+ */
+export function useDeleteApiTokenMutation(baseOptions?: Apollo.MutationHookOptions<DeleteApiTokenMutation, DeleteApiTokenMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<DeleteApiTokenMutation, DeleteApiTokenMutationVariables>(DeleteApiTokenDocument, options);
+      }
+export type DeleteApiTokenMutationHookResult = ReturnType<typeof useDeleteApiTokenMutation>;
+export type DeleteApiTokenMutationResult = Apollo.MutationResult<DeleteApiTokenMutation>;
+export type DeleteApiTokenMutationOptions = Apollo.BaseMutationOptions<DeleteApiTokenMutation, DeleteApiTokenMutationVariables>;
 export const OlimanagerJobsUpdatedDocument = gql`
     subscription OlimanagerJobsUpdated {
   olimanagerJobsUpdated
@@ -5506,6 +5732,74 @@ export type GetWorkbookAgeDistributionReportQueryHookResult = ReturnType<typeof 
 export type GetWorkbookAgeDistributionReportLazyQueryHookResult = ReturnType<typeof useGetWorkbookAgeDistributionReportLazyQuery>;
 export type GetWorkbookAgeDistributionReportSuspenseQueryHookResult = ReturnType<typeof useGetWorkbookAgeDistributionReportSuspenseQuery>;
 export type GetWorkbookAgeDistributionReportQueryResult = Apollo.QueryResult<GetWorkbookAgeDistributionReportQuery, GetWorkbookAgeDistributionReportQueryVariables>;
+export const GetWorkbookAnomalyReportDocument = gql`
+    query GetWorkbookAnomalyReport($workbookId: ObjectId!, $schema: String, $commonData: Data, $state: SheetState, $macroarea: String, $indirizzo: String, $classYear: String, $reserve: Boolean) {
+  workbookAnomalyReport(
+    workbookId: $workbookId
+    schema: $schema
+    commonData: $commonData
+    state: $state
+    macroarea: $macroarea
+    indirizzo: $indirizzo
+    classYear: $classYear
+    reserve: $reserve
+  ) {
+    schema
+    students
+    mean
+    blanks
+    highScoreThreshold
+    highScoreRate
+    simulations
+    districts {
+      ...AnomalyIndicesFields
+    }
+    sheets {
+      ...AnomalyIndicesFields
+    }
+  }
+}
+    ${AnomalyIndicesFieldsFragmentDoc}`;
+
+/**
+ * __useGetWorkbookAnomalyReportQuery__
+ *
+ * To run a query within a React component, call `useGetWorkbookAnomalyReportQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetWorkbookAnomalyReportQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetWorkbookAnomalyReportQuery({
+ *   variables: {
+ *      workbookId: // value for 'workbookId'
+ *      schema: // value for 'schema'
+ *      commonData: // value for 'commonData'
+ *      state: // value for 'state'
+ *      macroarea: // value for 'macroarea'
+ *      indirizzo: // value for 'indirizzo'
+ *      classYear: // value for 'classYear'
+ *      reserve: // value for 'reserve'
+ *   },
+ * });
+ */
+export function useGetWorkbookAnomalyReportQuery(baseOptions: Apollo.QueryHookOptions<GetWorkbookAnomalyReportQuery, GetWorkbookAnomalyReportQueryVariables> & ({ variables: GetWorkbookAnomalyReportQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<GetWorkbookAnomalyReportQuery, GetWorkbookAnomalyReportQueryVariables>(GetWorkbookAnomalyReportDocument, options);
+      }
+export function useGetWorkbookAnomalyReportLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<GetWorkbookAnomalyReportQuery, GetWorkbookAnomalyReportQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<GetWorkbookAnomalyReportQuery, GetWorkbookAnomalyReportQueryVariables>(GetWorkbookAnomalyReportDocument, options);
+        }
+export function useGetWorkbookAnomalyReportSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetWorkbookAnomalyReportQuery, GetWorkbookAnomalyReportQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<GetWorkbookAnomalyReportQuery, GetWorkbookAnomalyReportQueryVariables>(GetWorkbookAnomalyReportDocument, options);
+        }
+export type GetWorkbookAnomalyReportQueryHookResult = ReturnType<typeof useGetWorkbookAnomalyReportQuery>;
+export type GetWorkbookAnomalyReportLazyQueryHookResult = ReturnType<typeof useGetWorkbookAnomalyReportLazyQuery>;
+export type GetWorkbookAnomalyReportSuspenseQueryHookResult = ReturnType<typeof useGetWorkbookAnomalyReportSuspenseQuery>;
+export type GetWorkbookAnomalyReportQueryResult = Apollo.QueryResult<GetWorkbookAnomalyReportQuery, GetWorkbookAnomalyReportQueryVariables>;
 export const UpdateWorkbookDocument = gql`
     mutation UpdateWorkbook($_id: ObjectId!, $commonData: Data) {
   updateWorkbook(_id: $_id, commonData: $commonData)
@@ -6541,6 +6835,8 @@ export type DirectiveResolverFn<TResult = {}, TParent = {}, TContext = {}, TArgs
 export type ResolversTypes = {
   AgeDistributionItem: ResolverTypeWrapper<AgeDistributionItem>;
   AgeDistributionReport: ResolverTypeWrapper<AgeDistributionReport>;
+  AnomalyIndices: ResolverTypeWrapper<Omit<AnomalyIndices, 'sheetId'> & { sheetId?: Maybe<ResolversTypes['ObjectId']> }>;
+  AnomalyReport: ResolverTypeWrapper<AnomalyReport>;
   ApiToken: ResolverTypeWrapper<Omit<ApiToken, '_id'> & { _id: ResolversTypes['ObjectId'] }>;
   AppLogEntry: ResolverTypeWrapper<AppLogEntry>;
   AppLogs: ResolverTypeWrapper<AppLogs>;
@@ -6634,6 +6930,8 @@ export type ResolversTypes = {
 export type ResolversParentTypes = {
   AgeDistributionItem: AgeDistributionItem;
   AgeDistributionReport: AgeDistributionReport;
+  AnomalyIndices: Omit<AnomalyIndices, 'sheetId'> & { sheetId?: Maybe<ResolversParentTypes['ObjectId']> };
+  AnomalyReport: AnomalyReport;
   ApiToken: Omit<ApiToken, '_id'> & { _id: ResolversParentTypes['ObjectId'] };
   AppLogEntry: AppLogEntry;
   AppLogs: AppLogs;
@@ -6737,6 +7035,40 @@ export type AgeDistributionReportResolvers<ContextType = any, ParentType extends
   unknownAgeRows?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   unknownClassYearRows?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   variance?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type AnomalyIndicesResolvers<ContextType = any, ParentType extends ResolversParentTypes['AnomalyIndices'] = ResolversParentTypes['AnomalyIndices']> = {
+  blanks?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  coherence?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  coherenceProbability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  district?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  expectedHighScores?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  highScores?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  highScoresProbability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  mean?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  meanProbability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  shape?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  shapeProbability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  sheetId?: Resolver<Maybe<ResolversTypes['ObjectId']>, ParentType, ContextType>;
+  sheets?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  students?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  suspectSheets?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type AnomalyReportResolvers<ContextType = any, ParentType extends ResolversParentTypes['AnomalyReport'] = ResolversParentTypes['AnomalyReport']> = {
+  blanks?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  districts?: Resolver<Array<ResolversTypes['AnomalyIndices']>, ParentType, ContextType>;
+  highScoreRate?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  highScoreThreshold?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  mean?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  schema?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sheets?: Resolver<Array<ResolversTypes['AnomalyIndices']>, ParentType, ContextType>;
+  simulations?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  students?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -7264,6 +7596,7 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   users?: Resolver<Maybe<Array<Maybe<ResolversTypes['User']>>>, ParentType, ContextType>;
   workbook?: Resolver<Maybe<ResolversTypes['Workbook']>, ParentType, ContextType, RequireFields<QueryWorkbookArgs, 'workbookId'>>;
   workbookAgeDistributionReport?: Resolver<Array<ResolversTypes['AgeDistributionReport']>, ParentType, ContextType, RequireFields<QueryWorkbookAgeDistributionReportArgs, 'workbookId'>>;
+  workbookAnomalyReport?: Resolver<Array<ResolversTypes['AnomalyReport']>, ParentType, ContextType, RequireFields<QueryWorkbookAnomalyReportArgs, 'workbookId'>>;
   workbookDistributionReport?: Resolver<Array<ResolversTypes['DistributionReport']>, ParentType, ContextType, RequireFields<QueryWorkbookDistributionReportArgs, 'workbookId'>>;
   workbookExerciseReport?: Resolver<Array<ResolversTypes['ExerciseReport']>, ParentType, ContextType, RequireFields<QueryWorkbookExerciseReportArgs, 'workbookId'>>;
   workbookRankingReport?: Resolver<Array<ResolversTypes['RankingReport']>, ParentType, ContextType, RequireFields<QueryWorkbookRankingReportArgs, 'workbookId'>>;
@@ -7528,6 +7861,8 @@ export type WorkerFilesResolvers<ContextType = any, ParentType extends Resolvers
 export type Resolvers<ContextType = any> = {
   AgeDistributionItem?: AgeDistributionItemResolvers<ContextType>;
   AgeDistributionReport?: AgeDistributionReportResolvers<ContextType>;
+  AnomalyIndices?: AnomalyIndicesResolvers<ContextType>;
+  AnomalyReport?: AnomalyReportResolvers<ContextType>;
   ApiToken?: ApiTokenResolvers<ContextType>;
   AppLogEntry?: AppLogEntryResolvers<ContextType>;
   AppLogs?: AppLogsResolvers<ContextType>;

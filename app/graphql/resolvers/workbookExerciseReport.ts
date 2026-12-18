@@ -5,7 +5,7 @@ import { QueryWorkbookExerciseReportArgs, ExerciseReport, ExerciseDistributionIt
 import { WithId } from 'mongodb'
 import { Sheet } from '@/app/lib/models'
 import { schemas } from '@/app/lib/schema'
-import { AnswerField, ChoiceAnswerField, Field } from '@/app/lib/schema/fields'
+import { AnswerField, Field, parseAnswerValue } from '@/app/lib/schema/fields'
 import { getAllSheets } from './sheetsReportHelper'
 import { ObjectId } from 'bson'
 import Competition, { variantRowFilter } from '@/app/lib/schema/Competition'
@@ -81,20 +81,7 @@ async function generateExerciseReport(sheets: WithId<Sheet>[], schema: string, c
             const counts = exerciseCounts.get(field.name)!
             const value = row.data[field.name] || ''
 
-            let given = value
-            let correct = ""
-
-            const m = value.match(/^(.*)\s\[(.*)\]$/)
-            if (m) {
-                // "<given> [<correct>]"
-                given = m[1]
-                correct = m[2]
-                if (field instanceof ChoiceAnswerField && correct.length===3) {
-                    // "X [YZW]"
-                    given = correct[1] // Z
-                    correct = correct[2] // W
-                }
-            }
+            const { given, correct } = parseAnswerValue(field, value)
 
             if (counts.correct_answer === '') {
                 counts.correct_answer = correct

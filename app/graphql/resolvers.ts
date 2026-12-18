@@ -40,6 +40,7 @@ import workbookRankingReport from './resolvers/workbookRankingReport'
 import settingsResolvers from './resolvers/settings'
 import workbookTimeDistributionReport from './resolvers/workbookTimeDistributionReport'
 import workbookAgeDistributionReport from './resolvers/workbookAgeDistributionReport'
+import workbookAnomalyReport from './resolvers/workbookAnomalyReport'
 
 import addSheet from './resolvers/addSheet'
 import deleteSheet from './resolvers/deleteSheet'
@@ -122,6 +123,7 @@ export const resolvers: Resolvers = {
     workbookExerciseReport,
     workbookTimeDistributionReport,
     workbookAgeDistributionReport,
+    workbookAnomalyReport,
     getSetting: settingsResolvers.Query.getSetting,
     cursors,
   },
