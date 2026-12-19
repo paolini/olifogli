@@ -45,38 +45,37 @@ export type AgeDistributionReport = {
 
 export type AnomalyIndices = {
   __typename?: 'AnomalyIndices';
-  /** Risposte in bianco per studente. */
-  blanks: Scalars['Float']['output'];
-  /** Spearman tra le quote di risposte giuste per quesito e quelle del riferimento. */
-  coherence?: Maybe<Scalars['Float']['output']>;
-  coherenceProbability?: Maybe<Scalars['Float']['output']>;
   district?: Maybe<Scalars['String']['output']>;
+  /** Studenti in coda previsti dalla mediana. */
   expectedHighScores: Scalars['Float']['output'];
+  /** Studenti con punteggio almeno pari alla soglia della coda. */
   highScores: Scalars['Int']['output'];
-  highScoresProbability?: Maybe<Scalars['Float']['output']>;
+  /** Studenti per fascia di binWidth punti. */
+  histogram: Array<Scalars['Int']['output']>;
   /** Id del foglio, o nome del distretto. */
   key: Scalars['String']['output'];
   label: Scalars['String']['output'];
   mean: Scalars['Float']['output'];
-  /** Probabilità di una media almeno così alta per caso. */
-  meanProbability?: Maybe<Scalars['Float']['output']>;
-  /** χ² dei punteggi in fasce da 5 punti. */
-  shape?: Maybe<Scalars['Float']['output']>;
-  shapeProbability?: Maybe<Scalars['Float']['output']>;
+  median: Scalars['Float']['output'];
+  /** Probabilità di almeno highScores studenti in coda per caso. */
+  probability?: Maybe<Scalars['Float']['output']>;
+  /** highScores / expectedHighScores. */
+  ratio?: Maybe<Scalars['Float']['output']>;
   sheetId?: Maybe<Scalars['ObjectId']['output']>;
   sheets: Scalars['Int']['output'];
   students: Scalars['Int']['output'];
-  /** Solo distretti: fogli con probabilità della coda alta ≤ 1/100. */
+  /** Solo distretti: fogli con probabilità ≤ 1/100. */
   suspectSheets?: Maybe<Scalars['Int']['output']>;
 };
 
 export type AnomalyReport = {
   __typename?: 'AnomalyReport';
-  blanks: Scalars['Float']['output'];
+  binWidth: Scalars['Int']['output'];
   districts: Array<AnomalyIndices>;
   highScoreRate: Scalars['Float']['output'];
   highScoreThreshold: Scalars['Float']['output'];
   mean: Scalars['Float']['output'];
+  median: Scalars['Float']['output'];
   schema: Scalars['String']['output'];
   sheets: Array<AnomalyIndices>;
   simulations: Scalars['Int']['output'];
@@ -1034,7 +1033,7 @@ export type Query = {
   users?: Maybe<Array<Maybe<User>>>;
   workbook?: Maybe<Workbook>;
   workbookAgeDistributionReport: Array<AgeDistributionReport>;
-  /** Solo amministratori: indici di anomalia dei punteggi per distretto e per foglio (docs/architettura.md). */
+  /** Solo amministratori: coda dei punteggi oltre quella prevista dalla mediana, per distretto e per foglio (docs/architettura.md). */
   workbookAnomalyReport: Array<AnomalyReport>;
   workbookDistributionReport: Array<DistributionReport>;
   workbookExerciseReport: Array<ExerciseReport>;
@@ -2184,7 +2183,7 @@ export type GetWorkbookAgeDistributionReportQueryVariables = Exact<{
 
 export type GetWorkbookAgeDistributionReportQuery = { __typename?: 'Query', workbookAgeDistributionReport: Array<{ __typename?: 'AgeDistributionReport', schema: string, totalRows: number, mean?: number | null, variance?: number | null, unknownClassYearRows: number, unknownAgeRows: number, items: Array<{ __typename?: 'AgeDistributionItem', age: number, rows: number }>, classYearItems: Array<{ __typename?: 'ClassYearDistributionItem', classYear: number, rows: number }> }> };
 
-export type AnomalyIndicesFieldsFragment = { __typename?: 'AnomalyIndices', key: string, label: string, sheetId?: ObjectId | null, district?: string | null, sheets: number, students: number, mean: number, meanProbability?: number | null, highScores: number, expectedHighScores: number, highScoresProbability?: number | null, shape?: number | null, shapeProbability?: number | null, coherence?: number | null, coherenceProbability?: number | null, blanks: number, suspectSheets?: number | null };
+export type AnomalyIndicesFieldsFragment = { __typename?: 'AnomalyIndices', key: string, label: string, sheetId?: ObjectId | null, district?: string | null, sheets: number, students: number, mean: number, median: number, highScores: number, expectedHighScores: number, ratio?: number | null, probability?: number | null, suspectSheets?: number | null, histogram: Array<number> };
 
 export type GetWorkbookAnomalyReportQueryVariables = Exact<{
   workbookId: Scalars['ObjectId']['input'];
@@ -2198,7 +2197,7 @@ export type GetWorkbookAnomalyReportQueryVariables = Exact<{
 }>;
 
 
-export type GetWorkbookAnomalyReportQuery = { __typename?: 'Query', workbookAnomalyReport: Array<{ __typename?: 'AnomalyReport', schema: string, students: number, mean: number, blanks: number, highScoreThreshold: number, highScoreRate: number, simulations: number, districts: Array<{ __typename?: 'AnomalyIndices', key: string, label: string, sheetId?: ObjectId | null, district?: string | null, sheets: number, students: number, mean: number, meanProbability?: number | null, highScores: number, expectedHighScores: number, highScoresProbability?: number | null, shape?: number | null, shapeProbability?: number | null, coherence?: number | null, coherenceProbability?: number | null, blanks: number, suspectSheets?: number | null }>, sheets: Array<{ __typename?: 'AnomalyIndices', key: string, label: string, sheetId?: ObjectId | null, district?: string | null, sheets: number, students: number, mean: number, meanProbability?: number | null, highScores: number, expectedHighScores: number, highScoresProbability?: number | null, shape?: number | null, shapeProbability?: number | null, coherence?: number | null, coherenceProbability?: number | null, blanks: number, suspectSheets?: number | null }> }> };
+export type GetWorkbookAnomalyReportQuery = { __typename?: 'Query', workbookAnomalyReport: Array<{ __typename?: 'AnomalyReport', schema: string, students: number, mean: number, median: number, highScoreThreshold: number, highScoreRate: number, binWidth: number, simulations: number, districts: Array<{ __typename?: 'AnomalyIndices', key: string, label: string, sheetId?: ObjectId | null, district?: string | null, sheets: number, students: number, mean: number, median: number, highScores: number, expectedHighScores: number, ratio?: number | null, probability?: number | null, suspectSheets?: number | null, histogram: Array<number> }>, sheets: Array<{ __typename?: 'AnomalyIndices', key: string, label: string, sheetId?: ObjectId | null, district?: string | null, sheets: number, students: number, mean: number, median: number, highScores: number, expectedHighScores: number, ratio?: number | null, probability?: number | null, suspectSheets?: number | null, histogram: Array<number> }> }> };
 
 export type UpdateWorkbookMutationVariables = Exact<{
   _id: Scalars['ObjectId']['input'];
@@ -2433,16 +2432,13 @@ export const AnomalyIndicesFieldsFragmentDoc = gql`
   sheets
   students
   mean
-  meanProbability
+  median
   highScores
   expectedHighScores
-  highScoresProbability
-  shape
-  shapeProbability
-  coherence
-  coherenceProbability
-  blanks
+  ratio
+  probability
   suspectSheets
+  histogram
 }
     `;
 export const ApiTokensDocument = gql`
@@ -5747,9 +5743,10 @@ export const GetWorkbookAnomalyReportDocument = gql`
     schema
     students
     mean
-    blanks
+    median
     highScoreThreshold
     highScoreRate
+    binWidth
     simulations
     districts {
       ...AnomalyIndicesFields
@@ -7039,19 +7036,16 @@ export type AgeDistributionReportResolvers<ContextType = any, ParentType extends
 };
 
 export type AnomalyIndicesResolvers<ContextType = any, ParentType extends ResolversParentTypes['AnomalyIndices'] = ResolversParentTypes['AnomalyIndices']> = {
-  blanks?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
-  coherence?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
-  coherenceProbability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   district?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   expectedHighScores?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   highScores?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  highScoresProbability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  histogram?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
   key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   mean?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
-  meanProbability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
-  shape?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
-  shapeProbability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  median?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  probability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  ratio?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   sheetId?: Resolver<Maybe<ResolversTypes['ObjectId']>, ParentType, ContextType>;
   sheets?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   students?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -7060,11 +7054,12 @@ export type AnomalyIndicesResolvers<ContextType = any, ParentType extends Resolv
 };
 
 export type AnomalyReportResolvers<ContextType = any, ParentType extends ResolversParentTypes['AnomalyReport'] = ResolversParentTypes['AnomalyReport']> = {
-  blanks?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  binWidth?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   districts?: Resolver<Array<ResolversTypes['AnomalyIndices']>, ParentType, ContextType>;
   highScoreRate?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   highScoreThreshold?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   mean?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  median?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   schema?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   sheets?: Resolver<Array<ResolversTypes['AnomalyIndices']>, ParentType, ContextType>;
   simulations?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;

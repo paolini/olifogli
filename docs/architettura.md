@@ -607,63 +607,55 @@ quesiti diversi; le pagine mostrano una sezione per schema.
 ### Anomalie
 
 La linguetta «⚙ Anomalie» (`WorkbookAnomalies.tsx`, query
-`workbookAnomalyReport`, che rifiuta chi non è amministratore) mostra per ogni
-schema due tabelle, **Distretti** (se i fogli hanno almeno due valori di
-`commonData.Distretto`) e **Fogli**, ordinate dalla riga più sospetta, cioè con
-la probabilità più piccola tra i quattro indici. Il calcolo è in
-`app/lib/anomalyIndices.ts` (funzioni pure, provate da
-`tests/anomaly-indices.test.cjs`).
+`workbookAnomalyReport`, che rifiuta chi non è amministratore) cerca fogli e
+distretti la cui **coda alta è più pesante di quella prevista dal loro
+livello**: il profilo di un corpo di punteggi normale con sopra un secondo
+gruppo di punteggi alti. Un indice sulla sola media o sulla sola coda non
+basta: una scuola che allena gli studenti va meglio senza che ci sia nulla di
+strano. Il calcolo è in `app/lib/anomalyIndices.ts` (funzioni pure, provate
+da `tests/anomaly-indices.test.cjs`).
 
 Il **riferimento** sono le righe valide con punteggio dei fogli scelti dal
 filtro, con lo stesso schema e la stessa prova (ordinaria o di riserva) e, se
-scelto, lo stesso anno di corso: senza filtri è tutto il raccoglitore,
-filtrando per macroarea si confrontano le scuole di quella macroarea. Per
-ogni studente servono il punteggio, le risposte giuste per quesito nella
-numerazione standard (`parseAnswerValue` in `fields.ts`, condivisa con
-Distribuzione Quesiti) e il numero di risposte in bianco (`-`).
+scelto, lo stesso anno di corso: senza filtri è tutto il raccoglitore.
 
-Ogni indice è una **probabilità**: quella di ottenere per caso un valore
-almeno così estremo. Il caso è una simulazione (1000 estrazioni, con un seme
-fisso, così ricaricando la pagina i valori non cambiano):
+- **Coda**: i punteggi almeno pari alla soglia, il punteggio più basso
+  raggiunto al più dal 3% del riferimento (`highScoreThreshold`; nel 2026 56
+  punti nel biennio e 62 nel triennio).
+- **Livello**: la mediana del foglio o del distretto.
+- **Coda prevista**: la quota di studenti del riferimento che supera la
+  soglia una volta spostati tutti i punteggi di (mediana del foglio − mediana
+  del riferimento), per il numero di studenti. Una scuola forte ha la mediana
+  alta e quindi molti studenti in coda previsti.
+- **Rapporto**: studenti in coda osservati / previsti.
+- **Probabilità** di avere per caso almeno quegli studenti in coda:
+  - fogli: binomiale con la quota prevista (`binomialAtLeast`), solo da 10
+    studenti in su, perché la mediana di pochi studenti è troppo incerta;
+  - distretti: gli studenti di un distretto non sono indipendenti, le scuole
+    differiscono davvero. Si estraggono 1000 volte (con un seme fisso, così i
+    valori non cambiano ricaricando la pagina) tanti fogli quanti sono quelli
+    del distretto dagli altri distretti, e si conta quante volte il loro
+    rapporto è almeno quello del distretto. Il minimo è «< 1 su 1000».
 
-- per un foglio di N studenti, N studenti estratti a caso, con ripetizione, da
-  tutto il riferimento (foglio compreso: su molti fogli pesa poco). Le
-  simulazioni dipendono solo da N e sono condivise tra i fogli;
-- per un distretto di M fogli, M fogli estratti a caso, senza ripetizione, dai
-  fogli degli altri distretti. Estraendo fogli interi il confronto tiene conto
-  che le scuole sono diverse tra loro: con gli studenti estratti uno a uno
-  quasi ogni distretto risulterebbe anomalo.
+Ogni tabella (Distretti, se i fogli hanno almeno due valori di
+`commonData.Distretto`, e Fogli) è ordinata dalla probabilità più piccola. Le
+colonne: studenti, un **mini-istogramma** a fasce di 5 punti con in arancione
+le fasce della coda (`MiniHistogram`), media, mediana, studenti in coda e
+previsti, rapporto, probabilità (gialla sotto 1 su 100, rossa sotto 1 su
+1000; «—» da 1 su 2 in su). Per i distretti anche il numero di fogli con
+probabilità sotto 1 su 100. Sopra la tabella dei fogli il loro numero è
+confrontato con l'1% atteso.
 
-La probabilità è (casi estremi + 1) / (simulazioni + 1), quindi mai zero: la
-pagina la mostra come «1 su X», e «< 1 su 1000» al minimo. Gialla sotto 1 su
-100, rossa sotto 1 su 1000. Gli indici:
+Verifica sui dati 2026 (Archimede): sotto 1 su 100 il 2–3% dei fogli; nessuno
+dei 20 fogli con la mediana più alta; nei distretti segnalati l'eccesso viene
+per lo più da due o tre scuole, con istogrammi che mostrano il secondo gruppo.
+Altre misure provate e scartate: probabilità sulla media, sulla quota in coda
+e sulla forma (χ²) segnalavano quasi tutte le scuole forti; il dip test di
+Hartigan e la distanza dall'istogramma unimodale più vicino non vedevano un
+secondo gruppo spalmato su tutta la parte alta.
 
-- **Media**: media dei punteggi almeno così alta;
-- **Coda alta**: quota di studenti con punteggio almeno pari alla soglia
-  almeno così alta. La soglia è il punteggio più basso tale che nel
-  riferimento al più il 10% degli studenti lo raggiunga
-  (`highScoreThreshold`): i punteggi si concentrano sui multipli di 5, quindi
-  la quota effettiva, scritta sopra le tabelle, può essere minore;
-- **Forma**: χ² di Pearson dei punteggi in fasce da 5 punti contro le quote
-  del riferimento, almeno così alto. Le fasce adiacenti si uniscono finché
-  ognuna ha almeno 5 studenti attesi (`mergeBins`). Coglie distribuzioni
-  troppo strette, con due gruppi o con picchi, anche a media normale;
-- **Coerenza**: correlazione di Spearman tra le quote di risposte giuste per
-  quesito e quelle del riferimento almeno così bassa. Una classe normale
-  sbaglia i quesiti difficili; una correlazione bassa con media alta fa
-  pensare a risposte suggerite. Solo da 10 studenti.
-
-Le colonne mostrano anche il valore osservato (media, studenti sopra soglia e
-attesi, χ², ρ) e, come informazione, le risposte in bianco per studente. Per i
-distretti, «Fogli sospetti» conta i fogli con probabilità della coda alta sotto
-1 su 100, con il numero atteso (1%).
-
-Una classe non è un gruppo di studenti estratti a caso: le scuole differiscono
-davvero, quindi molti più dell'1% dei fogli hanno probabilità sotto 1 su 100.
-Sopra la tabella dei fogli il numero per indice è confrontato con l'1%
-atteso: per i fogli le probabilità servono soprattutto a ordinare. Il report
-è calcolato a ogni richiesta (circa 3 secondi di calcolo per 170 000
-studenti), non salvato.
+Il report è calcolato a ogni richiesta (meno di un secondo per 57 000
+studenti), non salvato. Sono indizi da verificare, non prove.
 
 ### Confronto tra serie
 

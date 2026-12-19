@@ -3,9 +3,8 @@ import { Context } from '../types'
 import { AnomalyReport, QueryWorkbookAnomalyReportArgs } from '../generated'
 import { getRowsCollection } from '@/app/lib/mongodb'
 import { schemas } from '@/app/lib/schema'
-import { AnswerField, parseAnswerValue } from '@/app/lib/schema/fields'
 import Competition, { variantRowFilter } from '@/app/lib/schema/Competition'
-import { AnomalySheet, AnomalyStudent, computeAnomalies } from '@/app/lib/anomalyIndices'
+import { AnomalySheet, computeAnomalies } from '@/app/lib/anomalyIndices'
 import { check_admin, get_authenticated_user } from './utils'
 import { getAllSheets } from './sheetsReportHelper'
 
@@ -25,7 +24,6 @@ export default async function workbookAnomalyReport(
         if (!(theSchema instanceof Competition)) continue
         const variantFilter = variantRowFilter(theSchema, !!reserve)
         if (!variantFilter) continue
-        const fields = theSchema.fields.filter(f => f instanceof AnswerField) as AnswerField[]
         const sheets = allSheets.filter(s => s.schema === schemaName)
 
         const rows = await rowsCollection.find({
@@ -35,30 +33,24 @@ export default async function workbookAnomalyReport(
             ...classYear ? { 'data.classYear': classYear } : {},
             // Prove ordinarie o di riserva: domande diverse, non vanno mescolate.
             ...variantFilter,
-        }, { projection: { sheetId: 1, data: 1 } }).toArray()
+        }, { projection: { sheetId: 1, 'data.score': 1 } }).toArray()
 
-        const studentsBySheet = new Map<string, AnomalyStudent[]>()
+        const scoresBySheet = new Map<string, number[]>()
         for (const row of rows) {
             const score = parseFloat(row.data?.score)
             if (isNaN(score)) continue
-            let blanks = 0
-            const correct = fields.map(field => {
-                const { given, correct } = parseAnswerValue(field, row.data?.[field.name] || '')
-                if (given === '-') blanks++
-                return given !== '-' && given !== 'X' && given !== '' && given === correct
-            })
             const key = row.sheetId.toString()
-            if (!studentsBySheet.has(key)) studentsBySheet.set(key, [])
-            studentsBySheet.get(key)!.push({ score, correct, blanks })
+            if (!scoresBySheet.has(key)) scoresBySheet.set(key, [])
+            scoresBySheet.get(key)!.push(score)
         }
+        if (scoresBySheet.size === 0) continue
 
         const anomalySheets: AnomalySheet[] = sheets.map(sheet => ({
             sheetId: sheet._id.toString(),
             name: sheet.name,
             district: (sheet.commonData?.Distretto as string | undefined) || null,
-            students: studentsBySheet.get(sheet._id.toString()) || [],
+            scores: scoresBySheet.get(sheet._id.toString()) || [],
         }))
-        if (!anomalySheets.some(s => s.students.length > 0)) continue
 
         const result = computeAnomalies(anomalySheets)
         reports.push({

@@ -412,30 +412,29 @@ type AnomalyIndices {
   sheets: Int!
   students: Int!
   mean: Float!
-  "Probabilità di una media almeno così alta per caso."
-  meanProbability: Float
+  median: Float!
+  "Studenti con punteggio almeno pari alla soglia della coda."
   highScores: Int!
+  "Studenti in coda previsti dalla mediana."
   expectedHighScores: Float!
-  highScoresProbability: Float
-  "χ² dei punteggi in fasce da 5 punti."
-  shape: Float
-  shapeProbability: Float
-  "Spearman tra le quote di risposte giuste per quesito e quelle del riferimento."
-  coherence: Float
-  coherenceProbability: Float
-  "Risposte in bianco per studente."
-  blanks: Float!
-  "Solo distretti: fogli con probabilità della coda alta ≤ 1/100."
+  "highScores / expectedHighScores."
+  ratio: Float
+  "Probabilità di almeno highScores studenti in coda per caso."
+  probability: Float
+  "Solo distretti: fogli con probabilità ≤ 1/100."
   suspectSheets: Int
+  "Studenti per fascia di binWidth punti."
+  histogram: [Int!]!
 }
 
 type AnomalyReport {
   schema: String!
   students: Int!
   mean: Float!
-  blanks: Float!
+  median: Float!
   highScoreThreshold: Float!
   highScoreRate: Float!
+  binWidth: Int!
   simulations: Int!
   districts: [AnomalyIndices!]!
   sheets: [AnomalyIndices!]!
@@ -800,7 +799,7 @@ type Query {
   workbookExerciseReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String, reserve: Boolean): [ExerciseReport!]!
   workbookRankingReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, limit: Int, orderBy: String, orderDirection: Int): [RankingReport!]!
   workbookAgeDistributionReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String): [AgeDistributionReport!]!
-  """Solo amministratori: indici di anomalia dei punteggi per distretto e per foglio (docs/architettura.md)."""
+  """Solo amministratori: coda dei punteggi oltre quella prevista dalla mediana, per distretto e per foglio (docs/architettura.md)."""
   workbookAnomalyReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String, reserve: Boolean): [AnomalyReport!]!
   workbookTimeDistributionReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String): [TimeDistributionReport!]!
   cursors(sheetId: ObjectId!): [UserCursor!]!
