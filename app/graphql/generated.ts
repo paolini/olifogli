@@ -1033,7 +1033,7 @@ export type Query = {
   users?: Maybe<Array<Maybe<User>>>;
   workbook?: Maybe<Workbook>;
   workbookAgeDistributionReport: Array<AgeDistributionReport>;
-  /** Solo amministratori: coda dei punteggi oltre quella prevista dalla mediana, per distretto e per foglio (docs/architettura.md). */
+  /** Amministratori e supervisori: coda dei punteggi oltre quella prevista dalla mediana, per distretto e per foglio (docs/architettura.md). */
   workbookAnomalyReport: Array<AnomalyReport>;
   workbookDistributionReport: Array<DistributionReport>;
   workbookExerciseReport: Array<ExerciseReport>;
@@ -2169,7 +2169,7 @@ export type GetWorkbookQueryVariables = Exact<{
 }>;
 
 
-export type GetWorkbookQuery = { __typename?: 'Query', workbook?: { __typename?: 'Workbook', _id?: ObjectId | null, name?: string | null, commonData?: any | null, sheetsCount?: number | null } | null, sheets: Array<{ __typename?: 'Sheet', _id: ObjectId }>, me?: { __typename?: 'User', _id: ObjectId, email: string, name?: string | null, isAdmin?: boolean | null } | null };
+export type GetWorkbookQuery = { __typename?: 'Query', workbook?: { __typename?: 'Workbook', _id?: ObjectId | null, name?: string | null, commonData?: any | null, sheetsCount?: number | null } | null, sheets: Array<{ __typename?: 'Sheet', _id: ObjectId }>, me?: { __typename?: 'User', _id: ObjectId, email: string, name?: string | null, isAdmin?: boolean | null, isSupervisor?: boolean | null } | null };
 
 export type GetWorkbookAgeDistributionReportQueryVariables = Exact<{
   workbookId: Scalars['ObjectId']['input'];
@@ -5627,6 +5627,7 @@ export const GetWorkbookDocument = gql`
     email
     name
     isAdmin
+    isSupervisor
   }
 }
     `;

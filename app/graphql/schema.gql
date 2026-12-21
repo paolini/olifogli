@@ -799,7 +799,7 @@ type Query {
   workbookExerciseReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String, reserve: Boolean): [ExerciseReport!]!
   workbookRankingReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, limit: Int, orderBy: String, orderDirection: Int): [RankingReport!]!
   workbookAgeDistributionReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String): [AgeDistributionReport!]!
-  """Solo amministratori: coda dei punteggi oltre quella prevista dalla mediana, per distretto e per foglio (docs/architettura.md)."""
+  """Amministratori e supervisori: coda dei punteggi oltre quella prevista dalla mediana, per distretto e per foglio (docs/architettura.md)."""
   workbookAnomalyReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String, classYear: String, reserve: Boolean): [AnomalyReport!]!
   workbookTimeDistributionReport(workbookId: ObjectId!, schema: String, commonData: Data, state: SheetState, macroarea: String, indirizzo: String): [TimeDistributionReport!]!
   cursors(sheetId: ObjectId!): [UserCursor!]!

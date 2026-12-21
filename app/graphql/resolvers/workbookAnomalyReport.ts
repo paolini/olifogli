@@ -5,7 +5,7 @@ import { getRowsCollection } from '@/app/lib/mongodb'
 import { schemas } from '@/app/lib/schema'
 import Competition, { variantRowFilter } from '@/app/lib/schema/Competition'
 import { AnomalySheet, computeAnomalies } from '@/app/lib/anomalyIndices'
-import { check_admin, get_authenticated_user } from './utils'
+import { check_admin_or_supervisor, get_authenticated_user } from './utils'
 import { getAllSheets } from './sheetsReportHelper'
 
 // Il riferimento sono i fogli scelti dal filtro: senza filtri, tutto il raccoglitore.
@@ -14,7 +14,7 @@ export default async function workbookAnomalyReport(
     { workbookId, schema, commonData, state, macroarea, indirizzo, classYear, reserve }: QueryWorkbookAnomalyReportArgs,
     context: Context
 ): Promise<AnomalyReport[]> {
-    check_admin(await get_authenticated_user(context))
+    check_admin_or_supervisor(await get_authenticated_user(context))
     const allSheets = await getAllSheets(new ObjectId(workbookId), schema || null, commonData || {}, state || '', context, { macroarea, indirizzo })
     const rowsCollection = await getRowsCollection()
     const reports: AnomalyReport[] = []

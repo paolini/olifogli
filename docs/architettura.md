@@ -574,7 +574,7 @@ i dati dei fogli accessibili:
   (`contest_year` del raccoglitore, altrimenti l'anno corrente) meno l'anno di
   nascita, letto da `gg/mm/aaaa` (`birthYear` in
   `workbookAgeDistributionReport.ts`);
-- **⚙ Anomalie** (solo amministratori): indici statistici per trovare fogli e
+- **⚙ Anomalie** (amministratori e supervisori): indici statistici per trovare fogli e
   distretti con punteggi anomali; vedi [Anomalie](#anomalie);
 - **Configurazione**: campi `commonData` del raccoglitore ed eliminazione. Sotto
   l'editor, «Variabili riconosciute» descrive le variabili lette dal codice
@@ -607,7 +607,7 @@ quesiti diversi; le pagine mostrano una sezione per schema.
 ### Anomalie
 
 La linguetta «⚙ Anomalie» (`WorkbookAnomalies.tsx`, query
-`workbookAnomalyReport`, che rifiuta chi non è amministratore) cerca fogli e
+`workbookAnomalyReport`, che rifiuta chi non è amministratore o supervisore) cerca fogli e
 distretti la cui **coda alta è più pesante di quella prevista dal loro
 livello**: il profilo di un corpo di punteggi normale con sopra un secondo
 gruppo di punteggi alti. Un indice sulla sola media o sulla sola coda non

@@ -30,6 +30,7 @@ const GET_WORKBOOK = gql`
             email
             name
             isAdmin
+            isSupervisor
         }
     }
 `
@@ -124,7 +125,7 @@ export default function Workbook({ workbookId }: { workbookId: ObjectId }) {
                 ⚙ Distribuzione Temporale
             </button>
             }
-            { profile?.isAdmin &&
+            { (profile?.isAdmin || profile?.isSupervisor) &&
             <button
                 onClick={() => setActiveTab('anomalie')}
                 className={`tab-button ${activeTab === 'anomalie' ? 'tab-button-active' : 'tab-button-inactive'}`}
@@ -149,7 +150,7 @@ export default function Workbook({ workbookId }: { workbookId: ObjectId }) {
         {activeTab === 'esercizi' && <WorkbookExerciseDistribution workbookId={workbookId} />}
         {activeTab === 'età' && <WorkbookAgeDistribution workbookId={workbookId} />}
         {activeTab === 'temporale' && <WorkbookTimeDistribution workbookId={workbookId} />}
-        {activeTab === 'anomalie' && profile?.isAdmin && <WorkbookAnomalies workbookId={workbookId} />}
+        {activeTab === 'anomalie' && (profile?.isAdmin || profile?.isSupervisor) && <WorkbookAnomalies workbookId={workbookId} />}
         {activeTab === 'configura' && workbook && <WorkbookConfigure workbook={workbook} profile={profile || null} sheetsCount={sheetsCount} />}
         </div>
     </div>
