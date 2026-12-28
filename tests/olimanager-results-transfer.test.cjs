@@ -21,7 +21,7 @@ const job = { endpoint, operation: 'update_results' };
 const row = () => ({ data: { name: 'Ada', surname: 'Lovelace', birthDate: '05/01/2010', classYear: '3', classSection: 'B', score: '10' },
   olimanager: { participantId: '326', contestId: '10' }, error: '' });
 const scores = () => [5, 0, null, 5].map((score, index) => ({ participantId: 326, problemIndex: index + 1, score, disqualified: index === 1 }));
-const node = () => ({ pk: 326, problemResults: [], result: { totalScore: null }, officialVenue: { contest: { id: 10 } }, competitor: { pk: 88, school: { externalId: 'TEST0001' },
+const node = () => ({ pk: 326, problemResults: [], totalScore: null, officialVenue: { contest: { id: 10 } }, competitor: { pk: 88, school: { externalId: 'TEST0001' },
   members: [{ name: 'Ada', surname: 'Lovelace', birthDate: '2010-01-05', classYear: 11, section: 'B' }] } });
 const success = { data: { participants: { bulkUpdateResults: { __typename: 'BulkUpdateResultsSuccess', nothing: null } } } };
 function fixture({ results = scores(), participant = node(), allowed = true, respond, credential = access, mutation = success } = {}) {
@@ -135,7 +135,7 @@ function snapshot(results = scores(), totalScore = 10) {
 }
 function withRemoteResults(results = scores(), totalScore = 10) {
   return { ...node(), problemResults: results.map(({ problemIndex, score, disqualified }) => ({ problem: { index: problemIndex }, score, disqualified })),
-    result: { totalScore } };
+    totalScore };
 }
 
 test('matching results use the existing participant read and skip the mutation, establishing a legacy baseline', async () => {
@@ -145,7 +145,8 @@ test('matching results use the existing participant read and skip the mutation, 
   assert.equal(f.calls.length, 2);
   assert.equal(f.calls[1].variables.includeResults, true);
   assert.match(f.calls[1].query, /problemResults @include/);
-  assert.match(f.calls[1].query, /result @include/);
+  assert.match(f.calls[1].query, /^ *totalScore @include/m);
+  assert.doesNotMatch(f.calls[1].query, /\bresult\b/, 'olimanager removed ParticipantType.result: asking for it rejects the whole query');
   assert.equal(JSON.stringify(result.resultsSnapshot), JSON.stringify(snapshot()));
 });
 
@@ -223,8 +224,8 @@ test('remote deletion after a synchronization is a conflict even when the remote
 
 test('incomplete or malformed remote scores never permit a write', async () => {
   const duplicate = withRemoteResults(); duplicate.problemResults.push(duplicate.problemResults[0]);
-  for (const participant of [{ ...node(), problemResults: undefined }, { ...node(), result: undefined }, duplicate,
-    { ...node(), result: { totalScore: '10' } }, { ...node(), problemResults: [{ problem: { index: 1 }, score: 5, disqualified: 'false' }] }]) {
+  for (const participant of [{ ...node(), problemResults: undefined }, { ...node(), totalScore: undefined }, duplicate,
+    { ...node(), totalScore: '10' }, { ...node(), problemResults: [{ problem: { index: 1 }, score: 5, disqualified: 'false' }] }]) {
     const f = fixture({ participant });
     assert.equal((await f.send(row())).result, 'unverifiable'); assert.equal(f.calls.length, 2);
   }

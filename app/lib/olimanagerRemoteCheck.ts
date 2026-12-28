@@ -9,14 +9,14 @@ const PARTICIPANT = `query OlimanagerCheckParticipant($contestId: Int!, $partici
   participants { participants(contestId: $contestId, participantId: $participantId) { edges { node {
     pk officialVenue { contest { id } }
     problemResults @include(if: $includeResults) { problem { index } score disqualified }
-    result @include(if: $includeResults) { totalScore }
+    totalScore @include(if: $includeResults)
     competitor { pk school { externalId } members { name surname birthDate classYear section } }
   } } } }
 }`
 type Member = { name: string, surname: string, birthDate: string | null, classYear: number | null, section: string }
 type Participant = { pk: number,
     problemResults?: { problem: { index: number }, score: number | null, disqualified: boolean | null }[]
-    result?: { totalScore: number | null }
+    totalScore?: number | null
     officialVenue: { contest: { id: number } },
     competitor: { pk: number, school: { externalId: string }, members: Member[] } }
 type QueryData = { users?: { me?: { isStaff: boolean } },
@@ -135,8 +135,8 @@ export function createRemoteInspector(job: OlimanagerJob, access: OlimanagerAcce
             const participant = edges[0].node
             const checked = compareParticipant(row, participant, contestId, school)
             if (!includeResults || checked.result !== 'matched') return checked
-            if (!Array.isArray(participant.problemResults) || !participant.result ||
-                (participant.result.totalScore !== null && !Number.isFinite(participant.result.totalScore)) ||
+            if (!Array.isArray(participant.problemResults) || participant.totalScore === undefined ||
+                (participant.totalScore !== null && !Number.isFinite(participant.totalScore)) ||
                 participant.problemResults.some(result => !Number.isSafeInteger(result.problem?.index) || result.problem.index <= 0 ||
                     (result.score !== null && !Number.isFinite(result.score)) ||
                     (result.disqualified !== null && typeof result.disqualified !== 'boolean')) ||
@@ -147,7 +147,7 @@ export function createRemoteInspector(job: OlimanagerJob, access: OlimanagerAcce
                 endpoint: job.endpoint, contestId: String(contestId), participantId: String(participantId),
                 scores: participant.problemResults.map(result => ({ problemIndex: result.problem.index,
                     score: result.score, disqualified: result.disqualified })).sort((a, b) => a.problemIndex - b.problemIndex),
-                totalScore: participant.result.totalScore,
+                totalScore: participant.totalScore,
             }
             return { ...checked, remoteResults }
         } catch (error) {
