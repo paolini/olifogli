@@ -3,6 +3,7 @@ import type { OlimanagerAccess } from './olimanagerRemoteCheck'
 import { schemas } from './schema'
 import { validateOlimanagerJobRow } from './olimanagerJobValidation'
 import { CheckFailed, LoginRequired, createOlimanagerRequester, createRemoteInspector } from './olimanagerRemoteCheck'
+import { describeOlimanagerRejection, type OlimanagerMessages } from './olimanagerRejection'
 
 const MATCH = `mutation MatchOrCreateParticipant(
   $contestId: Int!, $schoolExternalId: String!, $name: String!, $surname: String!,
@@ -23,6 +24,7 @@ const MATCH = `mutation MatchOrCreateParticipant(
 
 type MatchData = { participants?: { matchOrCreateParticipant?: {
     __typename: string
+    messages?: OlimanagerMessages
     participant?: { pk: number, competitor: { pk: number } }
     competitorCreated?: boolean
     participantCreated?: boolean
@@ -60,7 +62,8 @@ export function createParticipantMatcher(job: OlimanagerJob, access: OlimanagerA
                 birthDate: date ? `${date[3]}-${date[2].padStart(2, '0')}-${date[1].padStart(2, '0')}` : null,
             })
             const result = data.participants?.matchOrCreateParticipant
-            if (result?.__typename === 'OperationInfo') throw new CheckFailed('Olimanager ha rifiutato la creazione/abbinamento: verificare iscrizione della scuola, sede e dati della riga.')
+            if (result?.__typename === 'OperationInfo') throw new CheckFailed(describeOlimanagerRejection(result.messages,
+                'Olimanager ha rifiutato la creazione/abbinamento: verificare iscrizione della scuola, sede e dati della riga.'))
             if (result?.__typename !== 'ParticipantMatchSuccess' ||
                 !Number.isSafeInteger(result.participant?.pk) || result.participant!.pk <= 0 ||
                 !Number.isSafeInteger(result.participant?.competitor?.pk) || result.participant!.competitor.pk <= 0 ||

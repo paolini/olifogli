@@ -3,6 +3,7 @@ import type { OlimanagerAccess } from './olimanagerRemoteCheck'
 import { schemas } from './schema'
 import { validateOlimanagerJobRow } from './olimanagerJobValidation'
 import { CheckFailed, LoginRequired, createOlimanagerRequester, createRemoteInspector } from './olimanagerRemoteCheck'
+import { describeOlimanagerRejection, type OlimanagerMessages } from './olimanagerRejection'
 
 const UPDATE_RESULTS = `mutation BulkUpdateResults($contestId: Int!, $problemResults: [ParticipantProblemResultInput!]!) {
   participants {
@@ -13,7 +14,7 @@ const UPDATE_RESULTS = `mutation BulkUpdateResults($contestId: Int!, $problemRes
     }
   }
 }`
-type ResultsData = { participants?: { bulkUpdateResults?: { __typename: string } } }
+type ResultsData = { participants?: { bulkUpdateResults?: { __typename: string, messages?: OlimanagerMessages } } }
 const graphqlInt = (value: number) => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647
 
 export function createResultsSender(job: OlimanagerJob, access: OlimanagerAccess | null,
@@ -82,7 +83,8 @@ export function createResultsSender(job: OlimanagerJob, access: OlimanagerAccess
                 score: result.score, disqualified: result.disqualified,
             })) })
             const result = data.participants?.bulkUpdateResults
-            if (result?.__typename === 'OperationInfo') throw new CheckFailed('Olimanager ha rifiutato i risultati: verificare la configurazione degli esercizi e i permessi sulla gara.')
+            if (result?.__typename === 'OperationInfo') throw new CheckFailed(describeOlimanagerRejection(result.messages,
+                'Olimanager ha rifiutato i risultati: verificare la configurazione degli esercizi e i permessi sulla gara.'))
             if (result?.__typename !== 'BulkUpdateResultsSuccess') throw new CheckFailed('Risposta all’invio dei risultati non valida: verificare l’esito su Olimanager prima di riprovare.')
             return { ...ids, result: 'results_updated', resultsSnapshot: local }
         } catch (error) {

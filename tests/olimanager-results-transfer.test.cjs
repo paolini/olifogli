@@ -33,6 +33,7 @@ function fixture({ results = scores(), participant = node(), allowed = true, res
   const validation = load('app/lib/olimanagerJobValidation.ts', dependencies);
   const { createResultsSender } = load('app/lib/olimanagerResultsTransfer.ts', {
     ...dependencies, './olimanagerRemoteCheck': remote, './olimanagerJobValidation': validation,
+    './olimanagerRejection': load('app/lib/olimanagerRejection.ts', {}),
   });
   let time = Date.now();
   const calls = [], waits = [];
@@ -122,11 +123,13 @@ test('expired credentials and changed destinations cannot send results', async (
 });
 
 test('provider validation errors, malformed successes and GraphQL errors never claim synchronization', async () => {
-  for (const mutation of [{ data: { participants: { bulkUpdateResults: { __typename: 'OperationInfo', messages: [{ message: 'PRIVATE' }] } } } },
-    { data: {} }, { errors: [{ message: 'PRIVATE' }] }]) {
+  for (const mutation of [{ data: {} }, { errors: [{ message: 'PRIVATE' }] }]) {
     const result = await fixture({ mutation }).send(row());
     assert.equal(result.result, 'unverifiable'); assert.ok(!JSON.stringify(result).includes('PRIVATE'));
   }
+  const rejected = await fixture({ mutation: { data: { participants: { bulkUpdateResults: { __typename: 'OperationInfo', messages: [{ message: 'Motivo sconosciuto' }] } } } } }).send(row());
+  assert.equal(rejected.result, 'unverifiable');
+  assert.equal(rejected.error, 'Olimanager ha rifiutato i risultati: verificare la configurazione degli esercizi e i permessi sulla gara. Messaggio di Olimanager: «Motivo sconosciuto»');
 });
 
 function snapshot(results = scores(), totalScore = 10) {
@@ -235,4 +238,20 @@ test('a removed local exercise cannot leave an unnoticed remote score even if th
   const local = scores().slice(0, -1), value = row(); value.data.score = '5'; value.olimanager.resultsSnapshot = snapshot();
   const f = fixture({ results: local, participant: withRemoteResults() });
   assert.equal((await f.send(value)).result, 'results_conflict'); assert.equal(f.calls.length, 2);
+});
+
+test('known provider rejections are explained and quote the provider text', async () => {
+  const reject = (...messages) => ({ data: { participants: { bulkUpdateResults: { __typename: 'OperationInfo',
+    messages: messages.map(message => ({ message, kind: 'VALIDATION' })) } } } });
+  for (const message of ['No problem found with index 1', 'Il problema numero 1 non esiste.']) {
+    const result = await fixture({ mutation: reject(message) }).send(row());
+    assert.equal(result.result, 'unverifiable');
+    assert.match(result.error, /^Su Olimanager la gara non ha l’esercizio 1: .*configurare gli esercizi/);
+    assert.ok(result.error.endsWith(`Messaggio di Olimanager: «${message}»`));
+  }
+  const both = await fixture({ mutation: reject('Altro', 'The resulting score must be between the minimum and the maximum score allowed for that problem.', 'Altro') }).send(row());
+  assert.match(both.error, /^Su Olimanager un punteggio è fuori dall’intervallo consentito/);
+  assert.match(both.error, /«Altro»; «The resulting score/); assert.equal(both.error.split('«Altro»').length, 2);
+  const long = await fixture({ mutation: reject('x'.repeat(400)) }).send(row());
+  assert.ok(long.error.includes('x'.repeat(300) + '…»')); assert.ok(!long.error.includes('x'.repeat(301)));
 });

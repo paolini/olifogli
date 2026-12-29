@@ -35,6 +35,7 @@ function fixture({ created = true, multiple = false, respond, credential = acces
   const validation = load('app/lib/olimanagerJobValidation.ts', dependencies);
   const { createParticipantMatcher } = load('app/lib/olimanagerParticipantMatch.ts', {
     ...dependencies, './olimanagerRemoteCheck': remote, './olimanagerJobValidation': validation,
+    './olimanagerRejection': load('app/lib/olimanagerRejection.ts', {}),
   });
   const calls = [];
   const options = { endpoint, wait: async () => {}, request: async (url, options) => {
@@ -110,12 +111,21 @@ test('expired credentials and changed destinations cannot invoke the mutation', 
 });
 
 test('provider validation, malformed success and network failures expose no private payload or bogus link', async () => {
-  for (const reply of [{ data: { participants: { matchOrCreateParticipant: { __typename: 'OperationInfo', messages: [{ message: 'PRIVATE' }] } } } },
-    { errors: [{ message: 'PRIVATE' }] }, { data: { participants: { matchOrCreateParticipant: { __typename: 'ParticipantMatchSuccess' } } } }]) {
+  for (const reply of [{ errors: [{ message: 'PRIVATE' }] }, { data: { participants: { matchOrCreateParticipant: { __typename: 'ParticipantMatchSuccess' } } } }]) {
     const result = await fixture({ respond: () => new Response(JSON.stringify(reply)) }).match(row());
     assert.equal(result.result, 'unverifiable'); assert.equal(result.participantId, undefined);
     assert.ok(!JSON.stringify(result).includes('PRIVATE'));
   }
   const result = await fixture({ respond: () => { throw new Error('PRIVATE'); } }).match(row());
   assert.equal(result.result, 'unverifiable'); assert.ok(!JSON.stringify(result).includes('PRIVATE'));
+});
+
+test('provider rejections of the match are explained and quote the provider text', async () => {
+  const reply = message => ({ data: { participants: { matchOrCreateParticipant: { __typename: 'OperationInfo', messages: [{ message, kind: 'VALIDATION' }] } } } });
+  const result = await fixture({ respond: () => new Response(JSON.stringify(reply('La scuola non è iscritta a questa edizione.'))) }).match(row());
+  assert.equal(result.result, 'unverifiable'); assert.equal(result.participantId, undefined);
+  assert.equal(result.error, 'Su Olimanager la scuola non è iscritta a questa edizione. Messaggio di Olimanager: «La scuola non è iscritta a questa edizione.»');
+  const other = await fixture({ respond: () => new Response(JSON.stringify(reply('Motivo sconosciuto'))) }).match(row());
+  assert.equal(other.result, 'unverifiable'); assert.equal(other.participantId, undefined);
+  assert.match(other.error, /^Olimanager ha rifiutato la creazione\/abbinamento: .* Messaggio di Olimanager: «Motivo sconosciuto»$/);
 });

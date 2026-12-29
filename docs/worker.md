@@ -100,6 +100,18 @@ esito, campi anagrafici diversi ed eventuale errore. Gli errori dei lavori
 restano negli item e non sovrascrivono `row.olimanager.error`, che riguarda i
 trasferimenti effettivi.
 
+Quando Olimanager rifiuta una mutazione (risposta `OperationInfo`) di
+**Crea/abbina partecipanti** o **Invia risultati**, l'errore dell'item spiega il
+motivo e riporta il testo di Olimanager tra virgolette, troncato a 300
+caratteri. È compilato da `describeOlimanagerRejection`
+(`app/lib/olimanagerRejection.ts`). I messaggi noti, in inglese e in italiano,
+ricevono una spiegazione in italiano con cosa fare. Per esempio, una gara senza
+esercizi configurati dà «Su Olimanager la gara non ha l’esercizio 1: … Messaggio
+di Olimanager: «Il problema numero 1 non esiste.»». Per i messaggi sconosciuti
+la spiegazione è quella generica. Per spiegare un nuovo messaggio basta
+aggiungere una regola in `RULES`. Il testo resta negli item dei lavori e non va
+nei log applicativi.
+
 ### Fogli riservati
 
 Sono accettati solo fogli finalizzati (`locked`) per le operazioni Olimanager;
