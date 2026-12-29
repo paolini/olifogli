@@ -65,6 +65,39 @@ for (const name of ['requestOlimanagerCheck', 'requestOlimanagerMatch', 'request
   await assert.rejects(resolver[name](null, {}, {}), /non autorizzato/);
 });
 
+test('updateSheets records who locks a sheet and when, and clears it on unlock', async () => {
+  const run = async (sheet, locked) => {
+    const calls = [];
+    const { default: updateSheets } = load('app/graphql/resolvers/updateSheets.ts', {
+      '@/app/lib/mongodb': { async getSheetsCollection() { return {
+        async findOne() { return sheet; },
+        async updateOne(filter, update) { calls.push({ filter, update }); return { acknowledged: true, matchedCount: 1 }; },
+      }; } },
+      './utils': { async get_authenticated_user() { return { isAdmin: true, email: 'admin@example.invalid' }; } },
+    });
+    await updateSheets(null, { sheets: [{ _id: sheet._id, locked }] }, {});
+    assert.equal(calls.length, 1);
+    return calls[0];
+  };
+  const _id = new ObjectId();
+
+  const { update: lock } = await run({ _id }, true);
+  assert.equal(lock.$set.locked, true);
+  assert.equal(lock.$set.lockedBy, 'admin@example.invalid');
+  assert.ok(lock.$set.lockedOn instanceof Date);
+  assert.equal(lock.$unset, undefined);
+
+  // Un foglio già finalizzato conserva autore e data originali.
+  const { update: relock } = await run({ _id, locked: true, lockedBy: 'other@example.invalid', lockedOn: new Date(0) }, true);
+  assert.deepEqual(Object.keys(relock.$set), []);
+  assert.equal(relock.$unset, undefined);
+
+  const { filter, update: unlock } = await run({ _id, locked: true, lockedBy: 'other@example.invalid', lockedOn: new Date(0) }, false);
+  assert.deepEqual(Object.keys(unlock.$unset).sort(), ['locked', 'lockedBy', 'lockedOn']);
+  assert.deepEqual(Object.keys(unlock.$set), []);
+  assert.equal(filter.olimanagerJobId.$exists, false);
+});
+
 for (const bulk of [false, true]) test(`active job prevents unlocking through ${bulk ? 'updateSheets' : 'unlockSheet'}`, async () => {
   let writes = 0;
   const id = new ObjectId();
