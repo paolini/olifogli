@@ -24,9 +24,9 @@ const scores = () => [5, 0, null, 5].map((score, index) => ({ participantId: 326
 const node = () => ({ pk: 326, problemResults: [], totalScore: null, officialVenue: { contest: { id: 10 } }, competitor: { pk: 88, school: { externalId: 'TEST0001' },
   members: [{ name: 'Ada', surname: 'Lovelace', birthDate: '2010-01-05', classYear: 11, section: 'B' }] } });
 const success = { data: { participants: { bulkUpdateResults: { __typename: 'BulkUpdateResultsSuccess', nothing: null } } } };
-function fixture({ results = scores(), participant = node(), allowed = true, respond, credential = access, mutation = success } = {}) {
-  const schema = { fields: [{ name: 'classYear' }], extract_olimanager_results: () => results,
-    validationContext: () => ({ contest_id: 10, school_external_id: () => 'TEST0001', absent: data => data.variant === '000' }) };
+function fixture({ results = scores(), participant = node(), allowed = true, respond, credential = access, mutation = success, nodes } = {}) {
+  const schema = { fields: [{ name: 'classYear' }], extract_olimanager_results: value => typeof results === 'function' ? results(value) : results,
+    validationContext: sheetData => ({ contest_id: sheetData.contest ?? 10, school_external_id: () => 'TEST0001', absent: data => data.variant === '000' }) };
   const dependencies = { './schema': { schemas: { test: schema } } };
   const remote = load('app/lib/olimanagerRemoteCheck.ts', dependencies);
   if (credential === 'expired') credential = async () => { throw new remote.LoginRequired(); };
@@ -42,14 +42,24 @@ function fixture({ results = scores(), participant = node(), allowed = true, res
     assert.equal(url, endpoint); assert.equal(options.redirect, 'error');
     assert.equal(options.headers.Authorization, 'Bearer ' + access.accessToken);
     calls.push(body);
-    if (respond) return respond(body);
+    if (respond) { const response = respond(body); if (response) return response; }
+    const find = pk => nodes ? nodes(pk) : participant;
     const data = body.query.includes('Permissions')
-      ? { users: { me: { isStaff: allowed } }, contests: { contests: [{ id: 10, edition: { olympiad: { admin: null } } }] } }
-      : { participants: { participants: { edges: participant ? [{ node: participant }] : [] } } };
+      ? { users: { me: { isStaff: allowed } }, contests: { contests: [10, 11].map(id => ({ id, edition: { olympiad: { admin: null } } })) } }
+      : body.query.startsWith('query OlimanagerCheckParticipants(')
+      ? { participants: Object.fromEntries(Object.keys(body.variables).filter(name => /^p\d+$/.test(name)).map(name => {
+        const found = find(body.variables[name]);
+        return [name, { edges: found ? [{ node: found }] : [] }];
+      })) }
+      : { participants: { participants: { edges: find(body.variables.participantId) ? [{ node: find(body.variables.participantId) }] : [] } } };
     return new Response(JSON.stringify(body.query.startsWith('mutation ') ? mutation : { data }));
   } };
   const send = createResultsSender(job, credential, options);
-  return { calls, waits, schema, send: value => send(value, { schema: 'test', commonData: {} }, { commonData: {} }), createResultsSender, options };
+  const sheet = (commonData = {}) => ({ schema: 'test', commonData });
+  // Results come from another realm: compare them as plain JSON.
+  const many = async (values, keepAlive) => JSON.parse(JSON.stringify(await send.many(values.map(value =>
+    ({ row: value, sheet: sheet(value.sheetData), workbook: { commonData: {} } })), keepAlive)));
+  return { calls, waits, schema, send: value => send(value, sheet(), { commonData: {} }), many, remote, createResultsSender, options };
 }
 
 test('checks link and sends exact absolute scores using OAuth, with shared request pacing', async () => {
@@ -254,4 +264,110 @@ test('known provider rejections are explained and quote the provider text', asyn
   assert.match(both.error, /«Altro»; «The resulting score/); assert.equal(both.error.split('«Altro»').length, 2);
   const long = await fixture({ mutation: reject('x'.repeat(400)) }).send(row());
   assert.ok(long.error.includes('x'.repeat(300) + '…»')); assert.ok(!long.error.includes('x'.repeat(301)));
+});
+
+// Batched sending: rows of participants 326, 327, ... with matching remote participants.
+const rowFor = (pk, contest = 10) => ({ ...row(), sheetData: contest === 10 ? undefined : { contest },
+  olimanager: { participantId: String(pk), contestId: String(contest) } });
+const scoresFor = value => scores().map(result => ({ ...result, participantId: Number(value.olimanager.participantId) }));
+const nodeFor = (pk, contest = 10) => ({ ...node(), pk, officialVenue: { contest: { id: contest } } });
+const kinds = calls => calls.map(call => call.query.match(/^(?:query|mutation) (\w+)/)[1]);
+
+test('many reads the participants in one request and writes all results with one mutation', async () => {
+  const f = fixture({ results: scoresFor, nodes: nodeFor });
+  const results = await f.many([326, 327, 328].map(pk => rowFor(pk)));
+  assert.deepEqual(results.map(result => [result.result, result.participantId]),
+    [['results_updated', '326'], ['results_updated', '327'], ['results_updated', '328']]);
+  assert.deepEqual(kinds(f.calls), ['OlimanagerCheckPermissions', 'OlimanagerCheckParticipants', 'BulkUpdateResults']);
+  assert.deepEqual(f.calls[1].variables, { includeResults: true, c0: 10, p0: 326, c1: 10, p1: 327, c2: 10, p2: 328 });
+  assert.match(f.calls[1].query, /p2: participants\(contestId: \$c2, participantId: \$p2\)/);
+  assert.match(f.calls[1].query, /problemResults @include/);
+  assert.deepEqual(f.calls[2].variables, { contestId: 10, problemResults: [326, 327, 328].flatMap(pk => scoresFor(rowFor(pk))) });
+  assert.equal(JSON.stringify(results[1].resultsSnapshot), JSON.stringify({ ...snapshot(), participantId: '327' }));
+});
+
+test('many keeps the order and per-row outcomes, and writes only the rows that need it', async () => {
+  const unchanged = 327, conflict = 328, missing = 329;
+  const f = fixture({ results: scoresFor, nodes: pk => pk === missing ? null
+    : pk === unchanged ? { ...withRemoteResults(scoresFor(rowFor(pk))), pk }
+    : pk === conflict ? { ...withRemoteResults(scoresFor(rowFor(pk)).map(result => ({ ...result, score: 1 })), 4), pk }
+    : nodeFor(pk) });
+  const results = await f.many([rowFor(326), { data: { variant: '000' } }, rowFor(unchanged), { ...rowFor(330), error: 'invalid' },
+    rowFor(conflict), rowFor(missing), rowFor(331)]);
+  assert.deepEqual(results.map(result => result.result),
+    ['results_updated', 'absent', 'results_unchanged', 'unverifiable', 'results_conflict', 'not_found', 'results_updated']);
+  const mutations = f.calls.filter(call => call.query.startsWith('mutation '));
+  assert.equal(mutations.length, 1);
+  assert.deepEqual([...new Set(mutations[0].variables.problemResults.map(result => result.participantId))], [326, 331]);
+  assert.deepEqual(f.calls.find(call => call.query.startsWith('query OlimanagerCheckParticipants(')).variables,
+    { includeResults: true, c0: 10, p0: 326, c1: 10, p1: 327, c2: 10, p2: 328, c3: 10, p3: 329, c4: 10, p4: 331 });
+});
+
+test('many retries a rejected write row by row, so that the error stays on its row', async () => {
+  const keepAlive = []; let calls;
+  const f = fixture({ results: scoresFor, nodes: nodeFor, respond: body => {
+    if (!body.query.startsWith('mutation ') || !body.variables.problemResults.some(result => result.participantId === 327)) return;
+    return new Response(JSON.stringify({ data: { participants: { bulkUpdateResults: { __typename: 'OperationInfo',
+      messages: [{ message: 'Il punteggio assegnato ad un problema dev\'essere tra il minimo e il massimo', kind: 'VALIDATION' }] } } } }));
+  } });
+  calls = f.calls;
+  const results = await f.many([326, 327, 328].map(pk => rowFor(pk)), async () => keepAlive.push(calls.length));
+  assert.deepEqual(results.map(result => result.result), ['results_updated', 'unverifiable', 'results_updated']);
+  assert.match(results[1].error, /^Su Olimanager un punteggio è fuori dall’intervallo consentito/);
+  const mutations = f.calls.filter(call => call.query.startsWith('mutation '));
+  assert.deepEqual(mutations.map(call => [...new Set(call.variables.problemResults.map(result => result.participantId))]),
+    [[326, 327, 328], [326], [327], [328]]);
+  assert.equal(keepAlive.length, 3, 'the lease is renewed before each single write');
+});
+
+test('many sends one mutation per contest', async () => {
+  const f = fixture({ results: scoresFor, nodes: pk => nodeFor(pk, pk >= 400 ? 11 : 10) });
+  const results = await f.many([rowFor(326), rowFor(400, 11), rowFor(327), rowFor(401, 11)]);
+  assert.ok(results.every(result => result.result === 'results_updated'));
+  assert.deepEqual(f.calls.filter(call => call.query.startsWith('mutation ')).map(call =>
+    [call.variables.contestId, [...new Set(call.variables.problemResults.map(result => result.participantId))]]),
+  [[10, [326, 327]], [11, [400, 401]]]);
+  assert.equal(kinds(f.calls).filter(kind => kind === 'OlimanagerCheckParticipants').length, 1, 'both contests in one read');
+});
+
+test('many reads at most 50 participants per request', async () => {
+  const f = fixture({ results: scoresFor, nodes: nodeFor });
+  const results = await f.many(Array.from({ length: 60 }, (_, i) => rowFor(1000 + i)));
+  assert.ok(results.every(result => result.result === 'results_updated'));
+  const reads = f.calls.filter(call => call.query.startsWith('query OlimanagerCheckParticipants('));
+  assert.deepEqual(reads.map(call => Object.keys(call.variables).filter(name => /^p\d+$/.test(name)).length), [50, 10]);
+  assert.equal(f.calls.filter(call => call.query.startsWith('mutation ')).length, 1);
+});
+
+test('a failed batched read falls back to reading each row, renewing the lease', async () => {
+  const keepAlive = [];
+  const f = fixture({ results: scoresFor, nodes: nodeFor, respond: body => body.query.startsWith('query OlimanagerCheckParticipants(')
+    ? new Response(JSON.stringify({ errors: [{ message: 'PRIVATE' }] })) : undefined });
+  const results = await f.many([326, 327].map(pk => rowFor(pk)), async () => keepAlive.push(true));
+  assert.deepEqual(results.map(result => result.result), ['results_updated', 'results_updated']);
+  assert.deepEqual(kinds(f.calls), ['OlimanagerCheckPermissions', 'OlimanagerCheckParticipants',
+    'OlimanagerCheckParticipant', 'OlimanagerCheckParticipant', 'BulkUpdateResults']);
+  assert.equal(keepAlive.length, 2);
+});
+
+for (const stage of ['read', 'mutation']) test(`HTTP 401 during the batched ${stage} asks for a new login for the whole batch`, async () => {
+  const f = fixture({ results: scoresFor, nodes: nodeFor, respond: body =>
+    (stage === 'read' ? body.query.startsWith('query OlimanagerCheckParticipants(') : body.query.startsWith('mutation '))
+      ? new Response('PRIVATE', { status: 401 }) : undefined });
+  const results = await f.many([326, 327].map(pk => rowFor(pk)));
+  assert.deepEqual(results.map(result => result.result), ['needs_login', 'needs_login']);
+  assert.ok(!JSON.stringify(results).includes('PRIVATE'));
+  // One mutation, sent twice by the requester with a renewed token, and no row-by-row retry.
+  assert.equal(f.calls.filter(call => call.query.startsWith('mutation ')).length, stage === 'read' ? 0 : 2);
+});
+
+test('the link check alone also reads many participants in one request', async () => {
+  const f = fixture({ nodes: nodeFor });
+  const inspect = f.remote.createRemoteInspector({ endpoint, operation: 'check_participants' }, access, f.options);
+  const results = JSON.parse(JSON.stringify(await inspect.many([326, 327].map(pk =>
+    ({ row: rowFor(pk), sheet: { schema: 'test', commonData: {} }, workbook: { commonData: {} } })))));
+  assert.deepEqual(results.map(result => [result.result, result.participantId]), [['matched', '326'], ['matched', '327']]);
+  assert.deepEqual(kinds(f.calls), ['OlimanagerCheckPermissions', 'OlimanagerCheckParticipants']);
+  assert.equal(f.calls[1].variables.includeResults, undefined);
+  assert.equal(results[0].remoteResults, undefined);
 });

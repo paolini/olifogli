@@ -6,6 +6,8 @@ import { appLog } from './appLog'
 export type Transaction = <T>(fn: (session: ClientSession) => Promise<T>) => Promise<T>
 const LEASE_MS = 60_000
 const BATCH_SIZE = 200
+// Rows checked together by an inspector that supports `many`.
+const INSPECT_BATCH_SIZE = 50
 const unique = (ids: ObjectId[]) => [...new Map(ids.map(id => [id.toString(), id])).values()]
 
 export function jobCollections(db: Db) {
@@ -172,10 +174,18 @@ export type ImportJobContext = {
     checkStop: () => void
 }
 
+type InspectEntry = { row: Row, sheet: Sheet, workbook: Workbook }
+// Checks rows against Olimanager; `many` checks several rows with fewer
+// requests, calling `keepAlive` before each request for a single row.
+export type JobInspector = ((row: Row, sheet: Sheet, workbook: Workbook) => Promise<OlimanagerCheckResult>) & {
+    many?: (entries: InspectEntry[], keepAlive?: () => Promise<void>) => Promise<OlimanagerCheckResult[]>
+}
+const INSPECT_OK: OlimanagerCheckResult['result'][] = ['matched', 'unmatched', 'created', 'linked', 'already_linked', 'absent', 'results_updated', 'results_unchanged']
+
 type WorkerOptions = {
     workerId: string
     validate: (row: Row, sheet: Sheet, workbook: Workbook) => void
-    createInspector?: (job: OlimanagerJob) => Promise<(row: Row, sheet: Sheet, workbook: Workbook) => Promise<OlimanagerCheckResult>>
+    createInspector?: (job: OlimanagerJob) => Promise<JobInspector>
     encryptionKeys?: ReadonlyMap<string, (row: Row, sheet: Sheet) => Record<string, string> | Promise<Record<string, string>>>
     runImport?: (context: ImportJobContext) => Promise<void>
     now?: () => Date
@@ -320,9 +330,11 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
 
         while (true) {
             checkStop()
-            const batch = await items.find({ jobId: job._id, status: 'pending' }).sort({ _id: 1 }).limit(inspect ? 1 : job.operation === 'decrypt_sheets' ? 20 : BATCH_SIZE).toArray()
+            const batch = await items.find({ jobId: job._id, status: 'pending' }).sort({ _id: 1 })
+                .limit(inspect ? (inspect.many ? INSPECT_BATCH_SIZE : 1) : job.operation === 'decrypt_sheets' ? 20 : BATCH_SIZE).toArray()
             if (!batch.length) break
             const outcomes: { item: OlimanagerJobItem, sheetId?: ObjectId, error?: string, check?: OlimanagerCheckResult }[] = []
+            const ready: (InspectEntry & { item: OlimanagerJobItem })[] = []
             for (const item of batch) {
                 try {
                     const row = await rows.findOne({ _id: item.rowId })
@@ -333,17 +345,8 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
                     if (!sheet.olimanagerJobId?.equals(job._id)) throw new Error('Il foglio non è riservato a questo lavoro.')
                     const workbook = await workbooks.findOne({ _id: sheet.workbookId })
                     if (!workbook) throw new Error('La raccolta non esiste più.')
-                    if (inspect) {
-                        await transaction(session => checkpoint(session))
-                        const check = await inspect(row, sheet, workbook)
-                        if (check.result === 'needs_login') {
-                            await pauseForLogin(check.error || '')
-                            return true
-                        }
-                        outcomes.push({ item, sheetId: row.sheetId, check,
-                            ...(!['matched', 'unmatched', 'created', 'linked', 'already_linked', 'absent', 'results_updated', 'results_unchanged'].includes(check.result) ? { error: check.error || 'Verifica non riuscita.' } : {}),
-                        })
-                    } else {
+                    if (inspect) ready.push({ item, row, sheet, workbook })
+                    else {
                         if (job.operation !== 'crypt_sheets' && job.operation !== 'decrypt_sheets') options.validate(row, sheet, workbook)
                         outcomes.push({ item, sheetId: row.sheetId })
                     }
@@ -352,7 +355,35 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
                     outcomes.push({ item, sheetId: item.sheetId, error: error instanceof Error ? error.message : 'Verifica fallita.' })
                 }
             }
-            await transaction(async session => {
+            // A row that needs a new login stays pending; the others are saved first.
+            let loginError: string | undefined
+            if (inspect && ready.length) {
+                const keepAlive = () => transaction(session => checkpoint(session))
+                await keepAlive()
+                const checks: OlimanagerCheckResult[] = []
+                if (inspect.many) {
+                    checks.push(...await inspect.many(ready, keepAlive))
+                    if (checks.length !== ready.length) throw new Error('Esiti della verifica incompleti.')
+                } else for (const [i, entry] of ready.entries()) {
+                    if (i) await keepAlive()
+                    const check = await inspect(entry.row, entry.sheet, entry.workbook)
+                    checks.push(check)
+                    if (check.result === 'needs_login') break
+                }
+                ready.forEach(({ item, row }, i) => {
+                    // Rows after a login request were not checked: they stay pending too.
+                    const check = checks[i]
+                    if (!check) return
+                    if (check.result === 'needs_login') {
+                        loginError ??= check.error || ''
+                        return
+                    }
+                    outcomes.push({ item, sheetId: row.sheetId, check,
+                        ...(!INSPECT_OK.includes(check.result) ? { error: check.error || 'Verifica non riuscita.' } : {}),
+                    })
+                })
+            }
+            if (outcomes.length) await transaction(async session => {
                 await checkpoint(session)
                 if (job.operation === 'crypt_sheets' || job.operation === 'decrypt_sheets') {
                     const encrypt = options.encryptionKeys?.get(job._id.toString())
@@ -436,6 +467,10 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
                 const skippedRows = await items.countDocuments({ jobId: job._id, status: 'skipped' }, { session })
                 await checkpoint(session, { succeededRows, failedRows, skippedRows })
             })
+            if (loginError !== undefined) {
+                await pauseForLogin(loginError)
+                return true
+            }
         }
         const historyFailures = isCryptography ? await cryptRowHistory() : 0
         const failedRows = await items.countDocuments({ jobId: job._id, status: 'failed' })

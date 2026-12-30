@@ -433,4 +433,44 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
     assert.equal((await f.db.collection('olimanager_jobs').findOne({ _id: job._id })).status, 'completed_with_errors');
   });
 
+  await t.test('an inspector with many receives rows in batches of 50 and its outcomes are saved per row', async t => {
+    const f = await resultsFixture(t, 120);
+    await f.queueResults({ sheetIds: [f.sheet._id] });
+    const sizes = []; let keepAlive;
+    await f.run({ createInspector: async () => Object.assign(async () => assert.fail('Single rows must not be used'), {
+      many: async (entries, renew) => {
+        sizes.push(entries.length); keepAlive = renew;
+        return entries.map(({ row }) => row.olimanager.participantId === '330' ? { result: 'unverifiable', error: 'Rifiutato' } : resultsSuccess(row));
+      },
+    }) });
+    assert.deepEqual(sizes, [50, 50, 20]);
+    assert.equal(typeof keepAlive, 'function');
+    const finished = await f.db.collection('olimanager_jobs').findOne();
+    assert.equal(finished.status, 'completed_with_errors');
+    assert.equal(finished.succeededRows, 119); assert.equal(finished.failedRows, 1);
+    assert.equal((await f.db.collection('olimanager_job_items').findOne({ status: 'failed' })).participantId, undefined);
+    assert.equal((await f.db.collection('sheets').findOne()).nSyncedRows, 119);
+  });
+
+  await t.test('a login needed in the middle of a batch saves the other rows and keeps it pending', async t => {
+    const f = await resultsFixture(t, 4);
+    const job = await f.queueResults({ sheetIds: [f.sheet._id] });
+    await f.run({ createInspector: async () => Object.assign(async () => assert.fail('Single rows must not be used'), {
+      many: async entries => entries.map(({ row }, i) => i === 1 ? { result: 'needs_login', error: 'Rifare il login' } : resultsSuccess(row)),
+    }) });
+    const paused = await f.db.collection('olimanager_jobs').findOne();
+    assert.equal(paused.status, 'needs_login'); assert.equal(paused.error, 'Rifare il login');
+    assert.equal(paused.succeededRows, 3);
+    assert.equal(await f.db.collection('olimanager_job_items').countDocuments({ status: 'pending' }), 1);
+    assert.equal((await f.db.collection('sheets').findOne()).nSyncedRows, 3);
+    await core.resumeOlimanagerCheck(f.db, f.transaction, f.user, job._id, f.protect, f.endpoint);
+    const resumed = [];
+    await f.run({ createInspector: async () => Object.assign(async () => assert.fail('Single rows must not be used'), {
+      many: async entries => { resumed.push(entries.length); return entries.map(({ row }) => resultsSuccess(row)); },
+    }) });
+    assert.deepEqual(resumed, [1]);
+    assert.equal((await f.db.collection('olimanager_jobs').findOne()).status, 'completed');
+    assert.equal((await f.db.collection('sheets').findOne()).nSyncedRows, 4);
+  });
+
 });

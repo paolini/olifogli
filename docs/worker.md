@@ -124,9 +124,13 @@ frattempo.
 ### Lease e ripresa
 
 Il worker acquisisce una lease di 60 secondi e salva i progressi in transazioni
-dopo ogni riga remota (blocchi di 200 per i vecchi controlli locali). Le
-richieste remote sono seriali, distanziate di almeno 250 ms, con timeout di
-15 secondi. Dopo un arresto un altro worker può riprendere il lavoro alla
+dopo ogni blocco di righe: 50 righe per **Verifica collegamenti** e **Invia
+risultati**, una per **Crea/abbina partecipanti**, 200 per i vecchi controlli
+locali. Le richieste remote sono seriali, distanziate di almeno 250 ms, con
+timeout di 15 secondi; durante un blocco la lease viene rinnovata prima di ogni
+richiesta che riguarda una sola riga. Se in un blocco serve un nuovo login, gli
+esiti delle altre righe vengono salvati e le righe interessate restano da
+elaborare. Dopo un arresto un altro worker può riprendere il lavoro alla
 scadenza della lease; un arresto regolare la rende subito disponibile. Gli item
 già completati non vengono rieseguiti. Gli indici vengono creati in modo
 idempotente all'accodamento e all'avvio del worker.
@@ -199,6 +203,16 @@ Il comando accoda un lavoro `update_results`. Per ogni riga valida non assente:
    richiesta usata per il controllo;
 4. confronta e, se serve, invia.
 
+Le righe sono elaborate a blocchi di 50 (`RowInspector.many` in
+`app/lib/olimanagerRemoteCheck.ts` e `app/lib/olimanagerResultsTransfer.ts`):
+una sola richiesta legge tutti i partecipanti del blocco, con un campo con alias
+per partecipante (`OlimanagerCheckParticipants`, al più
+`PARTICIPANTS_PER_REQUEST` partecipanti), e i controlli restano quelli della
+singola riga. Se la lettura di gruppo non riesce, ogni riga viene letta da sola.
+La stessa lettura di gruppo vale per **Verifica collegamenti**. Con circa due
+richieste ogni 50 righe, invece di due per riga, un blocco richiede pochi
+secondi.
+
 ### Confronto con lo storico
 
 Se punteggi, squalifiche dei singoli esercizi e totale coincidono, il lavoro
@@ -222,8 +236,13 @@ verifica in sola lettura dell'anagrafica non richiede i punteggi.
 
 ### Scrittura
 
-La mutation `bulkUpdateResults` invia una riga alla volta, con punteggi assoluti:
-una ripetizione dopo un'interruzione riscrive gli stessi valori. Dopo
+La mutation `bulkUpdateResults` invia insieme le righe del blocco da scrivere,
+una mutation per gara, con punteggi assoluti: una ripetizione dopo
+un'interruzione riscrive gli stessi valori. Olimanager controlla tutto l'invio
+prima di salvare: se lo rifiuta non scrive niente, e il worker ripete l'invio
+riga per riga, così il motivo del rifiuto finisce sulla riga che lo causa e le
+altre vengono inviate. Dopo un 401 non si ripete: le righe restano in attesa del
+nuovo login. Dopo
 `BulkUpdateResultsSuccess`, o dopo la verifica di risultati già corrispondenti,
 il worker registra `row.olimanager.resultsUpdatedOn`, l'esito del lavoro e
 l'eventuale incremento di `sheet.nSyncedRows` nella stessa transazione. Righe già
