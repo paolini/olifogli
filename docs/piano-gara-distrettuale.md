@@ -100,39 +100,103 @@ conservate.
 ## Come è realizzato in Olimanager
 
 Descrizione del comportamento osservabile dall'API GraphQL, che è accessibile a
-qualunque utente registrato; il codice sorgente di Olimanager è privato e qui
-non viene descritto. I nomi dei campi sono quelli dello schema GraphQL (una
-copia è `graphql_schema.graphql` nel repository `oliquery`).
+qualunque utente registrato, verificato a dicembre 2026 anche sul codice di
+Olimanager (ramo `main` del 23/12/2026). Il codice sorgente è privato: qui si
+descrive solo il comportamento, con i nomi delle pagine e degli script dello
+staff. I nomi dei campi sono quelli dello schema GraphQL (una copia è
+`graphql_schema.graphql` nel repository `oliquery`).
 
 - **Segnalazioni e convocazioni** passano tutte dal campo
   `ParticipantType.qualified` («qualificato per la gara successiva»), impostato
   con la mutation `participants.updateResult(participantId, qualified)`. Nella
-  tabella dei risultati di una venue è l'interruttore approva/rifiuta
-  («selezionati per la prossima fase»). Possono impostarlo l'RI sulla propria
-  scuola, l'RD sulle scuole del distretto e gli amministratori dell'olimpiade.
-  L'API non dice chi ha impostato il campo né chi ha creato un partecipante.
-- **Aggiunte dei CD senza fasi precedenti**: **dubbio** sul meccanismo;
-  probabilmente il CD crea il partecipante direttamente nella venue
-  distrettuale.
+  tabella dei risultati è l'interruttore «Selezionato/a» («N selezionati per la
+  prossima fase»). C'è **un solo campo per partecipante**: segnalazione dell'RI
+  e convocazione del CD sono lo stesso interruttore, e vale per qualunque gara
+  successiva. Possono impostarlo:
+  - gli amministratori dell'olimpiade non in sola lettura, sempre, tranne quando
+    la gara è `FINALIZED`;
+  - i responsabili della sede (per Archimede l'RI, responsabile della sede della
+    scuola), solo se la gara è `PUBLIC` e ha `allowResultUpload`;
+  - i responsabili di una sede di qualunque gara dell'edizione che contiene la
+    scuola, se la gara è scolastica (`SCHOOL`), con le stesse condizioni. In
+    pratica sono CD e RD, una volta che sono responsabili della sede
+    distrettuale.
+
+  Olimanager registra chi ha impostato il campo per ultimo (visibile solo
+  nell'amministrazione interna), ma l'API non lo espone e non dice chi ha
+  creato un partecipante.
+- **Pagine per le segnalazioni**: l'RI usa la pagina dei risultati della scuola
+  (`/edition/<edizione>/school/<scuola>/results`), modificabile dal referente
+  della scuola se la gara è `SCHOOL`, `PUBLIC` e con `allowResultUpload`. Gli
+  amministratori usano `/edition/<edizione>/admin/competitors/results`. **Per i
+  CD non c'è una pagina con i risultati di Archimede del distretto.** Le pagine
+  della zona (`/edition/<edizione>/zone/<zona>/…`) sono state tolte nel
+  novembre 2025 e mostrano solo l'avviso «Questa pagina non è più in uso»; il
+  codice non c'è più e la pagina dei risultati della zona mostrava comunque
+  solo le gare distrettuali, non quelle scolastiche. Le hanno sostituite le
+  pagine della venue distrettuale, per i suoi responsabili (verificate sullo
+  staging):
+  - `/edition/<edizione>/venue/<venue>/participants/results`: risultati dei
+    partecipanti della gara distrettuale, con l'interruttore «Selezionato/a»
+    per la fase successiva (la finale);
+  - `/edition/<edizione>/venue/<venue>/participants`: elenco dei partecipanti,
+    con «Abilita eliminazione» per toglierli;
+  - `/edition/<edizione>/venue/<venue>/participants/new-participant`: si
+    sceglie una scuola e si aggiungono i suoi concorrenti; la tabella mostra
+    anagrafica e classe, non i punteggi né le segnalazioni di Archimede.
+
+  Il permesso dei CD sulle segnalazioni di Archimede delle scuole del distretto
+  oggi si usa quindi solo dall'API.
+- **Aggiunte e rimozioni dei CD**: un responsabile della venue distrettuale
+  (non in sola lettura), con la gara `PUBLIC`, può aggiungere direttamente un
+  concorrente registrato all'edizione di una scuola della venue
+  (`manualCreateParticipant`, pagina
+  `/edition/<edizione>/venue/<venue>/participants/new-participant`) e
+  togliere un partecipante dalla venue (`deleteParticipant`). È così che il CD
+  aggiunge studenti senza fasi precedenti e toglie chi non convoca. Gli RI non
+  possono né aggiungere né togliere partecipanti nella gara distrettuale. La
+  rimozione è logica: secondo il codice, aggiungendo di nuovo lo stesso
+  concorrente il partecipante torna (non provato).
 - **Scadenze**: non sono date registrate; lo staff apre e chiude le modifiche.
   Gli strumenti disponibili sono lo stato del contest (`ContestType.state`:
   `DRAFT`, `SCHEDULED`, `PUBLIC`, `FROZEN`, `FINALIZED`),
   `ContestType.allowResultUpload` (se gli amministratori delle venue possono
-  caricare risultati) e `VenueAdminType.readOnly` (amministratore in sola
-  lettura; il valore è visibile solo agli amministratori). **Dubbio**: la fase in
-  cui possono modificare solo i CD si realizza probabilmente con lo stato del
-  contest, ma non è confermato.
+  caricare risultati e segnalare) e `VenueAdminType.readOnly` (amministratore
+  in sola lettura; il valore è visibile solo agli amministratori). Le
+  segnalazioni di RI, CD e RD sono possibili solo con la gara `PUBLIC` e
+  `allowResultUpload`; in ogni altro stato può modificare solo lo staff, e con
+  `FINALIZED` nessuno. Lo stato vale per tutta la gara: per chiudere le
+  modifiche agli RI lasciandole aperte ai CD non basta, e servirebbe per
+  esempio mettere in sola lettura (`readOnly`) i responsabili delle sedi delle
+  scuole. **Dubbio**: non è verificato se sia questo il modo previsto.
 - **Quote**: ogni venue può avere un numero massimo di qualificati
   (`VenueType.quota`; le sottosedi usano quella della venue principale). Il
-  limite vale per RI e RD; gli amministratori dell'olimpiade possono superarlo,
-  ed è così che vengono assegnati i posti riservati. Il campo va usato e serve
-  in particolare per le segnalazioni alla finale. Nel 2026 le venue dei contest
-  31, 32 e 33 non avevano quote; **dubbio**: non è stato verificato se le avesse
-  la gara distrettuale (contest 27).
-- **Passaggio alla gara successiva**: lo script dello staff crea un partecipante
-  nella gara nuova per ogni qualificato della precedente, nella venue che
-  contiene la sua scuola. Prima dello script la gara distrettuale non ha
-  partecipanti.
+  limite vale per tutti tranne gli amministratori dell'olimpiade, che possono
+  superarlo, ed è così che vengono assegnati i posti riservati. Nelle gare
+  scolastiche la venue è la scuola, quindi la quota limita le segnalazioni di
+  ogni RI. Il campo va usato e serve in particolare per le segnalazioni alla
+  finale. Nel 2026 le venue dei contest 31, 32 e 33 non avevano quote;
+  **dubbio**: non è stato verificato se le avesse la gara distrettuale
+  (contest 27).
+- **Passaggio alla gara successiva**: due script dello staff.
+  - `make_venues_from_zones <gara>` crea le venue di una gara distrettuale, una
+    per zona, e ne rende responsabili i responsabili della zona; il CD può
+    caricare i risultati (`allowAwardsUpload`).
+  - `advance_qualified_participants <gara> <gara precedente>` crea un
+    partecipante nella gara nuova per ogni qualificato della precedente, nella
+    venue che contiene la sua scuola. Non duplica i partecipanti esistenti, quindi
+    si può rilanciare. Si può limitare a una venue (`--venue`) o a un elenco di
+    email (`--participants-email`), ma **non all'anno di corso**. Il filtro per
+    email non serve per i partecipanti creati da Olifogli, che non hanno un
+    account.
+
+  Prima degli script la gara distrettuale non ha partecipanti. **Attenzione**:
+  con l'opzione `--prev-contest`, `make_venues_from_zones` sembra creare i
+  partecipanti per **tutti** gli studenti della zona appena nella gara
+  precedente c'è almeno un qualificato, perché il controllo non è fatto
+  studente per studente. Per i convocati va usato
+  `advance_qualified_participants`. Da segnalare agli sviluppatori di
+  Olimanager.
 - **Venue e distretti**: Olimanager non registra a quale distretto appartiene
   una venue. Le venue delle gare distrettuali hanno il nome della zone,
   eventualmente seguito da una parentesi («Distretto di Pisa (Gara delle
@@ -185,6 +249,107 @@ un partecipante del contest 31, copiato dalla migrazione
 I fogli `gara_prime` si creano già da Olimanager (strategia `venues`). Se
 iscrivere i partecipanti in Olimanager prima della gara è **ancora da
 decidere**; in quel caso l'importazione potrebbe riempire anche questi fogli.
+
+### Selezione dei partecipanti tramite Olimanager
+
+Proposta per il 2027, **da decidere**: gli insegnanti scelgono i migliori
+studenti di prima tra i risultati di Archimede e i CD scelgono tra questi i
+partecipanti alla gara delle prime, che è distrettuale. Con Olimanager così
+com'è (dicembre 2026):
+
+- gli RI possono segnalare dalla pagina dei risultati della scuola, con la gara
+  di Archimede `PUBLIC` e `allowResultUpload`; una quota per scuola ne limita il
+  numero;
+- `advance_qualified_participants <gara delle prime> <Archimede Biennio>`
+  porterebbe i segnalati nelle venue distrettuali della gara delle prime, di cui
+  i CD sono responsabili.
+
+Ostacoli:
+
+- **un solo `qualified` per due gare successive**: dopo Archimede vengono sia la
+  gara delle prime sia la gara di febbraio, e lo script prende tutti i
+  qualificati della gara precedente. Se l'interruttore di Archimede Biennio
+  serve anche per le prime, gli stessi studenti finiscono in tutte e due le
+  gare; lo script non filtra per anno di corso;
+- **nessuna pagina per i CD** per vedere e scegliere i segnalati del distretto
+  (vedi sopra); inoltre CD e RI modificherebbero lo stesso interruttore, senza
+  distinguere «proposto» da «convocato»;
+- il CD può togliere un partecipante dalla propria venue dopo lo script, e
+  aggiungerne (verificato sullo staging, vedi sotto).
+
+Soluzioni possibili, da concordare con lo staff di Olimanager:
+
+- **senza modifiche**: gli RI segnalano su Archimede Biennio solo studenti di
+  prima, lo staff lancia lo script per la gara delle prime e i CD tolgono dalla
+  propria venue chi non convocano. L'interruttore di Archimede Biennio non si
+  può allora usare anche per le segnalazioni a febbraio degli studenti di
+  prima;
+- **due turni di selezione sullo stesso interruttore**, senza modifiche:
+  1. gli RI selezionano su Archimede Biennio gli studenti per la gara delle
+     prime;
+  2. lo staff lancia `advance_qualified_participants <gara delle prime>
+     <Archimede Biennio>` (anche più volte, per i ritardatari);
+  3. lo staff azzera la selezione su Archimede. Non c'è una mutation di
+     massa, ma `qualify_previous_contests_participants <gara di febbraio>
+     <Archimede Biennio> <Archimede Triennio>`, lanciato quando la gara di
+     febbraio non ha ancora partecipanti, imposta `qualified` a falso per
+     tutti (provare prima con `--dry-run`). Senza accesso al server lo staff
+     può solo togliere la selezione uno per uno, dall'interfaccia o con
+     `updateResult`: il pannello Django non ha un'azione di massa;
+  4. gli RI selezionano di nuovo, per la gara di febbraio;
+  5. lo staff lancia lo script per la gara di febbraio da Archimede Biennio,
+     da Archimede Triennio e dalla gara delle prime.
+
+  La selezione per le prime resta registrata come partecipanti della gara delle
+  prime. Dopo il passo 3 lo script per la gara delle prime non va più
+  rilanciato, altrimenti vi porterebbe i selezionati per febbraio. Le due
+  selezioni degli RI devono essere in sequenza, con la prima chiusa prima che
+  si svolga la gara delle prime;
+- **con modifiche a Olimanager**: un filtro per anno di corso nello script, una
+  pagina per i CD con i segnalati del distretto e, meglio, uno stato «proposto»
+  distinto da «convocato».
+
+## Prova sullo staging (30/12/2026)
+
+Prova dei permessi su `staging.olimpiadi-scientifiche.it`, edizione
+`olifogli-test-2026`, con gli account di prova (`ta@olimanager.it` RI del
+Liceo Avogadro di Biella, `ri2@olimanager.it` RI di un'altra scuola della
+stessa provincia, `admin@olimanager.it` staff). Per la prova è stata creata la
+gara distrettuale 12 «Gara delle Prime — prova selezione» (`ZONE`, `PUBLIC`)
+con la venue 6 «Distretto di prova (Gara delle Prime)», che contiene il Liceo
+Avogadro e ha `ri2` come responsabile, nel ruolo del CD. Gli script dello staff
+non sono stati provati (richiedono l'accesso al server); il loro effetto è stato
+simulato creando i partecipanti come staff.
+
+| Prova | Esito |
+|---|---|
+| RI seleziona uno studente della propria scuola (Archimede `PUBLIC`) | riuscita |
+| RI di un'altra scuola seleziona lo stesso studente | rifiutata («You don't have permission to edit this participant.») |
+| Quota 1 sulla venue della scuola, seconda selezione dell'RI | rifiutata («Venue quota is already full.») |
+| Dopo aver tolto la prima selezione, nuova selezione | riuscita |
+| CD seleziona uno studente di una scuola del distretto, con la quota piena | rifiutata: la quota vale anche per il CD |
+| CD toglie una selezione e ne mette un'altra | riuscite |
+| Staff crea il partecipante nella venue distrettuale (al posto dello script) | riuscita |
+| CD aggiunge alla propria venue uno studente non selezionato | riuscita |
+| RI aggiunge uno studente alla venue distrettuale | rifiutata |
+| RI toglie un partecipante dalla venue distrettuale | rifiutata |
+| CD toglie un partecipante dalla propria venue | riuscita |
+| Staff toglie la selezione su Archimede; il partecipante della gara distrettuale resta | riuscita |
+| RI seleziona di nuovo (secondo turno) | riuscita |
+
+Alla fine la selezione su Archimede e la quota sono state riportate allo stato
+iniziale. La gara 12 e la venue 6 sono rimaste sullo staging, con un
+partecipante.
+
+## Dati verificati (edizione `olimat27`, dicembre 2026)
+
+Contest: 40 Test di ammissione Senior, 41 Stage Senior, 46 Archimede Biennio
+(`SCHOOL`), 47 Archimede Triennio (`SCHOOL`), 53 Gara delle Prime (`ZONE`), 54
+Gara di Febbraio (`ZONE`). Il 30/12/2026 i contest 46, 47, 53 e 54 sono `DRAFT`
+con `allowResultUpload`, quindi gli RI non possono ancora segnalare. 46 e 47
+hanno 16 esercizi da 0 a 5 punti; 53 e 54 non hanno ancora esercizi, e finché
+mancano Olimanager rifiuta l'invio dei risultati («Il problema numero 1 non
+esiste.»).
 
 ## Dati verificati (edizione `olimat26`)
 
@@ -264,9 +429,10 @@ mutation sui dati di produzione.
 
 ## Riepilogo dei dubbi
 
-- Come i CD aggiungono gli studenti senza fasi precedenti.
-- Come viene realizzata la fase in cui modificano solo i CD (probabilmente con
-  lo stato del contest).
+- Come si realizzerà la fase in cui modificano solo i CD: lo stato della gara
+  vale per tutti, quindi non basta (forse con i responsabili delle sedi delle
+  scuole in sola lettura).
 - Se la gara distrettuale ha le quote impostate per le segnalazioni alla finale.
 - Se la gara delle prime iscriverà i partecipanti in Olimanager prima della
-  gara.
+  gara, e con quale selezione (vedi
+  [Selezione dei partecipanti](#selezione-dei-partecipanti-tramite-olimanager)).
