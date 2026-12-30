@@ -30,6 +30,7 @@ const stubs = {
   '../lib/schema/fields': { AnswerField: class {}, DateField: class {} },
   '../lib/olimanagerVenueSheetConfig': { SHEET_CONTEST_KEY: 'contest' },
   '../lib/rowCounters': counters,
+  '../lib/homonyms': load('app/lib/homonyms.ts', require),
 };
 const Empty = () => null;
 const { default: SheetInfo } = load('app/components/SheetInfo.tsx', name => stubs[name] ?? { __esModule: true, default: Empty });
@@ -63,4 +64,16 @@ test('only managers and admins can close, and the others are told why', () => {
   assert.equal(editor.disabled, true);
   assert.match(editor.html, /solo un responsabile può chiudere il foglio/);
   assert.equal(render({ rows: [invalid], role: 'viewer', isAdmin: true }).disabled, false);
+});
+
+test('homonyms in the same class block closing for managers and are shown to admins', () => {
+  const student = { name: 'Giorgia', surname: 'Morgana', classYear: '4', classSection: 'D' };
+  const rows = [{ _id: 1, data: { ...student, birthDate: '04/03/2010' }, error: '', anomalies: 0 },
+    { _id: 2, data: { ...student, birthDate: '11/12/2009' }, error: '', anomalies: 0 }];
+  const manager = render({ rows });
+  assert.equal(manager.disabled, true);
+  assert.match(manager.html, /righe omonime nella stessa classe \(Morgana Giorgia, 4ª D \(2 righe\)\)/);
+  const admin = render({ rows, isAdmin: true });
+  assert.equal(admin.disabled, false);
+  assert.match(admin.html, /Olimanager le prenderebbe per lo stesso studente/);
 });

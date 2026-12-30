@@ -137,7 +137,21 @@ dalle righe caricate, non dai contatori di `getSheet`, che le modifiche alle
 righe non ricaricano; accanto al pulsante «chiudi» disabilitato c'è il motivo.
 `closeSheet` cancella le righe vuote
 nella stessa transazione in cui chiude il foglio: passano da `moveRowsToTrash`,
-quindi restano nello storico delle righe e si possono ripristinare. La migrazione
+quindi restano nello storico delle righe e si possono ripristinare.
+
+**Righe omonime.** Un responsabile non può chiudere un foglio con righe omonime
+nella stessa classe: stesso nome e cognome (senza distinguere maiuscole, accenti
+e spazi, anche scambiati), stesso anno di corso e stessa sezione oppure stessa
+data di nascita. È la regola con cui Olimanager riconosce uno studente già
+esistente (`CompetitorMember.match`), quindi queste righe finirebbero sullo
+stesso partecipante. La sezione «4D» coincide con «D» al quarto anno. Il
+controllo è `findHomonyms` (`app/lib/homonyms.ts`), usato da `closeSheet` nella
+transazione e dal pannello del foglio, che accanto a «chiudi» elenca i gruppi
+(«Morgana Giorgia, 4ª D (2 righe)»). Gli amministratori possono chiudere lo
+stesso (due studenti diversi con lo stesso nome) e vedono un avviso. Le righe
+vuote e quelle cifrate, che conservano solo le iniziali, non sono confrontate.
+
+La migrazione
 `20261205000000-sheet-empty-rows` ha aggiunto `nEmptyRows` e ricalcolato
 `nValidRows` dei fogli esistenti.
 
@@ -330,7 +344,7 @@ che riservava risultati e cancellazione a chi aveva caricato il PDF.
 
 | Stato | Righe | Metadati e permessi | Chi cambia stato |
 |---|---|---|---|
-| Aperto (`closed=false`, `locked=false`) | `editor` o superiore | `manager` del foglio | il responsabile può chiudere, se tutte le righe non vuote sono valide; le righe vuote vengono cancellate |
+| Aperto (`closed=false`, `locked=false`) | `editor` o superiore | `manager` del foglio | il responsabile può chiudere, se tutte le righe non vuote sono valide e non ci sono righe omonime nella stessa classe; le righe vuote vengono cancellate |
 | Chiuso (`closed=true`) | nessuno, nemmeno il responsabile | `manager` del foglio | il responsabile può riaprire; l'amministratore globale può bloccare |
 | Bloccato/finalizzato (`locked=true`) | solo amministratori globali | solo amministratori globali | solo l'amministratore globale può sbloccare |
 

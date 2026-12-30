@@ -11,7 +11,8 @@ import { myTimestamp, pluralize } from '../lib/util'
 import { schemas } from '../lib/schema'
 import { AnswerField, DateField } from '../lib/schema/fields'
 import { SHEET_CONTEST_KEY } from '../lib/olimanagerVenueSheetConfig'
-import { addCounters, nonEmptyRows, rowCounters, zeroCounters } from '../lib/rowCounters'
+import { addCounters, isEmptyRowData, nonEmptyRows, rowCounters, zeroCounters } from '../lib/rowCounters'
+import { describeHomonyms, findHomonyms, type Homonyms } from '../lib/homonyms'
 import GlobalMessage from './GlobalMessage'
 import RowHistory from './RowHistory'
 
@@ -142,7 +143,8 @@ export default function SheetInfo({sheet,data,profile}:{
               {anomalies > 0 && <AnomaliesExplanation schemaName={sheet.schema} />}
         </div>
         
-        <SheetConfigure sheet={currentSheet} profile={profile} sheetContainsErrors={sheetContainsErrors} />
+        <SheetConfigure sheet={currentSheet} profile={profile} sheetContainsErrors={sheetContainsErrors}
+            homonyms={findHomonyms(rows.filter(row => !isEmptyRowData(row.data)))} />
         {canSeeRowHistory && <div className="my-4">
             <Button variant="secondary" onClick={() => setShowRowHistory(show => !show)}>
                 {showRowHistory ? 'Nascondi lo storico delle righe' : 'Apri lo storico delle righe (cancellate e modificate)'}
@@ -395,10 +397,11 @@ function PanelEdit({sheet,profile,onClose}: {
     }
 }
 
-function SheetConfigure({sheet, profile, sheetContainsErrors}: {
+function SheetConfigure({sheet, profile, sheetContainsErrors, homonyms}: {
     sheet: Sheet
     profile: User | null
     sheetContainsErrors: boolean
+    homonyms: Homonyms[] // same rule as closeSheet
 }) {
     const router = useRouter()
     const [deleteSheet, {loading: deleting, error: deleteError, reset: deleteReset}] = useDeleteSheetMutation()
@@ -424,6 +427,7 @@ function SheetConfigure({sheet, profile, sheetContainsErrors}: {
     const closeBlockedReason = profile?.isAdmin ? ''
         : !canConfigureSheet ? 'solo un responsabile può chiudere il foglio'
         : nInvalidRows > 0 ? `per chiudere il foglio correggi o elimina ${pluralize(nInvalidRows, 'riga non valida', 'righe non valide')}`
+        : homonyms.length ? `per chiudere il foglio correggi o elimina i duplicati: righe omonime nella stessa classe (${describeHomonyms(homonyms)}); se sono studenti diversi, rivolgiti agli amministratori`
         : ''
     const countSheetAdmins = sheet.permissions.filter(p => p.role === 'manager').length
     const myEmail = profile?.email || ''
@@ -500,6 +504,8 @@ function SheetConfigure({sheet, profile, sheetContainsErrors}: {
                         chiudi
                         </Button>
                         {closeBlockedReason && <span className="text-sm text-gray-600">{closeBlockedReason}</span>}
+                        {profile?.isAdmin && homonyms.length > 0 && <span className="text-sm text-amber-700">
+                            ⚙ righe omonime nella stessa classe ({describeHomonyms(homonyms)}): Olimanager le prenderebbe per lo stesso studente</span>}
                     </td>
                 }
                 </tr></tbody>

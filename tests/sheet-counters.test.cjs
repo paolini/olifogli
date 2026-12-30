@@ -124,6 +124,7 @@ function fixture() {
       if (id.endsWith('/appLog')) return { appLog() {} };
       if (id === '@/app/lib/scanSheetOrder') return load('app/lib/scanSheetOrder.ts');
       if (id === '@/app/lib/rowCounters') return load('app/lib/rowCounters.ts');
+      if (id === '@/app/lib/homonyms') return load('app/lib/homonyms.ts');
       if (id === '@/app/lib/spool') return { async stageSpoolFile(dir, filename, data) {
         const file = { dir, filename, data, published: false, discarded: false };
         store.spool.push(file);
@@ -256,6 +257,22 @@ test('closeSheet refused because of invalid rows deletes nothing', async () => {
   await assert.rejects(f.call('closeSheet', { _id: f.sheetId }), /1 righe non valide/);
   assert.equal(f.store.rows.length, 4);
   assert.equal(f.sheet().closed, undefined);
+});
+
+test('closeSheet refuses homonyms in the same class to managers, not to admins', async () => {
+  const f = fixture();
+  f.store.users[0].isAdmin = false;
+  f.sheet().permissions = [{ email: 'admin@example.org', role: 'manager' }];
+  const student = { name: 'Giorgia', surname: 'Morgana', classYear: '4', classSection: 'D' };
+  for (const birthDate of ['04/03/2010', '11/12/2009'])
+    f.store.rows.push({ _id: new ObjectId(), sheetId: f.sheetId, error: '', anomalies: 0, data: { ...student, birthDate } });
+  Object.assign(f.sheet(), { nRows: 5, nValidRows: 5, nEmptyRows: 0 });
+  for (const row of f.store.rows) row.error = '';
+  await assert.rejects(f.call('closeSheet', { _id: f.sheetId }), /righe omonime nella stessa classe \(Morgana Giorgia, 4ª D \(2 righe\)\)/);
+  assert.equal(f.sheet().closed, undefined);
+  f.store.users[0].isAdmin = true;
+  assert.equal(await f.call('closeSheet', { _id: f.sheetId }), true);
+  assert.equal(f.sheet().closed, true);
 });
 
 test('validateRows is admin only and sets the counters from the rows read in the transaction', async () => {

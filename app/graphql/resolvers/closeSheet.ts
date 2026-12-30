@@ -2,6 +2,7 @@ import { getRowsCollection, getSheetsCollection, withTransaction } from '@/app/l
 import { appLog } from '@/app/lib/appLog'
 import { TOPICS, workbookUpdatedPayload } from '@/app/lib/pubsub'
 import { isEmptyRowData } from '@/app/lib/rowCounters'
+import { describeHomonyms, findHomonyms } from '@/app/lib/homonyms'
 import { Context } from '../types'
 import { get_authenticated_user, check_user_is_sheet_admin } from './utils'
 import { moveRowsToTrash } from './rowTrash'
@@ -39,8 +40,16 @@ export default async function closeSheet(_: unknown, args: { _id: ObjectId }, co
       )
     }
 
-    const emptyIds = (await rows.find({ sheetId: args._id }, { session, projection: { _id: 1, data: 1 } }).toArray())
-      .filter(row => isEmptyRowData(row.data)).map(row => row._id)
+    const sheetRows = await rows.find({ sheetId: args._id }, { session, projection: { _id: 1, data: 1, encrypted_data: 1 } }).toArray()
+    // Homonyms would be taken for the same student by Olimanager: one of them
+    // is usually a duplicate. Admins can close anyway (two real homonyms).
+    const homonyms = findHomonyms(sheetRows.filter(row => !isEmptyRowData(row.data)))
+    if (homonyms.length && !user.isAdmin) {
+      throw new Error(`Impossibile chiudere il foglio: righe omonime nella stessa classe (${describeHomonyms(homonyms)}). ` +
+        `Correggere o cancellare i duplicati; se sono studenti diversi, rivolgersi agli amministratori.`)
+    }
+
+    const emptyIds = sheetRows.filter(row => isEmptyRowData(row.data)).map(row => row._id)
     const deleted = emptyIds.length
       ? await moveRowsToTrash({ _id: { $in: emptyIds }, sheetId: args._id }, user.email, session)
       : []
