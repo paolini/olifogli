@@ -96,9 +96,12 @@ ricalcolata.
 Stati: `queued` → `preparing` → `running` → `completed`,
 `completed_with_errors` oppure `failed`. Un lavoro Olimanager il cui token non
 si può più rinnovare passa a `needs_login` (vedi sotto). Ogni item conserva stato, tentativi,
-esito, campi anagrafici diversi ed eventuale errore. Gli errori dei lavori
-restano negli item e non sovrascrivono `row.olimanager.error`, che riguarda i
-trasferimenti effettivi.
+esito, campi anagrafici diversi ed eventuale errore. Gli errori di
+**Crea/abbina partecipanti** e **Invia risultati**, che sono trasferimenti,
+vengono scritti anche in `row.olimanager.error` (senza toccare `updatedOn`: non
+è una modifica dell'utente), così la riga appare rossa nella tabella del foglio
+finché un trasferimento successivo riesce e lo azzera. Gli errori della
+**Verifica collegamenti** restano solo negli item.
 
 Il pannello dei lavori in background (⚙ nella barra in alto, solo
 amministratori; `OlimanagerJobStatus`) mostra lo stato del worker e i lavori in
@@ -109,7 +112,8 @@ lavoro ha uno stato colorato e i conteggi. **Dettagli** apre sotto il lavoro la
 tabella delle righe (foglio, cognome, esito ed errore), 100 alla volta, con i
 filtri «Tutte» e «Solo errori» (`olimanagerJobItems(failedOnly: true)`); il
 numero di errori nella riga del lavoro apre direttamente le righe fallite. Nella
-tabella del foglio le righe fallite non sono segnate.
+tabella del foglio le righe fallite di Crea/abbina e Invia risultati hanno la
+nuvola rossa.
 
 Quando Olimanager rifiuta una mutazione (risposta `OperationInfo`) di
 **Crea/abbina partecipanti** o **Invia risultati**, l'errore dell'item spiega il
@@ -285,6 +289,14 @@ il worker registra `row.olimanager.resultsUpdatedOn`, l'esito del lavoro e
 l'eventuale incremento di `sheet.nSyncedRows` nella stessa transazione. Righe già
 sincronizzate possono essere reinviate senza incrementare di nuovo il contatore.
 Errori e righe assenti non vengono marcati come sincronizzati.
+
+Nella tabella del foglio l'icona accanto alla validazione (`RowSyncIcon` in
+`app/components/TableRow.tsx`) mostra lo stato Olimanager della riga: nuvola
+verde piena se i risultati sono stati inviati (`resultsUpdatedOn`), nuvola
+ambra vuota se la riga è solo collegata a un partecipante, nuvola rossa con
+l'avviso se `row.olimanager.error` è valorizzato (l'ultimo Crea/abbina o Invia
+risultati sulla riga è fallito; il tooltip riporta il motivo). Il tooltip riporta lo stato,
+l'ID partecipante, il contest e la data dell'ultimo invio.
 
 Il confronto non è un controllo di versione atomico sul provider: una modifica
 remota tra la lettura e la mutation può ancora essere sovrascritta. Per eliminare

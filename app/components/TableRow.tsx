@@ -110,6 +110,7 @@ function RowSyncIcon({olimanager}: {olimanager?: OlimanagerRowData | null}) {
     const {participantId, contestId, error, resultsUpdatedOn} = olimanager
     if (!participantId && !error) return null
     const info = [
+        participantId && (resultsUpdatedOn ? 'Risultati inviati a Olimanager' : 'Collegata a Olimanager, risultati non inviati'),
         participantId && `ID partecipante o-s: ${participantId}`,
         contestId && `contest_id: ${contestId}`,
         participantId && `risultati inviati: ${resultsUpdatedOn ? myTimestamp(resultsUpdatedOn) : 'mai'}`,
@@ -120,7 +121,9 @@ function RowSyncIcon({olimanager}: {olimanager?: OlimanagerRowData | null}) {
             <CloudAlert size={16} aria-label={title} />
         </span>
     }
+    // Results sent: filled green cloud. Only linked: amber outline, so the two
+    // states differ in shape and not only in color.
     return <span className={`row-status-icon hide-print ${resultsUpdatedOn ? 'row-status-ok' : 'row-status-pending'}`} title={info}>
-        <Cloud size={16} aria-label={info} />
+        <Cloud size={16} aria-label={info} fill={resultsUpdatedOn ? 'currentColor' : 'none'} />
     </span>
 }

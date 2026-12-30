@@ -797,6 +797,7 @@ td.row-status-cell {
   color: #dc2626;
 }
 
+/* linked to Olimanager, results not sent yet: something still to do */
 .row-status-pending {
-  color: #9ca3af;
+  color: #d97706;
 }

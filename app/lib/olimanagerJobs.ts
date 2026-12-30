@@ -492,6 +492,14 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
                         }
                     }
                 }
+                if (job.operation === 'match_or_create_participants' || job.operation === 'update_results') {
+                    // A failed transfer is shown on the row (red cloud in the sheet table) until
+                    // a later transfer succeeds and clears it. Not a user edit: updatedOn stays.
+                    const failed = outcomes.filter(outcome => outcome.error)
+                    if (failed.length) await rows.bulkWrite(failed.map(({ item, error }) => ({ updateOne: {
+                        filter: { _id: item.rowId }, update: { $set: { 'olimanager.error': error! } },
+                    } })), { session })
+                }
                 await items.bulkWrite(outcomes.map(({ item, sheetId, error, check }) => ({ updateOne: {
                     filter: { _id: item._id, jobId: job._id, status: 'pending' },
                     update: { $set: { status: check && ['unmatched', 'absent', 'already_linked'].includes(check.result) ? 'skipped' : error ? 'failed' : 'succeeded', finishedAt: now(),

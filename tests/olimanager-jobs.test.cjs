@@ -423,7 +423,8 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
       result: 'results_conflict', error: 'Risultati remoti modificati', resultDifferences: differences,
     }) });
     const retained = await f.db.collection('rows').findOne({ _id: firstId });
-    assert.deepEqual(retained.olimanager, first.olimanager);
+    // The snapshot and the last sync stay; only the error of the conflict is added.
+    assert.deepEqual(retained.olimanager, { ...first.olimanager, error: 'Risultati remoti modificati' });
     assert.equal((await f.db.collection('rows').findOne({ _id: secondId })).olimanager.resultsSnapshot, undefined);
     assert.equal((await f.db.collection('rows').findOne({ _id: secondId })).olimanager.resultsUpdatedOn, undefined);
     assert.equal((await f.db.collection('sheets').findOne()).nSyncedRows, 1);
@@ -490,6 +491,9 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
     assert.ok(failed.rowId.equals(f.rows[1]._id));
     assert.equal(failed.checkResult, 'unverifiable');
     assert.match(failed.error, /^Anche la riga «Rossi» del foglio «Test» è collegata allo stesso partecipante Olimanager/);
+    const failedRow = await f.db.collection('rows').findOne({ _id: f.rows[1]._id });
+    assert.equal(failedRow.olimanager.error, failed.error);
+    assert.equal(failedRow.olimanager.participantId, undefined);
     assert.equal((await f.db.collection('olimanager_jobs').findOne()).status, 'completed_with_errors');
   });
 
@@ -505,7 +509,23 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
     const failed = await f.db.collection('olimanager_job_items').find({ status: 'failed' }).toArray();
     assert.deepEqual(failed.map(item => item.rowId.toString()).sort(), [f.rows[0]._id, f.rows[2]._id].map(String).sort());
     assert.ok(failed.every(item => item.participantId === '326' && /stesso partecipante Olimanager/.test(item.error)));
-    assert.equal((await f.db.collection('sheets').findOne()).nSyncedRows, 1);
+    // The error is shown on the rows, without counting as a user edit.
+    for (const row of f.rows) {
+      const saved = await f.db.collection('rows').findOne({ _id: row._id });
+      if (row._id.equals(f.rows[1]._id)) assert.equal(saved.olimanager.error, '');
+      else {
+        assert.match(saved.olimanager.error, /stesso partecipante Olimanager/);
+        assert.equal(saved.updatedOn?.getTime(), row.updatedOn?.getTime());
+      }
+    }
+    // A later successful transfer clears the error.
+    await f.db.collection('rows').updateOne({ _id: f.rows[2]._id }, { $set: { 'olimanager.participantId': '328' } });
+    await f.queueResults({ rowIds: [f.rows[2]._id] });
+    await f.run({ createInspector: async () => Object.assign(async () => assert.fail('Single rows must not be used'), {
+      many: async entries => entries.map(({ row }) => resultsSuccess(row)),
+    }) });
+    assert.equal((await f.db.collection('rows').findOne({ _id: f.rows[2]._id })).olimanager.error, '');
+    assert.equal((await f.db.collection('sheets').findOne()).nSyncedRows, 2);
   });
 
 });
