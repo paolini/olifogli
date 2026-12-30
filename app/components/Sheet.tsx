@@ -41,6 +41,7 @@ const _ = gql`
             nEmptyRows
             anomalies
             nSyncedRows
+            nOlimanagerErrors
             nScanJobs
             nScanSheetJobs
             closed

@@ -1,6 +1,7 @@
 import { ObjectId, type ClientSession, type Db, type Filter } from 'mongodb'
 import type { OlimanagerJob, OlimanagerJobItem, OlimanagerJobCredential, OlimanagerCheckResult, Row, RowHistoryEntry, Sheet, Workbook, User } from './models'
 import { rowHistoryEntry } from './rowHistory'
+import { recountOlimanagerErrors } from './rowCounters'
 import { appLog } from './appLog'
 
 export type Transaction = <T>(fn: (session: ClientSession) => Promise<T>) => Promise<T>
@@ -499,6 +500,8 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
                     if (failed.length) await rows.bulkWrite(failed.map(({ item, error }) => ({ updateOne: {
                         filter: { _id: item.rowId }, update: { $set: { 'olimanager.error': error! } },
                     } })), { session })
+                    // Errors set here and cleared by the transfers above, in the same transaction.
+                    await recountOlimanagerErrors(rows, sheets, outcomes.flatMap(({ sheetId }) => sheetId ? [sheetId] : []), session)
                 }
                 await items.bulkWrite(outcomes.map(({ item, sheetId, error, check }) => ({ updateOne: {
                     filter: { _id: item._id, jobId: job._id, status: 'pending' },

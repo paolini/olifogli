@@ -1366,6 +1366,8 @@ export type Sheet = {
   lockedOn?: Maybe<Scalars['Timestamp']['output']>;
   /** Righe con tutti i campi vuoti (mai valide). */
   nEmptyRows: Scalars['Int']['output'];
+  /** Righe con l'ultimo trasferimento Olimanager fallito (olimanager.error non vuoto); null prima della migrazione. */
+  nOlimanagerErrors?: Maybe<Scalars['Int']['output']>;
   /** Tutte le righe, comprese quelle vuote. */
   nRows: Scalars['Int']['output'];
   nScanJobs: Scalars['Int']['output'];
@@ -1892,7 +1894,7 @@ export type GetSheetQueryVariables = Exact<{
 }>;
 
 
-export type GetSheetQuery = { __typename?: 'Query', sheet?: { __typename?: 'Sheet', _id: ObjectId, name: string, schema: string, commonData: any, nRows: number, nValidRows: number, nEmptyRows: number, anomalies: number, nSyncedRows: number, nScanJobs: number, nScanSheetJobs: number, closed?: boolean | null, closedBy?: string | null, closedOn?: Date | null, locked?: boolean | null, lockedBy?: string | null, lockedOn?: Date | null, permissions: Array<{ __typename?: 'Permission', email: string, role: string }>, workbook: { __typename?: 'Workbook', _id?: ObjectId | null, name?: string | null, commonData?: any | null } } | null };
+export type GetSheetQuery = { __typename?: 'Query', sheet?: { __typename?: 'Sheet', _id: ObjectId, name: string, schema: string, commonData: any, nRows: number, nValidRows: number, nEmptyRows: number, anomalies: number, nSyncedRows: number, nOlimanagerErrors?: number | null, nScanJobs: number, nScanSheetJobs: number, closed?: boolean | null, closedBy?: string | null, closedOn?: Date | null, locked?: boolean | null, lockedBy?: string | null, lockedOn?: Date | null, permissions: Array<{ __typename?: 'Permission', email: string, role: string }>, workbook: { __typename?: 'Workbook', _id?: ObjectId | null, name?: string | null, commonData?: any | null } } | null };
 
 export type GetRowsQueryVariables = Exact<{
   sheetId: Scalars['ObjectId']['input'];
@@ -2264,7 +2266,7 @@ export type GetSheetsQueryVariables = Exact<{
 }>;
 
 
-export type GetSheetsQuery = { __typename?: 'Query', sheets: Array<{ __typename?: 'Sheet', _id: ObjectId, name: string, schema: string, commonData: any, updatedAt?: Date | null, nRows: number, nValidRows: number, nEmptyRows: number, nSyncedRows: number, anomalies: number, nScanJobs: number, nScanSheetJobs: number, closed?: boolean | null, locked?: boolean | null, permissions: Array<{ __typename?: 'Permission', email: string, role: string }> }> };
+export type GetSheetsQuery = { __typename?: 'Query', sheets: Array<{ __typename?: 'Sheet', _id: ObjectId, name: string, schema: string, commonData: any, updatedAt?: Date | null, nRows: number, nValidRows: number, nEmptyRows: number, nSyncedRows: number, nOlimanagerErrors?: number | null, anomalies: number, nScanJobs: number, nScanSheetJobs: number, closed?: boolean | null, locked?: boolean | null, permissions: Array<{ __typename?: 'Permission', email: string, role: string }> }> };
 
 export type GetWorkbookTimeDistributionReportQueryVariables = Exact<{
   workbookId: Scalars['ObjectId']['input'];
@@ -4301,6 +4303,7 @@ export const GetSheetDocument = gql`
     nEmptyRows
     anomalies
     nSyncedRows
+    nOlimanagerErrors
     nScanJobs
     nScanSheetJobs
     closed
@@ -6094,6 +6097,7 @@ export const GetSheetsDocument = gql`
     nValidRows
     nEmptyRows
     nSyncedRows
+    nOlimanagerErrors
     anomalies
     nScanJobs
     nScanSheetJobs
@@ -7733,6 +7737,7 @@ export type SheetResolvers<ContextType = any, ParentType extends ResolversParent
   lockedBy?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   lockedOn?: Resolver<Maybe<ResolversTypes['Timestamp']>, ParentType, ContextType>;
   nEmptyRows?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  nOlimanagerErrors?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   nRows?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   nScanJobs?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   nScanSheetJobs?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;

@@ -19,7 +19,7 @@ function load(file, dependencies = {}) {
   return exports;
 }
 const appLogs = [];
-const core = load('app/lib/olimanagerJobs.ts', { './rowHistory': load('app/lib/rowHistory.ts'), './appLog': { appLog: (event, fields, options) => appLogs.push({ event, fields, options }) } });
+const core = load('app/lib/olimanagerJobs.ts', { './rowHistory': load('app/lib/rowHistory.ts'), './rowCounters': load('app/lib/rowCounters.ts'), './appLog': { appLog: (event, fields, options) => appLogs.push({ event, fields, options }) } });
 
 test('queue rejects non-admin users and empty selections before accessing MongoDB', async () => {
   const db = { collection() { assert.fail('Unexpected database access'); } };
@@ -494,6 +494,7 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
     const failedRow = await f.db.collection('rows').findOne({ _id: f.rows[1]._id });
     assert.equal(failedRow.olimanager.error, failed.error);
     assert.equal(failedRow.olimanager.participantId, undefined);
+    assert.equal((await f.db.collection('sheets').findOne()).nOlimanagerErrors, 1);
     assert.equal((await f.db.collection('olimanager_jobs').findOne()).status, 'completed_with_errors');
   });
 
@@ -518,6 +519,7 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
         assert.equal(saved.updatedOn?.getTime(), row.updatedOn?.getTime());
       }
     }
+    assert.equal((await f.db.collection('sheets').findOne()).nOlimanagerErrors, 2);
     // A later successful transfer clears the error.
     await f.db.collection('rows').updateOne({ _id: f.rows[2]._id }, { $set: { 'olimanager.participantId': '328' } });
     await f.queueResults({ rowIds: [f.rows[2]._id] });
@@ -525,6 +527,7 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
       many: async entries => entries.map(({ row }) => resultsSuccess(row)),
     }) });
     assert.equal((await f.db.collection('rows').findOne({ _id: f.rows[2]._id })).olimanager.error, '');
+    assert.equal((await f.db.collection('sheets').findOne()).nOlimanagerErrors, 1);
     assert.equal((await f.db.collection('sheets').findOne()).nSyncedRows, 2);
   });
 

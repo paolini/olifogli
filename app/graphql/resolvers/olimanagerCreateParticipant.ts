@@ -3,6 +3,7 @@ import { schemas } from "@/app/lib/schema";
 import { Context } from "../types";
 import { check_admin, get_authenticated_user } from "./utils";
 import { getRowsCollection, getSheetsCollection, getWorkbooksCollection } from "@/app/lib/mongodb";
+import { recountOlimanagerErrors } from "@/app/lib/rowCounters";
 import { Collection, ObjectId, WithoutId } from "mongodb";
 import { OlimanagerApi } from "./olimanagerApi";
 import { Row, Sheet, Workbook } from "@/app/lib/models";
@@ -98,6 +99,8 @@ export default async function olimanagerCreateParticipant(
       results.push({success: false, error: errorMessage})
     }
   }  
+  // olimanager.error has been set or cleared on the rows: update the sheet counter.
+  await recountOlimanagerErrors(rows, sheets, await rows.distinct('sheetId', { _id: { $in: finalRowIds } }))
 
   return results
 }

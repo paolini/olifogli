@@ -15,7 +15,7 @@ function fixture({ admin = true, remoteFailure = false, scopeDenied = false, fin
     classYear: '2', classSection: 'A', variant: '211', score: '5', shirt_size: 'M' } };
   const sheet = { _id: sheetId, workbookId, schema: 'test', name: 'Test', locked: finalized, closed: true, commonData: {} };
   const rows = { async findOne() { return row; }, async updateOne(filter, update) { calls.writes.push(update); },
-    async updateMany(filter, update) { calls.writes.push(update); } };
+    async updateMany(filter, update) { calls.writes.push(update); }, async distinct() { return []; } };
   const db = {
     async getUsersCollection() { return { async findOne() { return { _id: new ObjectId(), email: 'admin@example.invalid', isAdmin: admin }; } }; },
     async getRowsCollection() { calls.domain++; return rows; },
@@ -39,6 +39,7 @@ function fixture({ admin = true, remoteFailure = false, scopeDenied = false, fin
       if (id === 'mongodb') return require(id);
       if (id === '@/app/lib/mongodb') return db;
       if (id === '@/app/lib/schema') return { schemas };
+      if (id === '@/app/lib/rowCounters') return load('app/lib/rowCounters.ts');
       if (id === './utils') return load('app/graphql/resolvers/utils.ts');
       if (id === 'apollo-server-errors') return require(id);
       if (id === './olimanagerApi') return load('app/graphql/resolvers/olimanagerApi.ts');

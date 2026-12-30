@@ -19,6 +19,7 @@ export default async function addSheets (_: unknown, { sheets }: MutationAddShee
             nEmptyRows: 0,
             anomalies: 0,
             nSyncedRows: 0,
+            nOlimanagerErrors: 0,
             nScanJobs: 0,
             nScanSheetJobs: 0,
             ...sheet,

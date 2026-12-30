@@ -115,7 +115,7 @@ verità; qui ne è riassunto il ruolo.
 | `omr_workers` | Segnale di presenza dei worker archiomr, scritto da `oliscan` e `olisheet` (vedi [omr.md](omr.md)) |
 
 I contatori di `sheets` (`nRows`, `nValidRows`, `nEmptyRows`, `nSyncedRows`,
-`anomalies`, `nScanJobs`, `nScanSheetJobs`) sono aggiornati nella stessa
+`nOlimanagerErrors`, `anomalies`, `nScanJobs`, `nScanSheetJobs`) sono aggiornati nella stessa
 transazione che modifica le righe o i lavori collegati. Il contributo di ogni
 riga è calcolato da `rowCounters` (`app/lib/rowCounters.ts`), usato da tutti i
 resolver che modificano righe; `COUNTER_ACCUMULATORS` applica le stesse regole
@@ -140,6 +140,20 @@ nella stessa transazione in cui chiude il foglio: passano da `moveRowsToTrash`,
 quindi restano nello storico delle righe e si possono ripristinare. La migrazione
 `20261205000000-sheet-empty-rows` ha aggiunto `nEmptyRows` e ricalcolato
 `nValidRows` dei fogli esistenti.
+
+**Errori Olimanager.** `nOlimanagerErrors` conta le righe con
+`olimanager.error` non vuoto, cioè con l'ultimo trasferimento a Olimanager
+fallito (nuvola rossa nella tabella del foglio). Oltre che da `rowCounters`,
+come gli altri, è aggiornato dove l'errore viene scritto fuori da quei percorsi:
+il worker (`olimanagerJobs.ts`, nella transazione che salva gli esiti) e i
+resolver `olimanagerUpdateExtraFields` e `olimanagerCreateParticipant`, che lo
+ricalcolano dalle righe dei fogli coinvolti con `recountOlimanagerErrors`.
+L'elenco dei fogli lo mostra agli amministratori nella colonna «errori o-s»,
+nascosta di default come «sincronizzate» (in rosso se maggiore di zero; sempre
+nel CSV); il pannello del foglio indica
+«N errori Olimanager» calcolandoli dalle righe caricate. Nello schema GraphQL il
+campo è nullable: vale `null` sui fogli che la migrazione
+`20261230000000-sheet-olimanager-errors` non ha ancora aggiornato.
 
 Le cancellazioni di righe e fogli
 passano da `moveRowsToTrash`/`moveSheetsToTrash` (`rowTrash.ts`), che leggono le

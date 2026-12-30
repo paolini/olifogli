@@ -295,7 +295,10 @@ Nella tabella del foglio l'icona accanto alla validazione (`RowSyncIcon` in
 verde piena se i risultati sono stati inviati (`resultsUpdatedOn`), nuvola
 ambra vuota se la riga è solo collegata a un partecipante, nuvola rossa con
 l'avviso se `row.olimanager.error` è valorizzato (l'ultimo Crea/abbina o Invia
-risultati sulla riga è fallito; il tooltip riporta il motivo). Il tooltip riporta lo stato,
+risultati sulla riga è fallito; il tooltip riporta il motivo). Il numero di
+queste righe è il contatore `sheet.nOlimanagerErrors`, aggiornato nella stessa
+transazione e mostrato nell'elenco dei fogli (colonna «errori o-s»); vedi
+[architettura.md](architettura.md). Il tooltip riporta lo stato,
 l'ID partecipante, il contest e la data dell'ultimo invio.
 
 Il confronto non è un controllo di versione atomico sul provider: una modifica

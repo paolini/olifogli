@@ -113,6 +113,7 @@ export default function SheetInfo({sheet,data,profile}:{
     const { nRows, nValidRows: n_valid_rows, nEmptyRows: n_empty_rows, anomalies } = (rows ?? []).reduce((total, row) =>
         addCounters(total, rowCounters({ data: row.data, error: row.error ?? '', anomalies: row.anomalies })), zeroCounters())
     const currentSheet = { ...sheet, nRows, nValidRows: n_valid_rows, nEmptyRows: n_empty_rows, anomalies }
+    const n_olimanager_errors = (rows ?? []).filter(row => row.olimanager?.error).length
 
     if (rows === undefined) return <Loading />
     const sheetContainsErrors = !!(data?.rows.filter(row => row.error!=='').length)
@@ -128,8 +129,12 @@ export default function SheetInfo({sheet,data,profile}:{
               {n_empty_rows > 0 && <>{' • '}<span><b>{pluralize(n_empty_rows, "vuota", "vuote")}</b></span></>}
               {anomalies > 0 && <>{' • '}<span><b>{pluralize(anomalies, "anomalia", "anomalie")}</b></span></>}
               {n_valid_rows < rows.length - n_empty_rows && <>{' • '}<span>non è possibile chiudere il foglio</span></>}
+              {profile?.isAdmin && n_olimanager_errors > 0 && <>{' • '}<span className="text-red-700"
+                title="Righe con l'ultimo trasferimento a Olimanager fallito: nuvola rossa nella tabella, motivo nel tooltip">
+                <b>{pluralize(n_olimanager_errors, "errore", "errori")} Olimanager</b></span></>}
               <br />
-              {(sheet.nRows !== rows.length || sheet.nValidRows !== n_valid_rows || sheet.nEmptyRows !== n_empty_rows) && profile?.isAdmin && <>
+              {(sheet.nRows !== rows.length || sheet.nValidRows !== n_valid_rows || sheet.nEmptyRows !== n_empty_rows ||
+                (sheet.nOlimanagerErrors != null && sheet.nOlimanagerErrors !== n_olimanager_errors)) && profile?.isAdmin && <>
                 <span className="error">attenzione: dati disallineati: </span>
                 <Button disabled={recounting} onClick={() => syncNormalizedData()}>⚙ Sincronizza</Button>
                 <br /></>}

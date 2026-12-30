@@ -219,6 +219,8 @@ type Sheet {
   """Righe con tutti i campi vuoti (mai valide)."""
   nEmptyRows: Int!
   nSyncedRows: Int!
+  "Righe con l'ultimo trasferimento Olimanager fallito (olimanager.error non vuoto); null prima della migrazione."
+  nOlimanagerErrors: Int
   anomalies: Int!
   nScanJobs: Int!
   nScanSheetJobs: Int!

@@ -56,7 +56,7 @@ const DECRYPT_SHEETS = gql`
 `
 
 // Columns hidden until the user shows them (name, counters, configuration).
-const DEFAULT_HIDDEN_COLUMNS = ['__name', SHEET_CONTEST_KEY, '##anomalies', '##nScanJobs', '##nScanSheetJobs', '##nSyncedRows', '__updatedAt']
+const DEFAULT_HIDDEN_COLUMNS = ['__name', SHEET_CONTEST_KEY, '##anomalies', '##nScanJobs', '##nScanSheetJobs', '##nSyncedRows', '##nOlimanagerErrors', '__updatedAt']
 
 // Fino a questo numero di fogli l'elenco non mostra la barra dei filtri.
 const COMPACT_MAX_SHEETS = 10
@@ -136,6 +136,10 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
         number('##nScanJobs', 'scansioni', sheet => sheet.nScanJobs),
         number('##nScanSheetJobs', 'scan sheets', sheet => sheet.nScanSheetJobs),
         ...(profile?.isAdmin ? [{ ...number('##nSyncedRows', 'sincronizzate', sheet => sheet.nSyncedRows), render: (sheet: Sheet) => sheet.nSyncedRows ?? '?' }] : []),
+        // Rows whose last Olimanager transfer failed (red cloud in the sheet table).
+        ...(profile?.isAdmin ? [{ ...number('##nOlimanagerErrors', 'errori o-s', sheet => sheet.nOlimanagerErrors),
+            render: (sheet: Sheet) => sheet.nOlimanagerErrors == null ? '?'
+                : sheet.nOlimanagerErrors > 0 ? <b className="text-red-700">{sheet.nOlimanagerErrors}</b> : 0 }] : []),
         { key: '__updatedAt', header: 'aggiornato', value: sheet => sheet.updatedAt ? new Date(sheet.updatedAt).getTime() : null,
             render: sheet => sheet.updatedAt ? myTimestamp(sheet.updatedAt) : '' },
         // Only the icon; the state in words is its tooltip, and what the filter matches.
@@ -178,7 +182,7 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
 
     function downloadCSV() {
         const headers = ['Nome', 'Schema', ...columns, 'righe', 'valide', 'vuote', 'anomalie', 'scansioni', 'scan sheets'];
-        if (profile?.isAdmin) headers.push('sincronizzate');
+        if (profile?.isAdmin) headers.push('sincronizzate', 'errori o-s');
         headers.push('aggiornato', 'stato');
 
         const data = filteredSheets.map(sheet => ({
@@ -191,7 +195,7 @@ export default function Sheets({ sheets, profile, workbookId, refetch, adminActi
             'anomalie': sheet.anomalies,
             'scansioni': sheet.nScanJobs,
             'scan sheets': sheet.nScanSheetJobs,
-            ...(profile?.isAdmin ? {'sincronizzate': sheet.nSyncedRows ?? '?'} : {}),
+            ...(profile?.isAdmin ? {'sincronizzate': sheet.nSyncedRows ?? '?', 'errori o-s': sheet.nOlimanagerErrors ?? '?'} : {}),
             'aggiornato': sheet.updatedAt ? myTimestamp(sheet.updatedAt) : '',
             'stato': sheet.locked ? 'finalizzato' : sheet.closed ? 'chiuso' : 'aperto'
         }));

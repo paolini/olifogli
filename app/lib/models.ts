@@ -74,6 +74,7 @@ export type Sheet = {
     nValidRows: number // Numero di righe valide con error='' e non vuote (denormalizzato, gestito con transazioni)
     nEmptyRows: number // Numero di righe con tutti i campi vuoti, mai valide (denormalizzato, gestito con transazioni)
     nSyncedRows: number // Numero di righe sincronizzate con Olimanager (denormalizzato, gestito con transazioni)
+    nOlimanagerErrors: number // Numero di righe con l'ultimo trasferimento Olimanager fallito, olimanager.error (denormalizzato)
     anomalies: number // Numero totale di anomalie nelle righe valide (denormalizzato, gestito con transazioni)
     nScanJobs: number // Numero di ScanJobs associati a questo foglio (denormalizzato, gestito con transazioni)
     nScanSheetJobs: number // Numero di ScanSheetJobs associati a questo foglio (denormalizzato, gestito con transazioni)

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Verifica (e con --fix corregge) i contatori denormalizzati dei fogli:
-// nRows, nValidRows, nEmptyRows, nSyncedRows, anomalies (dalle righe) e nScanJobs,
+// nRows, nValidRows, nEmptyRows, nSyncedRows, nOlimanagerErrors, anomalies (dalle righe) e nScanJobs,
 // nScanSheetJobs (dai lavori di scansione e di generazione dei fogli).
 // Le stesse regole di conteggio sono in app/lib/rowCounters.ts (rowCounters,
 // COUNTER_ACCUMULATORS, usato dalla mutation recountSheet).
@@ -25,7 +25,7 @@ if (!MONGODB_URI) {
 const args = process.argv.slice(2);
 const shouldFix = args.includes('--fix') || args.includes('-f');
 
-const COUNTERS = ['nRows', 'nValidRows', 'nEmptyRows', 'nSyncedRows', 'anomalies', 'nScanJobs', 'nScanSheetJobs'];
+const COUNTERS = ['nRows', 'nValidRows', 'nEmptyRows', 'nSyncedRows', 'nOlimanagerErrors', 'anomalies', 'nScanJobs', 'nScanSheetJobs'];
 
 // Riga vuota: tutti i campi di data vuoti o di soli spazi; mai valida.
 const EMPTY_ROW_EXPR = { $allElementsTrue: [{ $map: {
@@ -55,6 +55,7 @@ async function main() {
       nValidRows: { $sum: { $cond: [{ $and: [{ $eq: [{ $ifNull: ['$error', ''] }, ''] }, { $not: [EMPTY_ROW_EXPR] }] }, 1, 0] } },
       nEmptyRows: { $sum: { $cond: [EMPTY_ROW_EXPR, 1, 0] } },
       nSyncedRows: { $sum: { $cond: [{ $ifNull: ['$olimanager.resultsUpdatedOn', false] }, 1, 0] } },
+      nOlimanagerErrors: { $sum: { $cond: [{ $in: [{ $ifNull: ['$olimanager.error', ''] }, ['', null]] }, 0, 1] } },
       anomalies: { $sum: { $ifNull: ['$anomalies', 0] } },
     } }]);
     const scanJobs = await countBySheet(db.collection('scan_jobs'), [{ $group: { _id: '$sheetId', n: { $sum: 1 } } }]);
@@ -75,6 +76,7 @@ async function main() {
         nValidRows: rows?.nValidRows ?? 0,
         nEmptyRows: rows?.nEmptyRows ?? 0,
         nSyncedRows: rows?.nSyncedRows ?? 0,
+        nOlimanagerErrors: rows?.nOlimanagerErrors ?? 0,
         anomalies: rows?.anomalies ?? 0,
         nScanJobs: scanJobs.get(id)?.n ?? 0,
         nScanSheetJobs: scanSheetJobs.get(id)?.n ?? 0,
