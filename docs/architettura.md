@@ -132,7 +132,10 @@ di validità sulle righe vuote), nel pannello informazioni, nell'elenco dei fogl
 (colonna «vuote», anche nel CSV) e nella rubrica Olimanager, dove `nRows` di
 `OlimanagerAddressBookSheet` è già al netto delle righe vuote. Per chiudere un
 foglio basta che tutte le righe non vuote siano valide
-(`nValidRows === nRows - nEmptyRows`). `closeSheet` cancella le righe vuote
+(`nValidRows === nRows - nEmptyRows`). Il pannello del foglio calcola i conteggi
+dalle righe caricate, non dai contatori di `getSheet`, che le modifiche alle
+righe non ricaricano; accanto al pulsante «chiudi» disabilitato c'è il motivo.
+`closeSheet` cancella le righe vuote
 nella stessa transazione in cui chiude il foglio: passano da `moveRowsToTrash`,
 quindi restano nello storico delle righe e si possono ripristinare. La migrazione
 `20261205000000-sheet-empty-rows` ha aggiunto `nEmptyRows` e ricalcolato

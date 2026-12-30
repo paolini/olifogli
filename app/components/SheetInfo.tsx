@@ -11,7 +11,7 @@ import { myTimestamp, pluralize } from '../lib/util'
 import { schemas } from '../lib/schema'
 import { AnswerField, DateField } from '../lib/schema/fields'
 import { SHEET_CONTEST_KEY } from '../lib/olimanagerVenueSheetConfig'
-import { rowCounters } from '../lib/rowCounters'
+import { addCounters, nonEmptyRows, rowCounters, zeroCounters } from '../lib/rowCounters'
 import GlobalMessage from './GlobalMessage'
 import RowHistory from './RowHistory'
 
@@ -108,10 +108,12 @@ export default function SheetInfo({sheet,data,profile}:{
     const canSeeRowHistory = !!profile?.isAdmin || canEdit
     const canRestoreRowHistory = !!profile?.isAdmin || (canEdit && !sheet.closed && !sheet.locked)
     const rows = data?.rows
-    const counts = (rows ?? []).map(row => rowCounters({ data: row.data, error: row.error ?? '', anomalies: row.anomalies }))
-    const n_valid_rows = counts.filter(c => c.nValidRows).length
-    const n_empty_rows = counts.filter(c => c.nEmptyRows).length
-    
+    // Counted from the loaded rows: the counters in `sheet` are not refetched
+    // at every row change, so they may be out of date while the page is open.
+    const { nRows, nValidRows: n_valid_rows, nEmptyRows: n_empty_rows, anomalies } = (rows ?? []).reduce((total, row) =>
+        addCounters(total, rowCounters({ data: row.data, error: row.error ?? '', anomalies: row.anomalies })), zeroCounters())
+    const currentSheet = { ...sheet, nRows, nValidRows: n_valid_rows, nEmptyRows: n_empty_rows, anomalies }
+
     if (rows === undefined) return <Loading />
     const sheetContainsErrors = !!(data?.rows.filter(row => row.error!=='').length)
 
@@ -124,7 +126,7 @@ export default function SheetInfo({sheet,data,profile}:{
               {' • '}
               <span><b>{pluralize(n_valid_rows, "valida", "valide")}</b></span>
               {n_empty_rows > 0 && <>{' • '}<span><b>{pluralize(n_empty_rows, "vuota", "vuote")}</b></span></>}
-              {sheet.anomalies > 0 && <>{' • '}<span><b>{pluralize(sheet.anomalies, "anomalia", "anomalie")}</b></span></>}
+              {anomalies > 0 && <>{' • '}<span><b>{pluralize(anomalies, "anomalia", "anomalie")}</b></span></>}
               {n_valid_rows < rows.length - n_empty_rows && <>{' • '}<span>non è possibile chiudere il foglio</span></>}
               <br />
               {(sheet.nRows !== rows.length || sheet.nValidRows !== n_valid_rows || sheet.nEmptyRows !== n_empty_rows) && profile?.isAdmin && <>
@@ -132,10 +134,10 @@ export default function SheetInfo({sheet,data,profile}:{
                 <Button disabled={recounting} onClick={() => syncNormalizedData()}>⚙ Sincronizza</Button>
                 <br /></>}
               <Error error={recountError} dismiss={recountReset} />
-              {sheet.anomalies > 0 && <AnomaliesExplanation schemaName={sheet.schema} />}
+              {anomalies > 0 && <AnomaliesExplanation schemaName={sheet.schema} />}
         </div>
         
-        <SheetConfigure sheet={sheet} profile={profile} sheetContainsErrors={sheetContainsErrors} />
+        <SheetConfigure sheet={currentSheet} profile={profile} sheetContainsErrors={sheetContainsErrors} />
         {canSeeRowHistory && <div className="my-4">
             <Button variant="secondary" onClick={() => setShowRowHistory(show => !show)}>
                 {showRowHistory ? 'Nascondi lo storico delle righe' : 'Apri lo storico delle righe (cancellate e modificate)'}
@@ -412,6 +414,12 @@ function SheetConfigure({sheet, profile, sheetContainsErrors}: {
     const canConfigureSheet = profile?.isAdmin || (profile && sheet.permissions.some(p => (p.email && p.email === profile.email) && p.role === 'manager'))
 
     const schema = schemas[sheet.schema]
+    // Same conditions as the closeSheet resolver.
+    const nInvalidRows = nonEmptyRows(sheet) - sheet.nValidRows
+    const closeBlockedReason = profile?.isAdmin ? ''
+        : !canConfigureSheet ? 'solo un responsabile può chiudere il foglio'
+        : nInvalidRows > 0 ? `per chiudere il foglio correggi o elimina ${pluralize(nInvalidRows, 'riga non valida', 'righe non valide')}`
+        : ''
     const countSheetAdmins = sheet.permissions.filter(p => p.role === 'manager').length
     const myEmail = profile?.email || ''
 
@@ -483,9 +491,10 @@ function SheetConfigure({sheet, profile, sheetContainsErrors}: {
                     </td>
                 }
                 { open &&
-                    <td><Button className="mx-4" variant="danger" disabled={!(canConfigureSheet && sheet.nValidRows === sheet.nRows - sheet.nEmptyRows || profile?.isAdmin)} onClick={doCloseSheet}>
+                    <td><Button className="mx-4" variant="danger" disabled={closing || !!closeBlockedReason} onClick={doCloseSheet}>
                         chiudi
                         </Button>
+                        {closeBlockedReason && <span className="text-sm text-gray-600">{closeBlockedReason}</span>}
                     </td>
                 }
                 </tr></tbody>

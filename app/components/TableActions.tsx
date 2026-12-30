@@ -135,7 +135,8 @@ type TableActionContext = TableActionInput & {
 }
 
 export function useTableActionsContext({profile, sheet, schema, checkboxesState, setCheckboxesState, userHasSheetAdminPrivileges, tableState, setTableState, csvDownload, setCsvImport, edit, standardAnswers}: TableActionInput): TableActionContext {
-  const [deleteRows, { loading: deleteLoading }] = useDeleteRowsMutation()
+  // Refetched here too, in case the rowsDeleted subscription is not connected.
+  const [deleteRows, { loading: deleteLoading }] = useDeleteRowsMutation({ refetchQueries: ['GetRows', 'getSheet'] })
   // The restored rows come back with the refetch (and with sheetUpdated).
   const [restoreRowHistory, { loading: restoring }] = useRestoreRowHistoryMutation({ refetchQueries: ['GetRows', 'getSheet'] })
   const [deletedRows, setDeletedRows] = useState<{ historyIds: ObjectId[] } | null>(null)

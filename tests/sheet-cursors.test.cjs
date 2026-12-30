@@ -52,6 +52,7 @@ async function fixture(t, initial, { profile = null, sheet: sheetFields = {} } =
         }
         return { data: cursorData };
       },
+      useApolloClient: () => ({ refetchQueries: async () => [] }),
       useSubscription(query, options) {
         subscriptions.push(options);
         if (query.includes('OnCursorChanged')) cursorSubscription = options;

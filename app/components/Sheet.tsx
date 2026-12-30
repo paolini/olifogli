@@ -1,6 +1,6 @@
 import { logDiagnostic } from '../lib/logging'
 import { useState, useEffect } from 'react'
-import { gql, useQuery, useSubscription } from '@apollo/client'
+import { gql, useApolloClient, useQuery, useSubscription } from '@apollo/client'
 import { csvBlob, unparseCsv } from '../lib/csv'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ObjectId } from 'bson'
@@ -171,6 +171,7 @@ function SheetBody({sheet,profile}: {
 }) {
     const searchParams = useSearchParams();
     const router = useRouter();
+    const apolloClient = useApolloClient();
     const tabParam = searchParams.get('tab');
     const validTabs = ['info','table', 'standardAnswers', 'scans', 'edit'] as const;
     type TabType = typeof validTabs[number];
@@ -385,6 +386,11 @@ function SheetBody({sheet,profile}: {
     // Aggiorna la query string quando cambia il tab
     function setTab(newTab: typeof validTabs[number]) {
         setTabState(newTab);
+        // Row changes do not refetch the sheet: update its counters for the panel.
+        if (newTab === 'info') {
+            apolloClient.refetchQueries({ include: ['getSheet'] })
+                .catch(err => logDiagnostic('app/components/Sheet.counters_refetch_error', err, 'warn'))
+        }
         const params = new URLSearchParams(Array.from(searchParams.entries()));
         params.set('tab', newTab);
         router.replace('?' + params.toString(), { scroll: false });
