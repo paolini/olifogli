@@ -239,6 +239,29 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
             { level: status === 'failed' ? 'warn' : 'info', userId: job!.createdBy })
     }
     function checkStop() { if (options.shouldStop?.()) throw new WorkerStopped() }
+    // Two rows linked to the same participant are a duplicate (Olimanager
+    // matches a student by name, class year and section or birth date): such
+    // a link is never created, and rows already sharing one are not processed.
+    // Duplicates come from the same school, hence from the sheets of the job.
+    const duplicateError = (other: Pick<Row, 'data'> | null | undefined, sheetName: string | undefined) =>
+        `Anche ${other?.data?.surname ? `la riga «${other.data.surname}»` : 'un’altra riga'}${sheetName ? ` del foglio «${sheetName}»` : ''} è collegata allo stesso partecipante Olimanager: probabile duplicato, correggere le righe prima di procedere.`
+    async function sharedLinks(entries: Row[]): Promise<Map<string, string>> {
+        const linked = entries.filter(row => row.olimanager?.participantId)
+        const errors = new Map<string, string>()
+        if (!linked.length) return errors
+        const others = await rows.find({ sheetId: { $in: job!.affectedSheetIds },
+            'olimanager.participantId': { $in: [...new Set(linked.map(row => row.olimanager!.participantId!))] } },
+        { projection: { _id: 1, sheetId: 1, 'data.surname': 1, olimanager: 1 } }).toArray()
+        const names = new Map((await sheets.find({ _id: { $in: unique(others.map(row => row.sheetId)) } }, { projection: { name: 1 } }).toArray())
+            .map(sheet => [sheet._id.toString(), sheet.name]))
+        for (const row of linked) {
+            const { participantId, contestId } = row.olimanager!
+            const other = others.find(candidate => !candidate._id.equals(row._id) && candidate.olimanager?.participantId === participantId &&
+                (!contestId || !candidate.olimanager?.contestId || candidate.olimanager.contestId === contestId))
+            if (other) errors.set(row._id.toString(), duplicateError(other, names.get(other.sheetId.toString())))
+        }
+        return errors
+    }
     // After the rows, encrypt or decrypt the row history of the reserved sheets
     // (old versions and deleted rows), with the same key. Returns the failures.
     async function cryptRowHistory(): Promise<number> {
@@ -358,6 +381,17 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
             // A row that needs a new login stays pending; the others are saved first.
             let loginError: string | undefined
             if (inspect && ready.length) {
+                const duplicates = await sharedLinks(ready.map(entry => entry.row))
+                for (let i = ready.length - 1; i >= 0; i--) {
+                    const error = duplicates.get(ready[i].row._id.toString())
+                    if (!error) continue
+                    const { item, row } = ready[i]
+                    outcomes.push({ item, sheetId: row.sheetId, error,
+                        check: { result: 'unverifiable', error, participantId: row.olimanager?.participantId } })
+                    ready.splice(i, 1)
+                }
+            }
+            if (inspect && ready.length) {
                 const keepAlive = () => transaction(session => checkpoint(session))
                 await keepAlive()
                 const checks: OlimanagerCheckResult[] = []
@@ -405,9 +439,20 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
                     }
                 }
                 if (job.operation === 'match_or_create_participants') {
-                    for (const { item, check, error } of outcomes) {
+                    for (const outcome of outcomes) {
+                        const { item, check, error } = outcome
                         if (!error && check && ['created', 'linked'].includes(check.result)) {
                             if (!check.participantId || !check.contestId) throw new Error('Collegamento Olimanager incompleto.')
+                            // Also sees the links saved earlier in this transaction.
+                            const other = await rows.findOne({ _id: { $ne: item.rowId }, sheetId: { $in: job.affectedSheetIds },
+                                'olimanager.participantId': check.participantId, 'olimanager.contestId': { $in: [check.contestId, null] } },
+                            { session, projection: { sheetId: 1, 'data.surname': 1 } })
+                            if (other) {
+                                const sheet = await sheets.findOne({ _id: other.sheetId }, { session, projection: { name: 1 } })
+                                outcome.error = duplicateError(other, sheet?.name)
+                                outcome.check = { ...check, result: 'unverifiable', error: outcome.error }
+                                continue
+                            }
                             // Replacing an existing link keeps the previous version in the row history.
                             const previous = await rows.findOne({ _id: item.rowId }, { session })
                             const link = previous?.olimanager

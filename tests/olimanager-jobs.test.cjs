@@ -473,4 +473,39 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
     assert.equal((await f.db.collection('sheets').findOne()).nSyncedRows, 4);
   });
 
+  await t.test('create/match never links a second row to a participant already linked to another row', async t => {
+    const f = await fixture(t, 3);
+    await f.db.collection('rows').updateMany({}, { $set: { 'data.surname': 'Rossi' } });
+    const protect = job => ({ _id: job._id, userId: job.createdBy, expiresAt: new Date(Date.now() + 60000) });
+    await core.queueOlimanagerJob(f.db, f.transaction, f.user, { sheetIds: [f.sheet._id] }, 'https://provider.invalid/graphql/', protect, 'match_or_create_participants');
+    let calls = 0;
+    // Olimanager matches the second row to the student created for the first one.
+    await f.run({ createInspector: async () => async () => ++calls === 3
+      ? { result: 'created', participantId: '501', competitorId: '2', contestId: '10', participantCreated: true, competitorCreated: true }
+      : { result: calls === 1 ? 'created' : 'linked', participantId: '500', competitorId: '1', contestId: '10', participantCreated: calls === 1, competitorCreated: calls === 1 } });
+    assert.equal(calls, 3);
+    const linked = await f.db.collection('rows').find({ 'olimanager.participantId': { $exists: true } }).toArray();
+    assert.deepEqual(linked.map(row => row.olimanager.participantId).sort(), ['500', '501']);
+    const failed = await f.db.collection('olimanager_job_items').findOne({ status: 'failed' });
+    assert.ok(failed.rowId.equals(f.rows[1]._id));
+    assert.equal(failed.checkResult, 'unverifiable');
+    assert.match(failed.error, /^Anche la riga «Rossi» del foglio «Test» è collegata allo stesso partecipante Olimanager/);
+    assert.equal((await f.db.collection('olimanager_jobs').findOne()).status, 'completed_with_errors');
+  });
+
+  await t.test('rows already sharing a participant are neither checked nor sent', async t => {
+    const f = await resultsFixture(t, 3);
+    await f.db.collection('rows').updateOne({ _id: f.rows[2]._id }, { $set: { 'olimanager.participantId': '326' } });
+    await f.queueResults({ sheetIds: [f.sheet._id] });
+    const sent = [];
+    await f.run({ createInspector: async () => Object.assign(async () => assert.fail('Single rows must not be used'), {
+      many: async entries => entries.map(({ row }) => { sent.push(row.olimanager.participantId); return resultsSuccess(row); }),
+    }) });
+    assert.deepEqual(sent, ['327']);
+    const failed = await f.db.collection('olimanager_job_items').find({ status: 'failed' }).toArray();
+    assert.deepEqual(failed.map(item => item.rowId.toString()).sort(), [f.rows[0]._id, f.rows[2]._id].map(String).sort());
+    assert.ok(failed.every(item => item.participantId === '326' && /stesso partecipante Olimanager/.test(item.error)));
+    assert.equal((await f.db.collection('sheets').findOne()).nSyncedRows, 1);
+  });
+
 });

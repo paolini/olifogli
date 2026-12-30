@@ -1739,6 +1739,7 @@ export type OlifogliWorkerStatusQuery = { __typename?: 'Query', olifogliWorkerSt
 export type OlimanagerJobItemsQueryVariables = Exact<{
   jobId: Scalars['ObjectId']['input'];
   after?: InputMaybe<Scalars['ObjectId']['input']>;
+  failedOnly?: InputMaybe<Scalars['Boolean']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
 }>;
 
@@ -3390,8 +3391,13 @@ export type OlifogliWorkerStatusLazyQueryHookResult = ReturnType<typeof useOlifo
 export type OlifogliWorkerStatusSuspenseQueryHookResult = ReturnType<typeof useOlifogliWorkerStatusSuspenseQuery>;
 export type OlifogliWorkerStatusQueryResult = Apollo.QueryResult<OlifogliWorkerStatusQuery, OlifogliWorkerStatusQueryVariables>;
 export const OlimanagerJobItemsDocument = gql`
-    query OlimanagerJobItems($jobId: ObjectId!, $after: ObjectId, $limit: Int) {
-  olimanagerJobItems(jobId: $jobId, after: $after, limit: $limit) {
+    query OlimanagerJobItems($jobId: ObjectId!, $after: ObjectId, $failedOnly: Boolean, $limit: Int) {
+  olimanagerJobItems(
+    jobId: $jobId
+    after: $after
+    failedOnly: $failedOnly
+    limit: $limit
+  ) {
     _id
     rowId
     rowSurname
@@ -3430,6 +3436,7 @@ export const OlimanagerJobItemsDocument = gql`
  *   variables: {
  *      jobId: // value for 'jobId'
  *      after: // value for 'after'
+ *      failedOnly: // value for 'failedOnly'
  *      limit: // value for 'limit'
  *   },
  * });

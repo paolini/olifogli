@@ -66,14 +66,14 @@ export default function BackgroundOperations() {
       }}
       onClose={() => setOpen(false)}>
       <div className="flex items-center justify-between gap-4">
-        <h2 id="background-operations-title" className="text-lg font-semibold">Operazioni in background</h2>
-        <button type="button" className="rounded p-2 hover:bg-gray-100"
+        <h2 id="background-operations-title" className="text-lg font-semibold m-0">Operazioni in background</h2>
+        <button type="button" className="rounded p-1 hover:bg-gray-100"
           aria-label="Chiudi operazioni in background" onClick={() => dialog.current?.close()}>
           <X size={20} aria-hidden="true" />
         </button>
       </div>
       {open && <>
-        {subscription.error && <p role="status">Notifiche in tempo reale non disponibili. Puoi usare Aggiorna stato.</p>}
+        {subscription.error && <p role="status" className="text-sm text-amber-700">Notifiche in tempo reale non disponibili: usa Aggiorna.</p>}
         <OlimanagerJobStatus />
       </>}
     </dialog>

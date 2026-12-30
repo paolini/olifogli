@@ -110,7 +110,7 @@ test('worker status is restricted to administrators and does not turn backend er
   fail = true; await assert.rejects(resolve(null, {}, {}), /Database unavailable/);
 });
 
-function renderStatus(workerState) {
+function renderStatus(workerState, jobs = []) {
   const { gql } = require('@apollo/client');
   const Component = load('app/components/OlimanagerJobStatus.tsx', {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
@@ -120,9 +120,9 @@ function renderStatus(workerState) {
         assert.equal(options.pollInterval, 10000); assert.equal(options.fetchPolicy, 'network-only');
         return workerState;
       }
-      return { data: { olimanagerJobs: [], olimanagerJobItems: [] }, loading: false, refetch: async () => {} };
+      return { data: { olimanagerJobs: jobs, olimanagerJobItems: [] }, loading: false, refetch: async () => {} };
     } },
-    'lucide-react': { Check: () => null, Copy: () => null },
+    'lucide-react': new Proxy({}, { get: (_, name) => name === '__esModule' ? false : () => null }),
     './Button': { default: ({ children }) => React.createElement('button', null, children), __esModule: true },
     './Error': { default: () => null, __esModule: true },
   }).default;
@@ -135,6 +135,22 @@ test('queue panel displays live, offline, checking and unknown states, with unkn
   assert.match(renderStatus({ data: { olifogliWorkerStatus: { running: false, activeWorkers: 0, lastSeenAt: '2026-11-02T10:00:00Z' } } }), /Nessun worker attivo.*Ultimo segnale/);
   const unknown = renderStatus({ error: new Error('Offline'), data: { olifogliWorkerStatus: { running: true, activeWorkers: 1 } } });
   assert.match(unknown, /Stato non verificabile/); assert.doesNotMatch(unknown, /In esecuzione/);
+});
+
+test('queue panel groups running jobs first, links the errors and folds older jobs', () => {
+  const job = (n, status, extra = {}) => ({ _id: 'j' + n, operation: 'update_results', status, totalRows: 10, succeededRows: 10, failedRows: 0, skippedRows: 0,
+    createdAt: new Date(Date.now() - n * 60000).toISOString(), ...extra });
+  const html = renderStatus({ data: { olifogliWorkerStatus: { running: true, activeWorkers: 1 } } }, [
+    job(0, 'running', { succeededRows: 4 }),
+    job(1, 'completed_with_errors', { succeededRows: 9, failedRows: 1 }),
+    ...[2, 3, 4, 5, 6, 7, 8].map(n => job(n, 'completed')),
+  ]);
+  assert.ok(html.indexOf('In corso') < html.indexOf('Recenti'));
+  assert.match(html, /role="progressbar"[^>]*aria-valuenow="4"/);
+  assert.match(html, />1 errore<\/button>/);
+  assert.match(html, /Con errori/);
+  assert.equal((html.match(/>Dettagli</g) || []).length, 6);
+  assert.match(html, /Mostra lavori precedenti \(3\)/);
 });
 
 const integrationUri = process.env.OLIMANAGER_WORKER_TEST_URI;

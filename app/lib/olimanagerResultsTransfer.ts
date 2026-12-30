@@ -140,6 +140,18 @@ export function createResultsSender(job: OlimanagerJob, access: OlimanagerAccess
                 else pending.push({ index, prepared, entry })
             } catch (error) { results[index] = failure(error) }
         })
+        // Rows linked to the same participant would be compared with the same
+        // remote read, and the last one would silently overwrite the others:
+        // none of them is sent.
+        const linked = new Map<string, number>()
+        for (const { prepared } of pending) linked.set(`${prepared.contestId}:${prepared.id}`, (linked.get(`${prepared.contestId}:${prepared.id}`) || 0) + 1)
+        for (let i = pending.length - 1; i >= 0; i--) {
+            const { index, prepared } = pending[i]
+            if ((linked.get(`${prepared.contestId}:${prepared.id}`) || 0) < 2) continue
+            results[index] = { result: 'unverifiable', participantId: prepared.id, contestId: String(prepared.contestId),
+                error: 'Più righe sono collegate allo stesso partecipante Olimanager: correggere il duplicato prima di inviare i risultati.' }
+            pending.splice(i, 1)
+        }
         const checks = pending.length ? await inspect.many(pending.map(({ prepared, entry }) =>
             ({ row: prepared.inspectRow, sheet: entry.sheet, workbook: entry.workbook })), keepAlive) : []
         const contests = new Map<number, (ToSend & { index: number })[]>()

@@ -100,6 +100,17 @@ esito, campi anagrafici diversi ed eventuale errore. Gli errori dei lavori
 restano negli item e non sovrascrivono `row.olimanager.error`, che riguarda i
 trasferimenti effettivi.
 
+Il pannello dei lavori in background (⚙ nella barra in alto, solo
+amministratori; `OlimanagerJobStatus`) mostra lo stato del worker e i lavori in
+due gruppi: **In corso** (anche quelli in attesa di login o di conferma), con una
+barra di avanzamento, e **Recenti**, gli ultimi 5 conclusi; gli altri, fino ai 20
+restituiti da `olimanagerJobs`, sono dietro «Mostra lavori precedenti». Ogni
+lavoro ha uno stato colorato e i conteggi. **Dettagli** apre sotto il lavoro la
+tabella delle righe (foglio, cognome, esito ed errore), 100 alla volta, con i
+filtri «Tutte» e «Solo errori» (`olimanagerJobItems(failedOnly: true)`); il
+numero di errori nella riga del lavoro apre direttamente le righe fallite. Nella
+tabella del foglio le righe fallite non sono segnate.
+
 Quando Olimanager rifiuta una mutazione (risposta `OperationInfo`) di
 **Crea/abbina partecipanti** o **Invia risultati**, l'errore dell'item spiega il
 motivo e riporta il testo di Olimanager tra virgolette, troncato a 300
@@ -120,6 +131,32 @@ al lavoro (`sheet.olimanagerJobId`): non possono essere sbloccati, riaperti o
 inclusi in un altro lavoro attivo fino alla conclusione. In questa prima versione
 si assume che gli amministratori non modifichino o cancellino i dati nel
 frattempo.
+
+### Righe collegate allo stesso partecipante
+
+Due righe non devono essere collegate allo stesso partecipante. Olimanager abbina
+uno studente esistente per nome e cognome, scuola, anno di corso e sezione *o*
+data di nascita: uno studente inserito due volte, o due omonimi della stessa
+classe, finirebbero sullo stesso partecipante, e i risultati dell'una
+sovrascriverebbero quelli dell'altra.
+
+- **Crea/abbina partecipanti** non salva un collegamento se il partecipante è già
+  collegato a un'altra riga dei fogli del lavoro: la riga riceve l'errore «Anche
+  la riga «…» del foglio «…» è collegata allo stesso partecipante Olimanager:
+  probabile duplicato, correggere le righe prima di procedere.» Il controllo è
+  nella stessa transazione che salva il collegamento.
+- In ogni lavoro remoto, prima della verifica, le righe che condividono già un
+  partecipante con un'altra riga dei fogli del lavoro ricevono lo stesso errore e
+  non vengono verificate, collegate né inviate.
+- Il controllo cerca solo nei fogli del lavoro (c'è un indice su `sheetId`, non
+  sui collegamenti): i duplicati vengono dalla stessa scuola, quindi di solito
+  dallo stesso foglio.
+
+Per correggere un duplicato si cancella la riga sbagliata, poi si controlla su
+Olimanager che anagrafica e risultati del partecipante siano quelli della riga
+rimasta. Se invece sono due studenti diversi, oggi non c'è un comando per
+togliere il collegamento dalla seconda riga: serve un intervento diretto sul
+database.
 
 ### Lease e ripresa
 

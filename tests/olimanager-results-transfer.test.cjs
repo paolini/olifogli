@@ -371,3 +371,13 @@ test('the link check alone also reads many participants in one request', async (
   assert.equal(f.calls[1].variables.includeResults, undefined);
   assert.equal(results[0].remoteResults, undefined);
 });
+
+test('rows of a batch linked to the same participant are not sent', async () => {
+  const f = fixture({ results: scoresFor, nodes: nodeFor });
+  const results = await f.many([rowFor(326), rowFor(327), rowFor(326), rowFor(328)]);
+  assert.deepEqual(results.map(result => result.result), ['unverifiable', 'results_updated', 'unverifiable', 'results_updated']);
+  assert.match(results[0].error, /stesso partecipante/); assert.equal(results[2].participantId, '326');
+  const mutations = f.calls.filter(call => call.query.startsWith('mutation '));
+  assert.deepEqual(mutations.map(call => [...new Set(call.variables.problemResults.map(result => result.participantId))]), [[327, 328]]);
+  assert.ok(!JSON.stringify(f.calls.find(call => call.query.startsWith('query OlimanagerCheckParticipants(')).variables).includes('326'));
+});
