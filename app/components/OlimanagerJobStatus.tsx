@@ -40,6 +40,7 @@ const statusLabels: Record<string, string> = {
   unverifiable: 'Operazione non riuscita', created: 'Partecipante creato', linked: 'Partecipante trovato e collegato',
   results_updated: 'Risultati inviati', results_unchanged: 'Risultati già corrispondenti', results_conflict: 'Disallineamento nei risultati da risolvere',
   already_linked: 'Collegamento già presente e verificato', absent: 'Assente: operazione saltata',
+  not_linked: 'Non collegata a Olimanager: invio saltato',
   awaiting_confirmation: 'Anteprima in attesa di conferma', cancelled: 'Annullato',
   imported: 'Riga creata', already_present: 'Partecipante già presente: riga non creata',
 }

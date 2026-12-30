@@ -181,7 +181,7 @@ type InspectEntry = { row: Row, sheet: Sheet, workbook: Workbook }
 export type JobInspector = ((row: Row, sheet: Sheet, workbook: Workbook) => Promise<OlimanagerCheckResult>) & {
     many?: (entries: InspectEntry[], keepAlive?: () => Promise<void>) => Promise<OlimanagerCheckResult[]>
 }
-const INSPECT_OK: OlimanagerCheckResult['result'][] = ['matched', 'unmatched', 'created', 'linked', 'already_linked', 'absent', 'results_updated', 'results_unchanged']
+const INSPECT_OK: OlimanagerCheckResult['result'][] = ['matched', 'unmatched', 'created', 'linked', 'already_linked', 'absent', 'not_linked', 'results_updated', 'results_unchanged']
 
 type WorkerOptions = {
     workerId: string
@@ -505,7 +505,7 @@ export async function runNextOlimanagerJob(db: Db, transaction: Transaction, opt
                 }
                 await items.bulkWrite(outcomes.map(({ item, sheetId, error, check }) => ({ updateOne: {
                     filter: { _id: item._id, jobId: job._id, status: 'pending' },
-                    update: { $set: { status: check && ['unmatched', 'absent', 'already_linked'].includes(check.result) ? 'skipped' : error ? 'failed' : 'succeeded', finishedAt: now(),
+                    update: { $set: { status: check && ['unmatched', 'absent', 'already_linked', 'not_linked'].includes(check.result) ? 'skipped' : error ? 'failed' : 'succeeded', finishedAt: now(),
                         ...(check ? { checkResult: check.result, differences: check.differences || [],
                             resultDifferences: check.resultDifferences || [],
                             ...(check.participantId ? { participantId: check.participantId } : {}),

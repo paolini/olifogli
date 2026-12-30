@@ -84,9 +84,21 @@ test('absent rows are skipped without a remote request', async () => {
   assert.equal(f.calls.length, 0);
 });
 
+test('rows without a link are skipped without a remote request, even if invalid', async () => {
+  for (const value of [{ ...row(), olimanager: {} }, { ...row(), olimanager: undefined },
+    { ...row(), olimanager: { error: 'Anagrafica diversa' }, error: 'invalid' }]) {
+    const f = fixture();
+    const result = await f.send(value);
+    assert.equal(result.result, 'not_linked'); assert.equal(result.error, undefined); assert.equal(f.calls.length, 0);
+  }
+  const f = fixture();
+  const results = await f.many([{ ...row(), olimanager: {} }, row()]);
+  assert.deepEqual(results.map(result => result.result), ['not_linked', 'results_updated']);
+});
+
 test('invalid rows, links, totals and problem payloads are rejected before any remote call', async () => {
   for (const value of [{ ...row(), encrypted_data: 'PRIVATE' }, { ...row(), error: 'invalid' },
-    { ...row(), olimanager: {} }, { ...row(), olimanager: { participantId: '326bad' } },
+    { ...row(), olimanager: { participantId: '326bad' } },
     { ...row(), data: { ...row().data, score: '10bad' } }, { ...row(), data: { ...row().data, score: '11' } }]) {
     const f = fixture();
     assert.equal((await f.send(value)).result, 'unverifiable'); assert.equal(f.calls.length, 0);

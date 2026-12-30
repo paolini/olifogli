@@ -236,8 +236,13 @@ l'esito remoto prima di accodare di nuovo una riga fallita.
 
 Il comando accoda un lavoro `update_results`. Per ogni riga valida non assente:
 
-1. controlla il collegamento remoto (gara, scuola e anagrafica); le righe non
-   collegate producono un errore: occorre prima creare/abbinare il partecipante;
+1. controlla il collegamento remoto (gara, scuola e anagrafica). Le righe non
+   collegate sono saltate (esito `not_linked`, «Non collegata a Olimanager:
+   invio saltato») senza richieste remote: non c'è niente da inviare, e la riga
+   conserva l'errore dell'ultimo Crea/abbina (un duplicato, un'anagrafica
+   diversa…), che resta la spiegazione utile. Le righe collegate si inviano
+   anche se hanno un errore, così un errore temporaneo o un disallineamento si
+   ritentano;
 2. estrae i punteggi dei singoli esercizi con lo schema del foglio e verifica che
    la loro somma corrisponda al totale locale;
 3. legge il partecipante, inclusi `problemResults` e totale, nella stessa

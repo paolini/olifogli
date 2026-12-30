@@ -434,6 +434,24 @@ test('MongoDB worker integration', { skip: !integrationUri }, async t => {
     assert.equal((await f.db.collection('olimanager_jobs').findOne({ _id: job._id })).status, 'completed_with_errors');
   });
 
+  await t.test('unlinked rows are skipped and keep the error of a previous transfer', async t => {
+    const f = await resultsFixture(t, 2);
+    const firstId = f.rows[0]._id, secondId = f.rows[1]._id;
+    const duplicate = 'Anche la riga «Rossi» del foglio «Prova» è collegata allo stesso partecipante Olimanager';
+    await f.db.collection('rows').updateOne({ _id: firstId }, { $set: { olimanager: { error: duplicate } } });
+    await f.db.collection('sheets').updateOne({}, { $set: { nOlimanagerErrors: 1 } });
+    const job = await f.queueResults({ sheetIds: [f.sheet._id] });
+    await f.run({ createInspector: async () => async row => row._id.equals(firstId) ? { result: 'not_linked' } : resultsSuccess(row) });
+    assert.deepEqual((await f.db.collection('rows').findOne({ _id: firstId })).olimanager, { error: duplicate });
+    const item = await f.db.collection('olimanager_job_items').findOne({ jobId: job._id, rowId: firstId });
+    assert.equal(item.status, 'skipped'); assert.equal(item.checkResult, 'not_linked'); assert.equal(item.error, undefined);
+    assert.ok((await f.db.collection('rows').findOne({ _id: secondId })).olimanager.resultsUpdatedOn instanceof Date);
+    const sheet = await f.db.collection('sheets').findOne();
+    assert.equal(sheet.nOlimanagerErrors, 1); assert.equal(sheet.nSyncedRows, 1);
+    const saved = await f.db.collection('olimanager_jobs').findOne({ _id: job._id });
+    assert.equal(saved.status, 'completed'); assert.equal(saved.skippedRows, 1); assert.equal(saved.failedRows, 0);
+  });
+
   await t.test('an inspector with many receives rows in batches of 50 and its outcomes are saved per row', async t => {
     const f = await resultsFixture(t, 120);
     await f.queueResults({ sheetIds: [f.sheet._id] });

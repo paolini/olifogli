@@ -244,7 +244,7 @@ export type OlimanagerResultsSnapshot = {
 export type OlimanagerResultDifference = { field: string, localValue: string, remoteValue: string }
 
 export type OlimanagerCheckResult = {
-    result: 'imported' | 'already_present' | 'matched' | 'unmatched' | 'different' | 'not_found' | 'wrong_contest' | 'wrong_school' | 'unverifiable' | 'needs_login' | 'created' | 'linked' | 'already_linked' | 'absent' | 'results_updated' | 'results_unchanged' | 'results_conflict'
+    result: 'imported' | 'already_present' | 'matched' | 'unmatched' | 'different' | 'not_found' | 'wrong_contest' | 'wrong_school' | 'unverifiable' | 'needs_login' | 'created' | 'linked' | 'already_linked' | 'absent' | 'not_linked' | 'results_updated' | 'results_unchanged' | 'results_conflict'
     remoteResults?: OlimanagerResultsSnapshot
     resultsSnapshot?: OlimanagerResultsSnapshot
     resultDifferences?: OlimanagerResultDifference[]

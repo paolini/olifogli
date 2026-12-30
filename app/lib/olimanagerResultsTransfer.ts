@@ -43,6 +43,9 @@ export function createResultsSender(job: OlimanagerJob, access: OlimanagerAccess
         if (!schema) throw new CheckFailed('Schema del foglio non disponibile.')
         const context = schema.validationContext(sheet.commonData, workbook.commonData)
         if (context.absent(row.data)) return { result: { result: 'absent' } }
+        // Nothing to send without a link. Skipped, not failed: the row keeps the
+        // error of Crea/abbina (a duplicate, different personal data, …).
+        if (!row.olimanager?.participantId) return { result: { result: 'not_linked' } }
         validateOlimanagerJobRow(row, sheet, workbook)
         const contestId = context.contest_id
         if (!graphqlInt(contestId) || contestId <= 0) throw new CheckFailed('ID gara non valido.')
